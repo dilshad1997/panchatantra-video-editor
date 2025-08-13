@@ -288,7 +288,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="🎙️ Voice-Over & Audio"
+                    android:text="🎙️ Voice-Over And Audio"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:textColor="#7B1FA2"
