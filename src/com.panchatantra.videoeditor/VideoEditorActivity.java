@@ -269,39 +269,42 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
     
     private List<String> copyVideosToTemp() {
-        List<String> tempVideos = new ArrayList<>();
-        
-        try {
-            for (int i = 0; i < selectedVideos.size(); i++) {
-                String originalPath = selectedVideos.get(i);
-                String tempPath = tempDir + "/temp_video_" + i + ".mp4";
-                
-                File originalFile = new File(originalPath);
-                File tempFile = new File(tempPath);
-                
-                // Copy file to temp directory
-                if (copyFile(originalFile, tempFile)) {
-                    tempVideos.add(tempPath);
-                    Log.d(TAG, "Copied to temp: " + tempPath);
-                } else {
-                    Log.e(TAG, "Failed to copy file: " + originalPath);
-                    return new ArrayList<>(); // Return empty list on failure
-                }
-                
-                // Update progress
-                int progress = (i + 1) * 20 / selectedVideos.size();
-                runOnUiThread(() -> {
-                    progressBar.setProgress(progress);
-                    tvProgress.setText("📁 Files copy कर रहे हैं... " + (i + 1) + "/" + selectedVideos.size());
-                });
+    List<String> tempVideos = new ArrayList<>();
+    
+    try {
+        for (int i = 0; i < selectedVideos.size(); i++) {
+            String originalPath = selectedVideos.get(i);
+            String tempPath = tempDir + "/temp_video_" + i + ".mp4";
+            
+            File originalFile = new File(originalPath);
+            File tempFile = new File(tempPath);
+            
+            // Copy file to temp directory
+            if (copyFile(originalFile, tempFile)) {
+                tempVideos.add(tempPath);
+                Log.d(TAG, "Copied to temp: " + tempPath);
+            } else {
+                Log.e(TAG, "Failed to copy file: " + originalPath);
+                return new ArrayList<>(); // Return empty list on failure
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Error copying videos to temp: " + e.getMessage(), e);
-            return new ArrayList<>();
+            
+            // Create a final copy of i
+            final int currentIndex = i;
+            
+            // Update progress
+            runOnUiThread(() -> {
+                int progress = (currentIndex + 1) * 20 / selectedVideos.size();
+                progressBar.setProgress(progress);
+                tvProgress.setText("📁 Files copy कर रहे हैं... " + (currentIndex + 1) + "/" + selectedVideos.size());
+            });
         }
-        
-        return tempVideos;
+    } catch (Exception e) {
+        Log.e(TAG, "Error copying videos to temp: " + e.getMessage(), e);
+        return new ArrayList<>();
     }
+    
+    return tempVideos;
+}
     
     private boolean copyFile(File source, File dest) {
         try {
