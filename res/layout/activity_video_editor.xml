@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F5F5F5">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="🎥 Video Editor"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="#2E7D32"
+            android:gravity="center"
+            android:layout_marginBottom="20dp" />
+
+        <Button
+            android:id="@+id/btnSelectVideos"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:text="📹 Select 4 Videos (15sec each)"
+            android:background="@drawable/button_blue"
+            android:textColor="white"
+            android:layout_marginBottom="10dp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerViewVideos"
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            android:layout_marginBottom="20dp"
+            android:background="white"
+            android:elevation="4dp" />
+
+        <Button
+            android:id="@+id/btnSelectAudio"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:text="🎵 Select Background Music"
+            android:background="@drawable/button_purple"
+            android:textColor="white"
+            android:layout_marginBottom="10dp" />
+
+        <Button
+            android:id="@+id/btnMergeVideos"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:text="🔧 Merge Videos"
+            android:background="@drawable/button_gradient"
+            android:textColor="white"
+            android:textStyle="bold"
+            android:enabled="false"
+            android:layout_marginBottom="20dp" />
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_marginBottom="10dp" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Select videos to start editing"
+            android:textSize="14sp"
+            android:textColor="#666666"
+            android:gravity="center"
+            android:layout_marginBottom="20dp" />
+
+        <Button
+            android:id="@+id/btnAddVoiceOver"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:text="🎙️ Add Voice-Over"
+            android:background="@drawable/button_green"
+            android:textColor="white"
+            android:textStyle="bold"
+            android:enabled="false" />
+
+    </LinearLayout>
+</ScrollView>
