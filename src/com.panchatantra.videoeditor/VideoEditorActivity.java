@@ -81,11 +81,15 @@ public class VideoEditorActivity extends AppCompatActivity {
         btnAddVoiceOver.setOnClickListener(v -> addVoiceOver());
         btnPreviewVideo.setOnClickListener(v -> previewVideo());
         btnShareVideo.setOnClickListener(v -> shareVideo());
+        
+        // Add back button functionality
+        findViewById(R.id.btnBack).setOnClickListener(v -> onBackPressed());
+        findViewById(R.id.btnSettings).setOnClickListener(v -> showSettingsDialog());
     }
     
     private void setupRecyclerView() {
         videoAdapter = new VideoAdapter(selectedVideos);
-        recyclerViewVideos.setLayoutManager(new LinearLayoutManager(this));
+        recyclerViewVideos.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
         recyclerViewVideos.setAdapter(videoAdapter);
     }
     
@@ -254,10 +258,19 @@ public class VideoEditorActivity extends AppCompatActivity {
                 
                 VideoInfo info = new VideoInfo();
                 info.path = videoPath;
-                info.width = Integer.parseInt(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) or "720");
-                info.height = Integer.parseInt(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) or "480");
-                info.duration = Long.parseLong(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION) or "8000");
-                info.frameRate = Float.parseFloat(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE) or "30");
+                
+                // Fixed syntax: Using proper null checking instead of 'or' operator
+                String widthStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+                info.width = (widthStr != null) ? Integer.parseInt(widthStr) : 720;
+                
+                String heightStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+                info.height = (heightStr != null) ? Integer.parseInt(heightStr) : 480;
+                
+                String durationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                info.duration = (durationStr != null) ? Long.parseLong(durationStr) : 8000;
+                
+                String frameRateStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE);
+                info.frameRate = (frameRateStr != null) ? Float.parseFloat(frameRateStr) : 30.0f;
                 
                 retriever.release();
                 videoInfos.add(info);
@@ -516,6 +529,22 @@ public class VideoEditorActivity extends AppCompatActivity {
             .show();
     }
     
+    private void showSettingsDialog() {
+        new AlertDialog.Builder(this)
+            .setTitle("⚙️ Auto-Normalize Settings")
+            .setMessage("Current settings:\n\n" +
+                       "✅ Format standardization: ENABLED\n" +
+                       "✅ Resolution optimization: ENABLED\n" +
+                       "✅ Frame rate sync: ENABLED\n" +
+                       "✅ Audio level balance: ENABLED\n\n" +
+                       "Target Resolution: Auto-detect\n" +
+                       "Quality: High\n" +
+                       "Output format: MP4\n" +
+                       "Codec: H.264")
+            .setPositiveButton("OK", null)
+            .show();
+    }
+    
     // Video info class for analysis
     private static class VideoInfo {
         String path;
@@ -598,7 +627,7 @@ public class VideoEditorActivity extends AppCompatActivity {
             startActivity(Intent.createChooser(shareIntent, "Share Auto-Normalized Video"));
         } catch (Exception e) {
             Log.e(TAG, "Failed to share video: " + e.getMessage(), e);
-            Toast.makeText(this, "Video share में error", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Video share में error", Toast.LENGTH_SHORT).show());
         }
     }
     
