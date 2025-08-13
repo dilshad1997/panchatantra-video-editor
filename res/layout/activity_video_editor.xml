@@ -314,7 +314,7 @@
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- Preview & Export Section -->
+        <!-- Preview And Export Section -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -332,7 +332,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="🎬 Preview & Export"
+                    android:text="🎬 Preview And Export"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:textColor="#F57F17"
