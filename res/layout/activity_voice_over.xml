@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F8F9FA">
+    android:background="@drawable/gradient_background_voice"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -10,153 +12,494 @@
         android:orientation="vertical"
         android:padding="20dp">
 
-        <TextView
+        <!-- Header Section -->
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="🎙️ Voice-Over Recording"
-            android:textSize="26sp"
-            android:textStyle="bold"
-            android:textColor="#1976D2"
-            android:gravity="center"
-            android:layout_marginBottom="20dp" />
+            android:layout_marginBottom="25dp"
+            app:cardCornerRadius="15dp"
+            app:cardElevation="8dp"
+            app:cardBackgroundColor="#FFFFFF">
 
-        <SeekBar
-            android:id="@+id/seekBarProgress"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:max="100"
-            android:progress="0"
-            android:layout_marginBottom="20dp" />
-
-        <CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:elevation="8dp"
-            android:cardCornerRadius="12dp"
-            android:layout_marginBottom="20dp">
-
-            <ScrollView
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="200dp">
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp"
+                android:gravity="center">
+
+                <ImageView
+                    android:layout_width="70dp"
+                    android:layout_height="70dp"
+                    android:src="@drawable/ic_mic_recording"
+                    android:layout_marginBottom="12dp"
+                    android:tint="#E91E63" />
 
                 <TextView
-                    android:id="@+id/tvScript"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="🎙️ Panchatantra Voice-Over Studio"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:textColor="#1976D2"
+                    android:gravity="center" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Record your magical storytelling voice"
+                    android:textSize="14sp"
+                    android:textColor="#666666"
+                    android:gravity="center"
+                    android:layout_marginTop="5dp" />
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- Progress Section -->
+        <androidx.cardview.widget.CardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="6dp"
+            app:cardBackgroundColor="#E8F5E8">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:padding="16dp"
+                    android:text="📊 Recording Progress"
                     android:textSize="16sp"
-                    android:textColor="#333333"
-                    android:lineSpacingMultiplier="1.3"
-                    android:text="Script will appear here..." />
-            </ScrollView>
-        </CardView>
+                    android:textStyle="bold"
+                    android:textColor="#2E7D32"
+                    android:layout_marginBottom="12dp" />
 
-        <LinearLayout
+                <SeekBar
+                    android:id="@+id/seekBarProgress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="#4CAF50"
+                    android:secondaryProgressTint="#A5D6A7"
+                    android:thumbTint="#2E7D32"
+                    android:layout_marginBottom="8dp" />
+
+                <TextView
+                    android:id="@+id/tvProgressPercent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Scene 1 of 4 • 0% Complete"
+                    android:textSize="14sp"
+                    android:textColor="#388E3C"
+                    android:gravity="center"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- Timer Section -->
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="20dp">
+            android:layout_marginBottom="20dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="6dp"
+            app:cardBackgroundColor="#FFEBEE">
 
-            <Button
-                android:id="@+id/btnPrevScript"
-                android:layout_width="0dp"
-                android:layout_height="50dp"
-                android:layout_weight="1"
-                android:text="⬅️ Previous"
-                android:background="@drawable/button_gray"
-                android:textColor="white"
-                android:layout_marginEnd="8dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:padding="16dp"
+                android:gravity="center">
 
-            <Button
-                android:id="@+id/btnNextScript"
-                android:layout_width="0dp"
-                android:layout_height="50dp"
-                android:layout_weight="1"
-                android:text="Next ➡️"
-                android:background="@drawable/button_gray"
-                android:textColor="white"
-                android:layout_marginStart="8dp" />
-        </LinearLayout>
+                <ImageView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:src="@drawable/ic_timer"
+                    android:layout_marginEnd="12dp"
+                    android:tint="#D32F2F" />
 
-        <LinearLayout
+                <TextView
+                    android:id="@+id/tvTimer"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="⏱️ 00:00 / 15:00"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:textColor="#C62828"
+                    android:gravity="center"
+                    android:background="@drawable/timer_display_background"
+                    android:padding="12dp"
+                    android:fontFamily="monospace" />
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- Script Section -->
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="20dp">
+            android:layout_marginBottom="20dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="6dp"
+            app:cardBackgroundColor="#FFF3E0">
 
-            <Button
-                android:id="@+id/btnRecord"
-                android:layout_width="0dp"
-                android:layout_height="60dp"
-                android:layout_weight="1"
-                android:text="🎤 Record"
-                android:background="@drawable/button_red"
-                android:textColor="white"
-                android:textStyle="bold"
-                android:layout_marginEnd="8dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-            <Button
-                android:id="@+id/btnStopRecord"
-                android:layout_width="0dp"
-                android:layout_height="60dp"
-                android:layout_weight="1"
-                android:text="⏹️ Stop"
-                android:background="@drawable/button_gray"
-                android:textColor="white"
-                android:enabled="false"
-                android:layout_marginStart="8dp" />
-        </LinearLayout>
+                <!-- Script Header -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:background="@drawable/script_header_background"
+                    android:padding="16dp"
+                    android:gravity="center_vertical">
 
-        <LinearLayout
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_script"
+                        android:layout_marginEnd="8dp"
+                        android:tint="#F57C00" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="📖 Script & Story"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:textColor="#F57C00" />
+
+                    <ImageButton
+                        android:id="@+id/btnScriptInfo"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:src="@drawable/ic_info_outline"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:tint="#F57C00" />
+
+                </LinearLayout>
+
+                <!-- Script Content Container -->
+                <ScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="250dp"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/tvScript"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Script will appear here..."
+                        android:textSize="16sp"
+                        android:textColor="#424242"
+                        android:lineSpacingMultiplier="1.4"
+                        android:padding="12dp"
+                        android:background="@drawable/script_text_background"
+                        android:fontFamily="serif" />
+
+                </ScrollView>
+
+                <!-- Script Navigation -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:padding="16dp"
+                    android:background="#FFF8E1">
+
+                    <Button
+                        android:id="@+id/btnPrevScript"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="⬅️ Previous Scene"
+                        android:textSize="14sp"
+                        android:background="@drawable/button_gray_outline"
+                        android:textColor="#555555"
+                        android:layout_marginEnd="8dp"
+                        android:enabled="false" />
+
+                    <Button
+                        android:id="@+id/btnNextScript"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="Next Scene ➡️"
+                        android:textSize="14sp"
+                        android:background="@drawable/button_gray_outline"
+                        android:textColor="#555555"
+                        android:layout_marginStart="8dp" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- Recording Controls Section -->
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="20dp">
+            android:layout_marginBottom="20dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="8dp"
+            app:cardBackgroundColor="#F3E5F5">
 
-            <Button
-                android:id="@+id/btnPlay"
-                android:layout_width="0dp"
-                android:layout_height="50dp"
-                android:layout_weight="1"
-                android:text="▶️ Play"
-                android:background="@drawable/button_green"
-                android:textColor="white"
-                android:enabled="false"
-                android:layout_marginEnd="8dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
 
-            <Button
-                android:id="@+id/btnStopPlay"
-                android:layout_width="0dp"
-                android:layout_height="50dp"
-                android:layout_weight="1"
-                android:text="⏹️ Stop Play"
-                android:background="@drawable/button_gray"
-                android:textColor="white"
-                android:enabled="false"
-                android:layout_marginStart="8dp" />
-        </LinearLayout>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🎤 Recording Controls"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:textColor="#7B1FA2"
+                    android:layout_marginBottom="20dp"
+                    android:gravity="center" />
 
-        <TextView
-            android:id="@+id/tvRecordingStatus"
+                <!-- Main Recording Buttons -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginBottom="15dp">
+
+                    <Button
+                        android:id="@+id/btnRecord"
+                        android:layout_width="0dp"
+                        android:layout_height="65dp"
+                        android:layout_weight="1"
+                        android:text="🎤\nRECORD"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/button_red_gradient"
+                        android:textColor="white"
+                        android:elevation="6dp"
+                        android:layout_marginEnd="10dp"
+                        android:gravity="center" />
+
+                    <Button
+                        android:id="@+id/btnStopRecord"
+                        android:layout_width="0dp"
+                        android:layout_height="65dp"
+                        android:layout_weight="1"
+                        android:text="⏹️\nSTOP"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/button_gray_gradient"
+                        android:textColor="white"
+                        android:elevation="6dp"
+                        android:enabled="false"
+                        android:layout_marginStart="10dp"
+                        android:gravity="center" />
+
+                </LinearLayout>
+
+                <!-- Playback Controls -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginBottom="15dp">
+
+                    <Button
+                        android:id="@+id/btnPlay"
+                        android:layout_width="0dp"
+                        android:layout_height="55dp"
+                        android:layout_weight="1"
+                        android:text="▶️ Play Recording"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/button_green_outline"
+                        android:textColor="#388E3C"
+                        android:enabled="false"
+                        android:layout_marginEnd="8dp" />
+
+                    <Button
+                        android:id="@+id/btnStopPlay"
+                        android:layout_width="0dp"
+                        android:layout_height="55dp"
+                        android:layout_weight="1"
+                        android:text="⏹️ Stop Play"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:background="@drawable/button_gray_outline"
+                        android:textColor="#555555"
+                        android:enabled="false"
+                        android:layout_marginStart="8dp" />
+
+                </LinearLayout>
+
+                <!-- Recording Status -->
+                <TextView
+                    android:id="@+id/tvRecordingStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🎙️ Ready to record Scene 1"
+                    android:textSize="16sp"
+                    android:textColor="#2E7D32"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    android:background="@drawable/status_background_voice"
+                    android:padding="15dp"
+                    android:drawableStart="@drawable/ic_mic_outline"
+                    android:drawablePadding="8dp"
+                    android:minHeight="50dp" />
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- Sync Section -->
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Ready to record voice-over"
-            android:textSize="16sp"
-            android:textColor="#4CAF50"
-            android:gravity="center"
-            android:padding="12dp"
-            android:background="@drawable/status_background"
-            android:layout_marginBottom="20dp" />
+            android:layout_marginBottom="20dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="8dp"
+            app:cardBackgroundColor="#E3F2FD">
 
-        <Button
-            android:id="@+id/btnSyncWithVideo"
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🎬 Final Processing"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:textColor="#1565C0"
+                    android:layout_marginBottom="15dp"
+                    android:gravity="center" />
+
+                <Button
+                    android:id="@+id/btnSyncWithVideo"
+                    android:layout_width="match_parent"
+                    android:layout_height="70dp"
+                    android:text="🎯 Sync Voice-Over with Video"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:background="@drawable/button_blue_gradient"
+                    android:textColor="white"
+                    android:elevation="8dp"
+                    android:enabled="false"
+                    android:drawableStart="@drawable/ic_sync"
+                    android:drawablePadding="12dp"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp" />
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- Advanced Options -->
+        <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
-            android:layout_height="60dp"
-            android:text="🎬 Sync with Video"
-            android:background="@drawable/button_gradient"
-            android:textColor="white"
-            android:textStyle="bold"
-            android:textSize="18sp" />
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="20dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="4dp"
+            app:cardBackgroundColor="#FFF8E1">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="⚙️ Advanced Options"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#F57F17"
+                    android:layout_marginBottom="12dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnAudioSettings"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="🔊 Audio Settings"
+                        android:textSize="13sp"
+                        android:background="@drawable/button_yellow_outline"
+                        android:textColor="#F57F17"
+                        android:layout_marginEnd="8dp" />
+
+                    <Button
+                        android:id="@+id/btnPreviewFinal"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:text="👁️ Preview Final"
+                        android:textSize="13sp"
+                        android:background="@drawable/button_yellow_outline"
+                        android:textColor="#F57F17"
+                        android:enabled="false"
+                        android:layout_marginStart="8dp" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+
+        <!-- Recording Tips -->
+        <androidx.cardview.widget.CardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="3dp"
+            app:cardBackgroundColor="#F1F8E9">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🎯 Recording Tips"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:textColor="#558B2F"
+                    android:layout_marginBottom="10dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="• Speak clearly and at moderate pace\n• Record in a quiet environment\n• Hold phone 6-8 inches from mouth\n• Each scene should be exactly 15 seconds\n• Practice reading the script first"
+                    android:textSize="13sp"
+                    android:textColor="#424242"
+                    android:lineSpacingMultiplier="1.3" />
+
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
 
     </LinearLayout>
 </ScrollView>

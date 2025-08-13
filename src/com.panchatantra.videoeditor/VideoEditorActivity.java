@@ -2,14 +2,12 @@ package com.panchatantra.videoeditor;
 
 import android.content.Intent;
 import android.database.Cursor;
-import android.media.MediaExtractor;
-import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
-import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ProgressBar;
@@ -18,11 +16,14 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.FFmpegSession;
+import com.arthenica.ffmpegkit.ReturnCode;
+import com.arthenica.ffmpegkit.SessionState;
 import java.io.File;
-import java.io.IOException;
-import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
 
 public class VideoEditorActivity extends AppCompatActivity {
     
@@ -30,14 +31,15 @@ public class VideoEditorActivity extends AppCompatActivity {
     private static final int PICK_AUDIO_REQUEST = 2;
     
     private RecyclerView recyclerViewVideos;
-    private Button btnSelectVideos, btnSelectAudio, btnMergeVideos, btnAddVoiceOver;
-    private TextView tvStatus;
+    private Button btnSelectVideos, btnSelectAudio, btnMergeVideos, btnAddVoiceOver, btnPreviewVideo;
+    private TextView tvStatus, tvProgress;
     private ProgressBar progressBar;
     
     private VideoAdapter videoAdapter;
     private List<String> selectedVideos = new ArrayList<>();
     private String selectedAudio = "";
     private String outputPath;
+    private String tempDir;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,13 +48,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         
         initViews();
         setupRecyclerView();
-        
-        // Create output directory
-        File outputDir = new File(getExternalFilesDir(null), "PanchatantraVideos");
-        if (!outputDir.exists()) {
-            outputDir.mkdirs();
-        }
-        outputPath = outputDir.getAbsolutePath() + "/merged_video_" + System.currentTimeMillis() + ".mp4";
+        setupDirectories();
     }
     
     private void initViews() {
@@ -61,13 +57,16 @@ public class VideoEditorActivity extends AppCompatActivity {
         btnSelectAudio = findViewById(R.id.btnSelectAudio);
         btnMergeVideos = findViewById(R.id.btnMergeVideos);
         btnAddVoiceOver = findViewById(R.id.btnAddVoiceOver);
+        btnPreviewVideo = findViewById(R.id.btnPreviewVideo);
         tvStatus = findViewById(R.id.tvStatus);
+        tvProgress = findViewById(R.id.tvProgress);
         progressBar = findViewById(R.id.progressBar);
         
         btnSelectVideos.setOnClickListener(v -> selectVideos());
         btnSelectAudio.setOnClickListener(v -> selectAudio());
-        btnMergeVideos.setOnClickListener(v -> mergeVideos());
+        btnMergeVideos.setOnClickListener(v -> startVideoMerging());
         btnAddVoiceOver.setOnClickListener(v -> addVoiceOver());
+        btnPreviewVideo.setOnClickListener(v -> previewVideo());
     }
     
     private void setupRecyclerView() {
@@ -76,23 +75,54 @@ public class VideoEditorActivity extends AppCompatActivity {
         recyclerViewVideos.setAdapter(videoAdapter);
     }
     
+    private void setupDirectories() {
+        File outputDir = new File(getExternalFilesDir(null), "PanchatantraVideos");
+        File tempDirectory = new File(getExternalFilesDir(null), "temp");
+        
+        if (!outputDir.exists()) outputDir.mkdirs();
+        if (!tempDirectory.exists()) tempDirectory.mkdirs();
+        
+        tempDir = tempDirectory.getAbsolutePath();
+        outputPath = outputDir.getAbsolutePath() + "/panchatantra_story_" + System.currentTimeMillis() + ".mp4";
+    }
+    
     private void selectVideos() {
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
         intent.setType("video/*");
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        startActivityForResult(Intent.createChooser(intent, "Select 4 Videos"), PICK_VIDEOS_REQUEST);
+        startActivityForResult(Intent.createChooser(intent, "Select 4 Videos for Story"), PICK_VIDEOS_REQUEST);
     }
     
     private void selectAudio() {
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
         intent.setType("audio/*");
-        startActivityForResult(Intent.createChooser(intent, "Select Audio"), PICK_AUDIO_REQUEST);
+        startActivityForResult(Intent.createChooser(intent, "Select Background Music"), PICK_AUDIO_REQUEST);
     }
     
     private void addVoiceOver() {
-        Intent intent = new Intent(this, VoiceOverActivity.class);
-        intent.putExtra("video_path", outputPath);
-        startActivity(intent);
+        if (new File(outputPath).exists()) {
+            Intent intent = new Intent(this, VoiceOverActivity.class);
+            intent.putExtra("video_path", outputPath);
+            intent.putExtra("temp_dir", tempDir);
+            startActivity(intent);
+        } else {
+            Toast.makeText(this, "Please merge videos first", Toast.LENGTH_SHORT).show();
+        }
+    }
+    
+    private void previewVideo() {
+        if (new File(outputPath).exists()) {
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(Uri.fromFile(new File(outputPath)), "video/mp4");
+            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(intent);
+            } catch (Exception e) {
+                Toast.makeText(this, "No video player found", Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            Toast.makeText(this, "No video to preview", Toast.LENGTH_SHORT).show();
+        }
     }
     
     @Override
@@ -116,7 +146,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         
         if (data.getClipData() != null) {
             // Multiple videos selected
-            int count = Math.min(data.getClipData().getItemCount(), 4); // Limit to 4 videos
+            int count = Math.min(data.getClipData().getItemCount(), 4);
             for (int i = 0; i < count; i++) {
                 Uri videoUri = data.getClipData().getItemAt(i).getUri();
                 String videoPath = getRealPathFromUri(videoUri);
@@ -134,9 +164,9 @@ public class VideoEditorActivity extends AppCompatActivity {
         }
         
         videoAdapter.notifyDataSetChanged();
-        tvStatus.setText("Selected " + selectedVideos.size() + " videos");
+        updateStatus();
         
-        if (selectedVideos.size() == 4) {
+        if (selectedVideos.size() >= 2) {
             btnMergeVideos.setEnabled(true);
         }
     }
@@ -145,194 +175,190 @@ public class VideoEditorActivity extends AppCompatActivity {
         Uri audioUri = data.getData();
         selectedAudio = getRealPathFromUri(audioUri);
         if (selectedAudio != null) {
-            tvStatus.setText("Audio selected: " + new File(selectedAudio).getName());
+            updateStatus();
         }
     }
     
+    private void updateStatus() {
+        String status = "📹 Videos: " + selectedVideos.size() + "/4";
+        if (!selectedAudio.isEmpty()) {
+            status += " | 🎵 Audio: " + new File(selectedAudio).getName();
+        }
+        tvStatus.setText(status);
+    }
+    
     private String getRealPathFromUri(Uri uri) {
-        String[] projection = {MediaStore.MediaColumns.DATA};
-        Cursor cursor = getContentResolver().query(uri, projection, null, null, null);
-        if (cursor != null) {
-            int column_index = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA);
-            cursor.moveToFirst();
-            String path = cursor.getString(column_index);
-            cursor.close();
-            return path;
+        try {
+            String[] projection = {MediaStore.MediaColumns.DATA};
+            Cursor cursor = getContentResolver().query(uri, projection, null, null, null);
+            if (cursor != null) {
+                int column_index = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA);
+                cursor.moveToFirst();
+                String path = cursor.getString(column_index);
+                cursor.close();
+                return path;
+            }
+        } catch (Exception e) {
+            Log.e("VideoEditor", "Error getting real path: " + e.getMessage());
         }
         return null;
     }
     
-    private void mergeVideos() {
+    private void startVideoMerging() {
         if (selectedVideos.size() < 2) {
             Toast.makeText(this, "Please select at least 2 videos", Toast.LENGTH_SHORT).show();
             return;
         }
         
-        new VideoMergeTask().execute();
+        // Run video merging in background
+        Executors.newSingleThreadExecutor().execute(() -> {
+            runOnUiThread(() -> {
+                progressBar.setVisibility(View.VISIBLE);
+                btnMergeVideos.setEnabled(false);
+                tvProgress.setText("🔄 Starting video merge...");
+            });
+            
+            boolean success = mergeVideosWithFFmpeg();
+            
+            runOnUiThread(() -> {
+                progressBar.setVisibility(View.GONE);
+                btnMergeVideos.setEnabled(true);
+                
+                if (success) {
+                    tvProgress.setText("✅ Videos merged successfully!");
+                    btnAddVoiceOver.setEnabled(true);
+                    btnPreviewVideo.setEnabled(true);
+                    Toast.makeText(this, "Panchatantra story video created!", Toast.LENGTH_LONG).show();
+                } else {
+                    tvProgress.setText("❌ Failed to merge videos");
+                    Toast.makeText(this, "Video merge failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
     }
     
-    private class VideoMergeTask extends AsyncTask<Void, Integer, Boolean> {
-        
-        @Override
-        protected void onPreExecute() {
-            progressBar.setVisibility(View.VISIBLE);
-            btnMergeVideos.setEnabled(false);
-            tvStatus.setText("Merging videos...");
-        }
-        
-        @Override
-        protected Boolean doInBackground(Void... voids) {
-            try {
-                return mergeVideoFiles();
-            } catch (IOException e) {
-                e.printStackTrace();
-                return false;
-            }
-        }
-        
-        @Override
-        protected void onProgressUpdate(Integer... progress) {
-            progressBar.setProgress(progress[0]);
-            tvStatus.setText("Merging progress: " + progress[0] + "%");
-        }
-        
-        @Override
-        protected void onPostExecute(Boolean success) {
-            progressBar.setVisibility(View.GONE);
-            btnMergeVideos.setEnabled(true);
+    private boolean mergeVideosWithFFmpeg() {
+        try {
+            // Create filter complex string for concatenating videos
+            StringBuilder filterComplex = new StringBuilder();
+            StringBuilder inputsBuilder = new StringBuilder();
             
-            if (success) {
-                tvStatus.setText("Videos merged successfully!\nOutput: " + outputPath);
-                btnAddVoiceOver.setEnabled(true);
-                Toast.makeText(VideoEditorActivity.this, "Video merged successfully!", Toast.LENGTH_LONG).show();
+            // Add input files
+            for (int i = 0; i < selectedVideos.size(); i++) {
+                inputsBuilder.append("-i \"").append(selectedVideos.get(i)).append("\" ");
+            }
+            
+            // Add background audio if selected
+            if (!selectedAudio.isEmpty()) {
+                inputsBuilder.append("-i \"").append(selectedAudio).append("\" ");
+            }
+            
+            // Create concat filter
+            filterComplex.append("[");
+            for (int i = 0; i < selectedVideos.size(); i++) {
+                filterComplex.append(i).append(":v").append(i).append(":a");
+                if (i < selectedVideos.size() - 1) {
+                    filterComplex.append("][");
+                }
+            }
+            filterComplex.append("]concat=n=").append(selectedVideos.size()).append(":v=1:a=1[outv][outa]");
+            
+            // Build complete FFmpeg command
+            String command;
+            if (!selectedAudio.isEmpty()) {
+                // With background music
+                command = inputsBuilder.toString() + 
+                         "-filter_complex \"" + filterComplex.toString() + 
+                         ";[outa][" + selectedVideos.size() + ":a]amix=inputs=2:duration=first[finalaudio]\" " +
+                         "-map \"[outv]\" -map \"[finalaudio]\" " +
+                         "-c:v libx264 -preset medium -crf 23 " +
+                         "-c:a aac -b:a 128k " +
+                         "-y \"" + outputPath + "\"";
             } else {
-                tvStatus.setText("Failed to merge videos");
-                Toast.makeText(VideoEditorActivity.this, "Failed to merge videos", Toast.LENGTH_SHORT).show();
+                // Without background music
+                command = inputsBuilder.toString() +
+                         "-filter_complex \"" + filterComplex.toString() + "\" " +
+                         "-map \"[outv]\" -map \"[outa]\" " +
+                         "-c:v libx264 -preset medium -crf 23 " +
+                         "-c:a aac -b:a 128k " +
+                         "-y \"" + outputPath + "\"";
             }
-        }
-        
-        private boolean mergeVideoFiles() throws IOException {
-            MediaMuxer muxer = new MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
             
-            List<MediaExtractor> extractors = new ArrayList<>();
-            List<Integer> videoTracks = new ArrayList<>();
-            int outputVideoTrack = -1;
-            int outputAudioTrack = -1;
+            Log.d("FFmpegCommand", command);
             
-            try {
-                // Setup extractors for all videos
-                for (String videoPath : selectedVideos) {
-                    MediaExtractor extractor = new MediaExtractor();
-                    extractor.setDataSource(videoPath);
-                    extractors.add(extractor);
-                    
-                    // Find video track
-                    for (int i = 0; i < extractor.getTrackCount(); i++) {
-                        MediaFormat format = extractor.getTrackFormat(i);
-                        String mime = format.getString(MediaFormat.KEY_MIME);
-                        
-                        if (mime.startsWith("video/")) {
-                            if (outputVideoTrack == -1) {
-                                outputVideoTrack = muxer.addTrack(format);
-                            }
-                            videoTracks.add(i);
-                            extractor.selectTrack(i);
-                            break;
-                        }
-                    }
-                }
+            // Update progress
+            runOnUiThread(() -> tvProgress.setText("🎬 Processing Panchatantra story..."));
+            
+            // Execute FFmpeg command
+            FFmpegSession session = FFmpegKit.execute(command);
+            
+            // Check result
+            if (ReturnCode.isSuccess(session.getReturnCode())) {
+                Log.i("VideoMerge", "Video merge successful");
                 
-                // Add audio track if available
-                if (!selectedAudio.isEmpty()) {
-                    MediaExtractor audioExtractor = new MediaExtractor();
-                    audioExtractor.setDataSource(selectedAudio);
-                    
-                    for (int i = 0; i < audioExtractor.getTrackCount(); i++) {
-                        MediaFormat format = audioExtractor.getTrackFormat(i);
-                        String mime = format.getString(MediaFormat.KEY_MIME);
-                        
-                        if (mime.startsWith("audio/")) {
-                            outputAudioTrack = muxer.addTrack(format);
-                            audioExtractor.selectTrack(i);
-                            extractors.add(audioExtractor);
-                            break;
-                        }
-                    }
-                }
-                
-                muxer.start();
-                
-                // Write video data
-                ByteBuffer buffer = ByteBuffer.allocate(1024 * 1024);
-                MediaExtractor.SampleInfo info = new MediaExtractor.SampleInfo();
-                long videoDuration = 0;
-                
-                for (int i = 0; i < selectedVideos.size(); i++) {
-                    MediaExtractor extractor = extractors.get(i);
-                    extractor.selectTrack(videoTracks.get(i));
-                    
-                    while (true) {
-                        int sampleSize = extractor.readSampleData(buffer, 0);
-                        if (sampleSize < 0) break;
-                        
-                        info.size = sampleSize;
-                        info.presentationTimeUs = extractor.getSampleTime() + videoDuration;
-                        info.flags = extractor.getSampleFlags();
-                        
-                        muxer.writeSampleData(outputVideoTrack, buffer, info);
-                        extractor.advance();
-                        
-                        // Update progress
-                        int progress = (i * 100 + (int)(extractor.getSampleTime() * 100 / getVideoDuration(selectedVideos.get(i)))) / selectedVideos.size();
-                        publishProgress(progress);
-                    }
-                    
-                    videoDuration += getVideoDuration(selectedVideos.get(i));
-                }
-                
-                // Write audio data if available
-                if (outputAudioTrack != -1 && extractors.size() > selectedVideos.size()) {
-                    MediaExtractor audioExtractor = extractors.get(extractors.size() - 1);
-                    
-                    while (true) {
-                        int sampleSize = audioExtractor.readSampleData(buffer, 0);
-                        if (sampleSize < 0) break;
-                        
-                        info.size = sampleSize;
-                        info.presentationTimeUs = audioExtractor.getSampleTime();
-                        info.flags = audioExtractor.getSampleFlags();
-                        
-                        muxer.writeSampleData(outputAudioTrack, buffer, info);
-                        audioExtractor.advance();
-                    }
-                }
+                // Update progress
+                runOnUiThread(() -> tvProgress.setText("🎯 Finalizing video..."));
                 
                 return true;
+            } else {
+                Log.e("VideoMerge", "Video merge failed");
+                Log.e("VideoMerge", "Return code: " + session.getReturnCode());
+                Log.e("VideoMerge", "State: " + session.getState());
                 
-            } catch (Exception e) {
-                e.printStackTrace();
-                return false;
-            } finally {
-                // Cleanup
-                for (MediaExtractor extractor : extractors) {
-                    extractor.release();
+                if (session.getFailStackTrace() != null) {
+                    Log.e("VideoMerge", "Error: " + session.getFailStackTrace());
                 }
-                muxer.stop();
-                muxer.release();
+                
+                return false;
+            }
+            
+        } catch (Exception e) {
+            Log.e("VideoMerge", "Exception during merge: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+    
+    private long getVideoDuration(String videoPath) {
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(videoPath);
+            String time = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            return Long.parseLong(time);
+        } catch (Exception e) {
+            Log.e("VideoEditor", "Error getting duration: " + e.getMessage());
+            return 15000; // Default 15 seconds
+        } finally {
+            try {
+                retriever.release();
+            } catch (Exception e) {
+                Log.e("VideoEditor", "Error releasing retriever: " + e.getMessage());
             }
         }
-        
-        private long getVideoDuration(String videoPath) {
-            MediaMetadataRetriever retriever = new MediaMetadataRetriever();
-            try {
-                retriever.setDataSource(videoPath);
-                String time = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
-                return Long.parseLong(time) * 1000; // Convert to microseconds
-            } catch (Exception e) {
-                return 15000000; // Default 15 seconds in microseconds
-            } finally {
-                retriever.release();
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Cleanup temp files
+        cleanupTempFiles();
+    }
+    
+    private void cleanupTempFiles() {
+        try {
+            File tempDirectory = new File(tempDir);
+            if (tempDirectory.exists()) {
+                File[] files = tempDirectory.listFiles();
+                if (files != null) {
+                    for (File file : files) {
+                        if (file.isFile()) {
+                            file.delete();
+                        }
+                    }
+                }
             }
+        } catch (Exception e) {
+            Log.e("VideoEditor", "Error cleaning temp files: " + e.getMessage());
         }
     }
 }
