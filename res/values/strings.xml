@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Panchatantra Video Editor</string>
+    
+    <!-- Main Activity -->
+    <string name="welcome_title">🎬 Panchatantra Video Editor</string>
+    <string name="welcome_subtitle">Create magical story videos with voice-over</string>
+    <string name="start_editing">🚀 Start Video Editing</string>
+    
+    <!-- Video Editor Activity -->
+    <string name="select_videos">📹 Select 4 Story Videos (15sec each)</string>
+    <string name="select_audio">🎵 Select Background Music (Optional)</string>
+    <string name="merge_videos">⚡ Merge Videos &amp; Create Story</string>
+    <string name="add_voice_over">🎤 Add Panchatantra Voice-Over</string>
+    <string name="preview_video">👁️ Preview</string>
+    <string name="share_video">📤 Share</string>
+    
+    <!-- Voice Over Activity -->
+    <string name="voice_over_title">🎙️ Panchatantra Voice-Over Studio</string>
+    <string name="record_voice">🎤 RECORD</string>
+    <string name="stop_recording">⏹️ STOP</string>
+    <string name="play_recording">▶️ Play Recording</string>
+    <string name="stop_play">⏹️ Stop Play</string>
+    <string name="sync_with_video">🎯 Sync Voice-Over with Video</string>
+    <string name="next_scene">Next Scene ➡️</string>
+    <string name="prev_scene">⬅️ Previous Scene</string>
+    
+    <!-- Status Messages -->
+    <string name="videos_selected">📹 Videos: %1$d/4</string>
+    <string name="audio_selected">🎵 Audio: %1$s</string>
+    <string name="merging_videos">🔄 Merging videos...</string>
+    <string name="videos_merged">✅ Videos merged successfully!</string>
+    <string name="recording_ready">🎙️ Ready to record Scene %1$d</string>
+    <string name="recording_in_progress">🎤 Recording Scene %1$d... Read script aloud</string>
+    <string name="recording_completed">✅ Scene %1$d recorded successfully!</string>
+    
+    <!-- Error Messages -->
+    <string name="permission_required">Permissions required for video editing</string>
+    <string name="select_videos_first">Please select videos first</string>
+    <string name="video_merge_failed">Failed to merge videos</string>
+    <string name="recording_failed">Recording failed: %1$s</string>
+    <string name="no_video_player">No video player found</string>
+    
+    <!-- Tips -->
+    <string name="tip_video_selection">• Select videos in correct sequence (Scene 1→2→3→4)\n• Keep each video exactly 15 seconds\n• Use landscape orientation for better quality</string>
+    <string name="tip_voice_recording">• Speak clearly and at moderate pace\n• Record in a quiet environment\n• Hold phone 6–8 inches from mouth\n• Each scene should be exactly 15 seconds</string>
+</resources>

@@ -1,8 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Primary Colors -->
     <color name="colorPrimary">#2E7D32</color>
     <color name="colorPrimaryDark">#1B5E20</color>
     <color name="colorAccent">#4CAF50</color>
+    
+    <!-- Background Colors -->
+    <color name="background_light">#F5F5F5</color>
+    <color name="background_dark">#303030</color>
+    
+    <!-- Gradient Colors -->
     <color name="gradient_start">#667eea</color>
     <color name="gradient_end">#764ba2</color>
+    
+    <!-- Button Colors -->
+    <color name="button_blue_start">#42A5F5</color>
+    <color name="button_blue_end">#1976D2</color>
+    <color name="button_red_start">#EF5350</color>
+    <color name="button_red_end">#C62828</color>
+    <color name="button_green_start">#66BB6A</color>
+    <color name="button_green_end">#388E3C</color>
+    <color name="button_orange_start">#FF9800</color>
+    <color name="button_orange_end">#F57C00</color>
+    <color name="button_purple_start">#AB47BC</color>
+    <color name="button_purple_end">#7B1FA2</color>
+    <color name="button_yellow_start">#FFCA28</color>
+    <color name="button_yellow_end">#F57F17</color>
+    <color name="button_teal_start">#26A69A</color>
+    <color name="button_teal_end">#00796B</color>
+    
+    <!-- Text Colors -->
+    <color name="text_primary">#212121</color>
+    <color name="text_secondary">#757575</color>
+    <color name="text_white">#FFFFFF</color>
+    
+    <!-- Status Colors -->
+    <color name="success_green">#4CAF50</color>
+    <color name="error_red">#F44336</color>
+    <color name="warning_orange">#FF9800</color>
+    <color name="info_blue">#2196F3</color>
 </resources>

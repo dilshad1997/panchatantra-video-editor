@@ -92,6 +92,33 @@
                         "_type": "String",
                         "value_": "androidx.media3:media3-ui:1.1.1"
                     }
+                },
+                {
+                    "_id_": 168,
+                    "_type": "App.Settings.Dependency",
+                    "name": {
+                        "_id_": 170,
+                        "_type": "String",
+                        "value_": "junit:junit:4.13.2"
+                    }
+                },
+                {
+                    "_id_": 172,
+                    "_type": "App.Settings.Dependency",
+                    "name": {
+                        "_id_": 174,
+                        "_type": "String",
+                        "value_": "androidx.test.ext:junit:1.1.5"
+                    }
+                },
+                {
+                    "_id_": 176,
+                    "_type": "App.Settings.Dependency",
+                    "name": {
+                        "_id_": 178,
+                        "_type": "String",
+                        "value_": "androidx.test.espresso:espresso-core:3.5.1"
+                    }
                 }
             ]
         }
