@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
 public class VoiceOverActivity extends AppCompatActivity {
     
     private Button btnRecord, btnStopRecord, btnPlay, btnStopPlay, btnSyncWithVideo, btnNextScript, btnPrevScript;
-    private TextView tvRecordingStatus, tvScript, tvTimer;
+    private TextView tvRecordingStatus, tvScript, tvTimer, tvProgressPercent;
     private SeekBar seekBarProgress;
     
     private MediaRecorder mediaRecorder;
@@ -38,7 +38,6 @@ public class VoiceOverActivity extends AppCompatActivity {
     private Runnable timerRunnable;
     private long recordingStartTime = 0;
     
-    // Complete Panchatantra voice-over script with timing
     private final String[] voiceOverScript = {
         "एक समय की बात है, एक घने जंगल में एक चालाक लोमड़ी रहती थी। एक दिन वह भूखी-प्यासी जंगल में भटक रही थी कि अचानक उसकी नज़र एक ऊंचे पेड़ पर बैठे कौवे पर पड़ी। कौवे के मुंह में एक स्वादिष्ट रोटी का टुकड़ा था।",
         
@@ -83,6 +82,7 @@ public class VoiceOverActivity extends AppCompatActivity {
         tvRecordingStatus = findViewById(R.id.tvRecordingStatus);
         tvScript = findViewById(R.id.tvScript);
         tvTimer = findViewById(R.id.tvTimer);
+        tvProgressPercent = findViewById(R.id.tvProgressPercent);
         seekBarProgress = findViewById(R.id.seekBarProgress);
         
         btnRecord.setOnClickListener(v -> startRecording());
@@ -101,7 +101,6 @@ public class VoiceOverActivity extends AppCompatActivity {
         }
         recordingPath = recordingDir.getAbsolutePath() + "/voice_part_" + (currentScriptIndex + 1) + "_" + System.currentTimeMillis() + ".3gp";
         
-        // Final output path
         File outputDir = new File(getExternalFilesDir(null), "PanchatantraVideos");
         finalOutputPath = outputDir.getAbsolutePath() + "/final_panchatantra_" + System.currentTimeMillis() + ".mp4";
     }
@@ -116,12 +115,11 @@ public class VoiceOverActivity extends AppCompatActivity {
                     long minutes = seconds / 60;
                     seconds = seconds % 60;
                     
-                    tvTimer.setText(String.format("⏱️ %02d:%02d", minutes, seconds));
+                    tvTimer.setText(String.format("⏱️ %02d:%02d / 15:00", minutes, seconds));
                     
-                    // Auto stop at 15 seconds for each scene
                     if (elapsed >= 15000) {
                         stopRecording();
-                        Toast.makeText(VoiceOverActivity.this, "Auto-stopped at 15 seconds", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(VoiceOverActivity.this, "15 सेकंड complete - Auto stopped", Toast.LENGTH_SHORT).show();
                     } else {
                         timerHandler.postDelayed(this, 1000);
                     }
@@ -134,11 +132,10 @@ public class VoiceOverActivity extends AppCompatActivity {
         if (currentScriptIndex < voiceOverScript.length) {
             tvScript.setText(scriptTitles[currentScriptIndex] + "\n\n" + voiceOverScript[currentScriptIndex]);
             seekBarProgress.setProgress((currentScriptIndex * 100) / voiceOverScript.length);
+            tvProgressPercent.setText("Scene " + (currentScriptIndex + 1) + " of 4 • " + ((currentScriptIndex * 100) / voiceOverScript.length) + "% Complete");
             
-            // Update recording path for current script
             setupRecordingPath();
             
-            // Update navigation buttons
             btnPrevScript.setEnabled(currentScriptIndex > 0);
             btnNextScript.setEnabled(currentScriptIndex < voiceOverScript.length - 1);
         }
@@ -161,8 +158,8 @@ public class VoiceOverActivity extends AppCompatActivity {
     }
     
     private void resetRecordingState() {
-        tvRecordingStatus.setText("Ready to record Scene " + (currentScriptIndex + 1));
-        tvTimer.setText("⏱️ 00:00");
+        tvRecordingStatus.setText("🎙️ Ready to record Scene " + (currentScriptIndex + 1));
+        tvTimer.setText("⏱️ 00:00 / 15:00");
         btnPlay.setEnabled(false);
         btnSyncWithVideo.setEnabled(false);
     }
@@ -191,9 +188,7 @@ public class VoiceOverActivity extends AppCompatActivity {
             btnPrevScript.setEnabled(false);
             
             tvRecordingStatus.setText("🎤 Recording Scene " + (currentScriptIndex + 1) + "... Read script aloud");
-            tvRecordingStatus.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
             
-            // Start timer
             timerHandler.post(timerRunnable);
             
             Log.i("VoiceOver", "Recording started: " + recordingPath);
@@ -222,9 +217,7 @@ public class VoiceOverActivity extends AppCompatActivity {
                 btnPrevScript.setEnabled(currentScriptIndex > 0);
                 
                 tvRecordingStatus.setText("✅ Scene " + (currentScriptIndex + 1) + " recorded successfully!");
-                tvRecordingStatus.setTextColor(getResources().getColor(android.R.color.holo_green_dark));
                 
-                // Enable sync if this is the last scene or user wants to test
                 btnSyncWithVideo.setEnabled(true);
                 
                 Toast.makeText(this, "Scene " + (currentScriptIndex + 1) + " recording completed!", Toast.LENGTH_SHORT).show();
@@ -295,11 +288,9 @@ public class VoiceOverActivity extends AppCompatActivity {
             return;
         }
         
-        // Show progress
         btnSyncWithVideo.setEnabled(false);
         tvRecordingStatus.setText("🎬 Syncing voice-over with video...");
         
-        // Run sync in background
         Executors.newSingleThreadExecutor().execute(() -> {
             boolean success = addVoiceOverToVideo();
             
@@ -308,14 +299,9 @@ public class VoiceOverActivity extends AppCompatActivity {
                 
                 if (success) {
                     tvRecordingStatus.setText("🎉 Voice-over synced successfully!\n📁 Output: " + new File(finalOutputPath).getName());
-                    tvRecordingStatus.setTextColor(getResources().getColor(android.R.color.holo_green_dark));
                     Toast.makeText(this, "Panchatantra story with voice-over ready!", Toast.LENGTH_LONG).show();
-                    
-                    // Show preview option
-                    showPreviewOption();
                 } else {
                     tvRecordingStatus.setText("❌ Failed to sync voice-over");
-                    tvRecordingStatus.setTextColor(getResources().getColor(android.R.color.holo_red_dark));
                     Toast.makeText(this, "Voice-over sync failed", Toast.LENGTH_SHORT).show();
                 }
             });
@@ -324,7 +310,6 @@ public class VoiceOverActivity extends AppCompatActivity {
     
     private boolean addVoiceOverToVideo() {
         try {
-            // FFmpeg command to overlay voice-over on video
             String command = "-i \"" + videoPath + "\" " +
                            "-i \"" + recordingPath + "\" " +
                            "-filter_complex \"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=3\" " +
@@ -333,58 +318,26 @@ public class VoiceOverActivity extends AppCompatActivity {
             
             Log.d("FFmpegVoiceOver", "Command: " + command);
             
-            // Execute FFmpeg command
             FFmpegSession session = FFmpegKit.execute(command);
             
-            // Check result
             if (ReturnCode.isSuccess(session.getReturnCode())) {
                 Log.i("VoiceOverSync", "Voice-over sync successful");
                 return true;
             } else {
-                Log.e("VoiceOverSync", "Voice-over sync failed");
-                Log.e("VoiceOverSync", "Return code: " + session.getReturnCode());
-                
-                if (session.getFailStackTrace() != null) {
-                    Log.e("VoiceOverSync", "Error: " + session.getFailStackTrace());
-                }
-                
+                Log.e("VoiceOverSync", "Voice-over sync failed: " + session.getReturnCode());
                 return false;
             }
             
         } catch (Exception e) {
-            Log.e("VoiceOverSync", "Exception during voice-over sync: " + e.getMessage());
-            e.printStackTrace();
+            Log.e("VoiceOverSync", "Exception: " + e.getMessage());
             return false;
         }
-    }
-    
-    private void showPreviewOption() {
-        Button btnPreview = new Button(this);
-        btnPreview.setText("🎬 Preview Final Video");
-        btnPreview.setOnClickListener(v -> {
-            // Open video player
-            try {
-                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW);
-                intent.setDataAndType(android.net.Uri.fromFile(new File(finalOutputPath)), "video/mp4");
-                intent.setFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-            } catch (Exception e) {
-                Toast.makeText(this, "No video player found", Toast.LENGTH_SHORT).show();
-            }
-        });
-        
-        // Add to layout programmatically (you can also add to XML)
-        btnPreview.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
-            android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 
-            150
-        ));
     }
     
     @Override
     protected void onDestroy() {
         super.onDestroy();
         
-        // Cleanup resources
         if (mediaRecorder != null) {
             try {
                 mediaRecorder.release();

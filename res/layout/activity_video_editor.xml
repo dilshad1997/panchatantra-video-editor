@@ -3,8 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/gradient_background_editor"
-    android:fillViewport="true">
+    android:background="@drawable/gradient_background_editor">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -12,7 +11,7 @@
         android:orientation="vertical"
         android:padding="20dp">
 
-        <!-- Header Section -->
+        <!-- Header -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -21,35 +20,19 @@
             app:cardElevation="8dp"
             app:cardBackgroundColor="@color/white">
 
-            <LinearLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp"
-                android:gravity="center">
+                android:text="🎥 Panchatantra Video Editor"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_primary"
+                android:gravity="center"
+                android:padding="20dp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="🎥 Panchatantra Video Editor"
-                    android:textSize="26sp"
-                    android:textStyle="bold"
-                    android:textColor="#2E7D32"
-                    android:gravity="center" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Create magical story videos with voice-over"
-                    android:textSize="14sp"
-                    android:textColor="#666666"
-                    android:gravity="center"
-                    android:layout_marginTop="5dp" />
-
-            </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- Video Selection Section -->
+        <!-- Video Selection -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -77,7 +60,7 @@
                     android:id="@+id/btnSelectVideos"
                     android:layout_width="match_parent"
                     android:layout_height="55dp"
-                    android:text="📱 Select 4 Story Videos (15sec each)"
+                    android:text="📱 Select 4 Story Videos"
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:background="@drawable/button_blue_gradient"
@@ -85,43 +68,17 @@
                     android:elevation="4dp"
                     android:layout_marginBottom="15dp" />
 
-                <!-- Video List Container -->
-                <androidx.cardview.widget.CardView
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recyclerViewVideos"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:cardCornerRadius="8dp"
-                    app:cardElevation="3dp"
-                    app:cardBackgroundColor="@color/white"
-                    android:layout_marginBottom="10dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Selected Videos:"
-                            android:textSize="14sp"
-                            android:textStyle="bold"
-                            android:textColor="#555555"
-                            android:padding="12dp"
-                            android:background="#E3F2FD" />
-
-                        <androidx.recyclerview.widget.RecyclerView
-                            android:id="@+id/recyclerViewVideos"
-                            android:layout_width="match_parent"
-                            android:layout_height="220dp"
-                            android:padding="8dp" />
-
-                    </LinearLayout>
-                </androidx.cardview.widget.CardView>
+                    android:layout_height="200dp"
+                    android:background="@color/white"
+                    android:padding="8dp" />
 
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- Audio Selection Section -->
+        <!-- Audio Selection -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -149,7 +106,7 @@
                     android:id="@+id/btnSelectAudio"
                     android:layout_width="match_parent"
                     android:layout_height="55dp"
-                    android:text="🎼 Select Background Music (Optional)"
+                    android:text="🎼 Select Background Music"
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:background="@drawable/button_orange_gradient"
@@ -159,7 +116,7 @@
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- Processing Section -->
+        <!-- Processing -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -187,7 +144,7 @@
                     android:id="@+id/btnMergeVideos"
                     android:layout_width="match_parent"
                     android:layout_height="65dp"
-                    android:text="⚡ Merge Videos &amp; Create Story"
+                    android:text="⚡ Merge Videos"
                     android:textSize="17sp"
                     android:textStyle="bold"
                     android:background="@drawable/button_green_gradient"
@@ -196,7 +153,6 @@
                     android:enabled="false"
                     android:layout_marginBottom="15dp" />
 
-                <!-- Progress Section -->
                 <ProgressBar
                     android:id="@+id/progressBar"
                     android:layout_width="match_parent"
@@ -217,7 +173,6 @@
                     android:padding="8dp"
                     android:layout_marginBottom="10dp" />
 
-                <!-- Status Display -->
                 <TextView
                     android:id="@+id/tvStatus"
                     android:layout_width="match_parent"
@@ -232,7 +187,7 @@
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- Voice-Over Section -->
+        <!-- Voice-Over -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -250,7 +205,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="🎙️ Voice-Over &amp; Audio"
+                    android:text="🎙️ Voice-Over"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:textColor="#7B1FA2"
@@ -260,7 +215,7 @@
                     android:id="@+id/btnAddVoiceOver"
                     android:layout_width="match_parent"
                     android:layout_height="65dp"
-                    android:text="🎤 Add Panchatantra Voice-Over"
+                    android:text="🎤 Add Voice-Over"
                     android:textSize="17sp"
                     android:textStyle="bold"
                     android:background="@drawable/button_purple_gradient"
@@ -271,11 +226,10 @@
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- Preview & Export Section -->
+        <!-- Preview & Share -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
             app:cardCornerRadius="12dp"
             app:cardElevation="6dp"
             app:cardBackgroundColor="#FFF8E1">
@@ -289,7 +243,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="🎬 Preview &amp; Export"
+                    android:text="🎬 Preview & Share"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:textColor="#F57F17"
