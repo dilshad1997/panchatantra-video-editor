@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res/auto"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/gradient_background_editor"
@@ -27,13 +27,6 @@
                 android:orientation="vertical"
                 android:padding="20dp"
                 android:gravity="center">
-
-                <ImageView
-                    android:layout_width="60dp"
-                    android:layout_height="60dp"
-                    android:src="@drawable/ic_video_editor"
-                    android:layout_marginBottom="10dp"
-                    android:tint="#FF6B35" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -78,7 +71,6 @@
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:textColor="#1976D2"
-                    android:drawablePadding="8dp"
                     android:layout_marginBottom="15dp" />
 
                 <Button
@@ -89,13 +81,9 @@
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:background="@drawable/button_blue_gradient"
-                    android:textColor="@color/text_white"
+                    android:textColor="@color/white"
                     android:elevation="4dp"
-                    android:layout_marginBottom="15dp"
-                    android:drawableStart="@drawable/ic_video_library"
-                    android:drawablePadding="8dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp" />
+                    android:layout_marginBottom="15dp" />
 
                 <!-- Video List Container -->
                 <androidx.cardview.widget.CardView
@@ -103,7 +91,7 @@
                     android:layout_height="wrap_content"
                     app:cardCornerRadius="8dp"
                     app:cardElevation="3dp"
-                    app:cardBackgroundColor="@color/card_background"
+                    app:cardBackgroundColor="@color/white"
                     android:layout_marginBottom="10dp">
 
                     <LinearLayout
@@ -125,9 +113,7 @@
                             android:id="@+id/recyclerViewVideos"
                             android:layout_width="match_parent"
                             android:layout_height="220dp"
-                            android:padding="8dp"
-                            android:clipToPadding="false"
-                            android:scrollbars="vertical" />
+                            android:padding="8dp" />
 
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
@@ -167,12 +153,8 @@
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:background="@drawable/button_orange_gradient"
-                    android:textColor="@color/text_white"
-                    android:elevation="4dp"
-                    android:drawableStart="@drawable/ic_music_note"
-                    android:drawablePadding="8dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp" />
+                    android:textColor="@color/white"
+                    android:elevation="4dp" />
 
             </LinearLayout>
         </androidx.cardview.widget.CardView>
@@ -209,48 +191,31 @@
                     android:textSize="17sp"
                     android:textStyle="bold"
                     android:background="@drawable/button_green_gradient"
-                    android:textColor="@color/text_white"
+                    android:textColor="@color/white"
                     android:elevation="6dp"
                     android:enabled="false"
-                    android:layout_marginBottom="15dp"
-                    android:drawableStart="@drawable/ic_merge_type"
-                    android:drawablePadding="10dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp" />
+                    android:layout_marginBottom="15dp" />
 
                 <!-- Progress Section -->
-                <LinearLayout
+                <ProgressBar
+                    android:id="@+id/progressBar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
+                    style="?android:attr/progressBarStyleHorizontal"
                     android:visibility="gone"
-                    android:id="@+id/progressSection">
+                    android:layout_marginBottom="10dp" />
 
-                    <ProgressBar
-                        android:id="@+id/progressBar"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        style="?android:attr/progressBarStyleHorizontal"
-                        android:progress="0"
-                        android:max="100"
-                        android:layout_marginBottom="10dp"
-                        android:progressTint="#4CAF50"
-                        android:secondaryProgressTint="#A5D6A7" />
-
-                    <TextView
-                        android:id="@+id/tvProgress"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Ready to start processing..."
-                        android:textSize="14sp"
-                        android:textColor="#2E7D32"
-                        android:textStyle="italic"
-                        android:gravity="center"
-                        android:background="@drawable/status_background_green"
-                        android:padding="8dp"
-                        android:layout_marginBottom="10dp" />
-
-                </LinearLayout>
+                <TextView
+                    android:id="@+id/tvProgress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Ready to start processing..."
+                    android:textSize="14sp"
+                    android:textColor="#2E7D32"
+                    android:gravity="center"
+                    android:background="@drawable/status_background_green"
+                    android:padding="8dp"
+                    android:layout_marginBottom="10dp" />
 
                 <!-- Status Display -->
                 <TextView
@@ -262,10 +227,7 @@
                     android:textColor="#555555"
                     android:gravity="center"
                     android:background="@drawable/status_background"
-                    android:padding="12dp"
-                    android:drawableStart="@drawable/ic_info"
-                    android:drawablePadding="8dp"
-                    android:minHeight="48dp" />
+                    android:padding="12dp" />
 
             </LinearLayout>
         </androidx.cardview.widget.CardView>
@@ -302,14 +264,9 @@
                     android:textSize="17sp"
                     android:textStyle="bold"
                     android:background="@drawable/button_purple_gradient"
-                    android:textColor="@color/text_white"
+                    android:textColor="@color/white"
                     android:elevation="6dp"
-                    android:enabled="false"
-                    android:layout_marginBottom="10dp"
-                    android:drawableStart="@drawable/ic_mic"
-                    android:drawablePadding="10dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp" />
+                    android:enabled="false" />
 
             </LinearLayout>
         </androidx.cardview.widget.CardView>
@@ -352,14 +309,10 @@
                         android:textSize="15sp"
                         android:textStyle="bold"
                         android:background="@drawable/button_yellow_gradient"
-                        android:textColor="@color/text_white"
+                        android:textColor="@color/white"
                         android:elevation="4dp"
                         android:enabled="false"
-                        android:layout_marginEnd="8dp"
-                        android:drawableTop="@drawable/ic_play_circle"
-                        android:drawablePadding="4dp"
-                        android:paddingTop="8dp"
-                        android:paddingBottom="8dp" />
+                        android:layout_marginEnd="8dp" />
 
                     <Button
                         android:id="@+id/btnShareVideo"
@@ -370,14 +323,10 @@
                         android:textSize="15sp"
                         android:textStyle="bold"
                         android:background="@drawable/button_teal_gradient"
-                        android:textColor="@color/text_white"
+                        android:textColor="@color/white"
                         android:elevation="4dp"
                         android:enabled="false"
-                        android:layout_marginStart="8dp"
-                        android:drawableTop="@drawable/ic_share"
-                        android:drawablePadding="4dp"
-                        android:paddingTop="8dp"
-                        android:paddingBottom="8dp" />
+                        android:layout_marginStart="8dp" />
 
                 </LinearLayout>
 
