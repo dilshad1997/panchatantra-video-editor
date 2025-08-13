@@ -602,35 +602,35 @@ public class VideoEditorActivity extends AppCompatActivity {
         }
     }
     
-    private void shareVideo() {
-        if (!isVideoMerged || !new File(outputPath).exists()) {
-            Toast.makeText(this, "Share करने के लिए कोई video नहीं", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        
-        try {
-            File videoFile = new File(outputPath);
-            Uri videoUri;
-            
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-                videoUri = FileProvider.getUriForFile(this, getPackageName() + ".provider", videoFile);
-            } else {
-                videoUri = Uri.fromFile(videoFile);
-            }
-            
-            Intent shareIntent = new Intent(Intent.ACTION_SEND);
-            shareIntent.setType("video/mp4");
-            shareIntent.putExtra(Intent.EXTRA_STREAM, videoUri);
-            shareIntent.putExtra(Intent.EXTRA_TEXT, "Check out this auto-normalized Panchatantra video! 🎬✨");
-            shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            
-            startActivity(Intent.createChooser(shareIntent, "Share Auto-Normalized Video"));
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to share video: " + e.getMessage(), e);
-            Toast.makeText(this, "Video share में error", Toast.LENGTH_SHORT).show());
-        }
+   private void shareVideo() {
+    if (!isVideoMerged || !new File(outputPath).exists()) {
+        Toast.makeText(this, "Share करने के लिए कोई video नहीं", Toast.LENGTH_SHORT).show();
+        return;
     }
     
+    try {
+        File videoFile = new File(outputPath);
+        Uri videoUri;
+        
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+            videoUri = FileProvider.getUriForFile(this, getPackageName() + ".provider", videoFile);
+        } else {
+            videoUri = Uri.fromFile(videoFile);
+        }
+        
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType("video/mp4");
+        shareIntent.putExtra(Intent.EXTRA_STREAM, videoUri);
+        shareIntent.putExtra(Intent.EXTRA_TEXT, "Check out this auto-normalized Panchatantra video! 🎬✨");
+        shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        
+        startActivity(Intent.createChooser(shareIntent, "Share Auto-Normalized Video"));
+    } catch (Exception e) {
+        Log.e(TAG, "Failed to share video: " + e.getMessage(), e);
+        Toast.makeText(this, "Video share में error", Toast.LENGTH_SHORT).show();
+    }
+}
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
