@@ -226,7 +226,7 @@
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- Preview & Share -->
+        <!-- Preview and Share -->
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -243,7 +243,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="🎬 Preview & Share"
+                    android:text="🎬 Preview and Share"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:textColor="#F57F17"
