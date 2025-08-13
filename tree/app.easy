@@ -74,6 +74,24 @@
                         "_type": "String",
                         "value_": "com.arthenica:ffmpeg-kit-full:6.0-2.LTS"
                     }
+                },
+                {
+                    "_id_": 128,
+                    "_type": "App.Settings.Dependency",
+                    "name": {
+                        "_id_": 130,
+                        "_type": "String",
+                        "value_": "androidx.media3:media3-exoplayer:1.1.1"
+                    }
+                },
+                {
+                    "_id_": 132,
+                    "_type": "App.Settings.Dependency",
+                    "name": {
+                        "_id_": 134,
+                        "_type": "String",
+                        "value_": "androidx.media3:media3-ui:1.1.1"
+                    }
                 }
             ]
         }
