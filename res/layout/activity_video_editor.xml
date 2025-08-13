@@ -1,291 +1,253 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/gradient_background_editor">
+    android:background="#1E1E1E"
+    android:orientation="vertical">
 
+    <!-- Top Header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="60dp"
+        android:background="#2D2D2D"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_arrow_back"
+            android:tint="#FFFFFF" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Video Editor"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_marginStart="16dp" />
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_settings"
+            android:tint="#FFFFFF" />
+
+    </LinearLayout>
+
+    <!-- Video Preview Area -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#000000">
+
+        <!-- Video Preview Container -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/ivVideoPreview"
+                android:layout_width="match_parent"
+                android:layout_height="200dp"
+                android:background="#333333"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_video_placeholder" />
+
+            <TextView
+                android:id="@+id/tvVideoCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0 videos selected"
+                android:textColor="#CCCCCC"
+                android:textSize="14sp"
+                android:layout_marginTop="8dp" />
+
+        </LinearLayout>
+
+        <!-- Play Button Overlay -->
+        <ImageView
+            android:id="@+id/btnPlayPreview"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_gravity="center"
+            android:background="@drawable/circle_play_button"
+            android:src="@drawable/ic_play_arrow"
+            android:tint="#FFFFFF"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <!-- Progress Bar -->
+    <ProgressBar
+        android:id="@+id/progressBar"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:progressTint="#FF6B35"
+        android:secondaryProgressTint="#FF6B35"
+        android:visibility="gone" />
+
+    <!-- Status Text -->
+    <TextView
+        android:id="@+id/tvProgress"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Ready to start processing"
+        android:textColor="#CCCCCC"
+        android:textSize="12sp"
+        android:gravity="center"
+        android:padding="8dp"
+        android:background="#2D2D2D"
+        android:visibility="gone" />
+
+    <!-- Video Timeline/Trimmer Area -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:background="#2A2A2A"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Selected Videos"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+
+        <!-- Video List -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerViewVideos"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal" />
+
+    </LinearLayout>
+
+    <!-- Bottom Controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="#2D2D2D"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:padding="16dp">
 
-        <!-- Header -->
-        <androidx.cardview.widget.CardView
+        <!-- Main Action Buttons Row 1 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            app:cardCornerRadius="15dp"
-            app:cardElevation="8dp"
-            app:cardBackgroundColor="@color/white">
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="🎥 Panchatantra Video Editor"
-                android:textSize="24sp"
+            <Button
+                android:id="@+id/btnSelectVideos"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="📹 SELECT"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
                 android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:gravity="center"
-                android:padding="20dp" />
+                android:background="@drawable/button_rounded_blue"
+                android:layout_marginEnd="6dp" />
 
-        </androidx.cardview.widget.CardView>
+            <Button
+                android:id="@+id/btnSelectAudio"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="🎵 AUDIO"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_rounded_orange"
+                android:layout_marginHorizontal="3dp" />
 
-        <!-- Video Selection -->
-        <androidx.cardview.widget.CardView
+            <Button
+                android:id="@+id/btnMergeVideos"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="⚡ MERGE"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_rounded_green"
+                android:layout_marginStart="6dp"
+                android:enabled="false" />
+
+        </LinearLayout>
+
+        <!-- Main Action Buttons Row 2 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="6dp"
-            app:cardBackgroundColor="#F8F9FA">
+            android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
+            <Button
+                android:id="@+id/btnAddVoiceOver"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="🎤 VOICE"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_rounded_purple"
+                android:layout_marginEnd="6dp"
+                android:enabled="false" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="📹 Video Selection"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="#1976D2"
-                    android:layout_marginBottom="15dp" />
+            <Button
+                android:id="@+id/btnPreviewVideo"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="👁️ PREVIEW"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_rounded_yellow"
+                android:layout_marginHorizontal="3dp"
+                android:enabled="false" />
 
-                <Button
-                    android:id="@+id/btnSelectVideos"
-                    android:layout_width="match_parent"
-                    android:layout_height="55dp"
-                    android:text="📱 Select 4 Story Videos"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/button_blue_gradient"
-                    android:textColor="@color/white"
-                    android:elevation="4dp"
-                    android:layout_marginBottom="15dp" />
+            <Button
+                android:id="@+id/btnShareVideo"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="📤 SHARE"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_rounded_teal"
+                android:layout_marginStart="6dp"
+                android:enabled="false" />
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/recyclerViewVideos"
-                    android:layout_width="match_parent"
-                    android:layout_height="200dp"
-                    android:background="@color/white"
-                    android:padding="8dp" />
+        </LinearLayout>
 
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
-
-        <!-- Audio Selection -->
-        <androidx.cardview.widget.CardView
+        <!-- Status Display -->
+        <TextView
+            android:id="@+id/tvStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="6dp"
-            app:cardBackgroundColor="#FFF3E0">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="🎵 Background Music"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="#F57C00"
-                    android:layout_marginBottom="15dp" />
-
-                <Button
-                    android:id="@+id/btnSelectAudio"
-                    android:layout_width="match_parent"
-                    android:layout_height="55dp"
-                    android:text="🎼 Select Background Music"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/button_orange_gradient"
-                    android:textColor="@color/white"
-                    android:elevation="4dp" />
-
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
-
-        <!-- Processing -->
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="6dp"
-            app:cardBackgroundColor="#E8F5E8">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="🔧 Video Processing"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="#388E3C"
-                    android:layout_marginBottom="15dp" />
-
-                <Button
-                    android:id="@+id/btnMergeVideos"
-                    android:layout_width="match_parent"
-                    android:layout_height="65dp"
-                    android:text="⚡ Merge Videos"
-                    android:textSize="17sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/button_green_gradient"
-                    android:textColor="@color/white"
-                    android:elevation="6dp"
-                    android:enabled="false"
-                    android:layout_marginBottom="15dp" />
-
-                <ProgressBar
-                    android:id="@+id/progressBar"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    style="?android:attr/progressBarStyleHorizontal"
-                    android:visibility="gone"
-                    android:layout_marginBottom="10dp" />
-
-                <TextView
-                    android:id="@+id/tvProgress"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Ready to start processing..."
-                    android:textSize="14sp"
-                    android:textColor="#2E7D32"
-                    android:gravity="center"
-                    android:background="@drawable/status_background_green"
-                    android:padding="8dp"
-                    android:layout_marginBottom="10dp" />
-
-                <TextView
-                    android:id="@+id/tvStatus"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="📱 Select videos to start editing"
-                    android:textSize="15sp"
-                    android:textColor="#555555"
-                    android:gravity="center"
-                    android:background="@drawable/status_background"
-                    android:padding="12dp" />
-
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
-
-        <!-- Voice-Over -->
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="6dp"
-            app:cardBackgroundColor="#F3E5F5">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="🎙️ Voice-Over"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="#7B1FA2"
-                    android:layout_marginBottom="15dp" />
-
-                <Button
-                    android:id="@+id/btnAddVoiceOver"
-                    android:layout_width="match_parent"
-                    android:layout_height="65dp"
-                    android:text="🎤 Add Voice-Over"
-                    android:textSize="17sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/button_purple_gradient"
-                    android:textColor="@color/white"
-                    android:elevation="6dp"
-                    android:enabled="false" />
-
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
-
-        <!-- Preview and Share -->
-        <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="6dp"
-            app:cardBackgroundColor="#FFF8E1">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="🎬 Preview and Share"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="#F57F17"
-                    android:layout_marginBottom="15dp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/btnPreviewVideo"
-                        android:layout_width="0dp"
-                        android:layout_height="55dp"
-                        android:layout_weight="1"
-                        android:text="👁️ Preview"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:background="@drawable/button_yellow_gradient"
-                        android:textColor="@color/white"
-                        android:elevation="4dp"
-                        android:enabled="false"
-                        android:layout_marginEnd="8dp" />
-
-                    <Button
-                        android:id="@+id/btnShareVideo"
-                        android:layout_width="0dp"
-                        android:layout_height="55dp"
-                        android:layout_weight="1"
-                        android:text="📤 Share"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:background="@drawable/button_teal_gradient"
-                        android:textColor="@color/white"
-                        android:elevation="4dp"
-                        android:enabled="false"
-                        android:layout_marginStart="8dp" />
-
-                </LinearLayout>
-
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
+            android:text="📱 Select videos to start auto-normalize merge"
+            android:textColor="#CCCCCC"
+            android:textSize="12sp"
+            android:gravity="center"
+            android:padding="8dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/status_background_dark" />
 
     </LinearLayout>
-</ScrollView>
+
+</LinearLayout>
