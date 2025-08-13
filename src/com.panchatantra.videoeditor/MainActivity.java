@@ -31,8 +31,7 @@ public class MainActivity extends AppCompatActivity {
         Manifest.permission.RECORD_AUDIO
     };
     
-    private boolean isFromSettings = false;
-    private int permissionAttempts = 0;
+    private boolean isReturningFromSettings = false;
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,7 +39,9 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         
         initViews();
-        checkPermissions();
+        
+        // Initial permission check
+        checkAndUpdatePermissionStatus();
     }
     
     private void initViews() {
@@ -53,23 +54,26 @@ public class MainActivity extends AppCompatActivity {
         });
     }
     
-    private void checkPermissions() {
-        if (hasAllPermissions()) {
-            setupButtonState(true);
+    /**
+     * Main method to check and update permission status
+     */
+    private void checkAndUpdatePermissionStatus() {
+        if (hasAllRequiredPermissions()) {
+            // All permissions granted
+            setupSuccessState();
+            
+            // If returning from settings, auto-start video editor
+            if (isReturningFromSettings) {
+                isReturningFromSettings = false;
+                startVideoEditor();
+            }
         } else {
-            setupButtonState(false);
+            // Missing permissions
+            setupPermissionRequiredState();
         }
     }
     
-    private void handleStartEditingClick() {
-        if (hasAllPermissions()) {
-            startVideoEditor();
-        } else {
-            requestPermissionsWithRationale();
-        }
-    }
-    
-    private boolean hasAllPermissions() {
+    private boolean hasAllRequiredPermissions() {
         for (String permission : REQUIRED_PERMISSIONS) {
             if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
                 return false;
@@ -78,32 +82,59 @@ public class MainActivity extends AppCompatActivity {
         return true;
     }
     
-    private void requestPermissionsWithRationale() {
+    private void handleStartEditingClick() {
+        // Force re-check permissions on button click
+        if (hasAllRequiredPermissions()) {
+            startVideoEditor();
+        } else {
+            showPermissionDialog();
+        }
+    }
+    
+    private void setupSuccessState() {
+        btnStartEditing.setText("🚀 Start Video Editing");
+        btnStartEditing.setEnabled(true);
+        btnStartEditing.setAlpha(1.0f);
+        btnStartEditing.setBackgroundResource(R.drawable.button_gradient);
+    }
+    
+    private void setupPermissionRequiredState() {
+        btnStartEditing.setText("🔐 Grant Permissions to Continue");
+        btnStartEditing.setEnabled(true);
+        btnStartEditing.setAlpha(0.8f);
+        btnStartEditing.setBackgroundResource(R.drawable.button_gray_gradient);
+    }
+    
+    private void showPermissionDialog() {
         List<String> missingPermissions = getMissingPermissions();
-        List<String> rationalePermissions = new ArrayList<>();
-        List<String> directRequestPermissions = new ArrayList<>();
         
-        // Check which permissions need rationale
+        StringBuilder message = new StringBuilder();
+        message.append("Video editing के लिए निम्न permissions चाहिए:\n\n");
+        
         for (String permission : missingPermissions) {
-            if (ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
-                rationalePermissions.add(permission);
-            } else {
-                directRequestPermissions.add(permission);
+            switch (permission) {
+                case Manifest.permission.READ_EXTERNAL_STORAGE:
+                case Manifest.permission.WRITE_EXTERNAL_STORAGE:
+                    message.append("📁 Storage Permission - Videos access करने के लिए\n");
+                    break;
+                case Manifest.permission.RECORD_AUDIO:
+                    message.append("🎤 Microphone Permission - Voice recording के लिए\n");
+                    break;
             }
         }
         
-        if (!rationalePermissions.isEmpty()) {
-            // Show rationale first
-            showPermissionRationale(missingPermissions);
-        } else if (!directRequestPermissions.isEmpty()) {
-            if (permissionAttempts >= 2) {
-                // User has denied multiple times, might be permanently denied
-                showPermanentDenialDialog();
-            } else {
-                // First time or direct request
-                requestPermissions(missingPermissions);
-            }
-        }
+        new AlertDialog.Builder(this)
+            .setTitle("🔐 Permissions Required")
+            .setMessage(message.toString())
+            .setPositiveButton("Settings में जाएं", (dialog, which) -> {
+                openAppSettings();
+            })
+            .setNegativeButton("फिर से Check करें", (dialog, which) -> {
+                // Force permission re-check
+                checkAndUpdatePermissionStatus();
+            })
+            .setNeutralButton("Cancel", null)
+            .show();
     }
     
     private List<String> getMissingPermissions() {
@@ -116,179 +147,19 @@ public class MainActivity extends AppCompatActivity {
         return missingPermissions;
     }
     
-    private void showPermissionRationale(List<String> permissions) {
-        StringBuilder message = new StringBuilder();
-        message.append("Panchatantra Video Editor को निम्नलिखित permissions की जरूरत है:\n\n");
-        
-        for (String permission : permissions) {
-            switch (permission) {
-                case Manifest.permission.READ_EXTERNAL_STORAGE:
-                case Manifest.permission.WRITE_EXTERNAL_STORAGE:
-                    message.append("📁 Storage Permission:\n");
-                    message.append("• Videos और Audio files access करने के लिए\n");
-                    message.append("• Final video save करने के लिए\n\n");
-                    break;
-                case Manifest.permission.RECORD_AUDIO:
-                    message.append("🎤 Microphone Permission:\n");
-                    message.append("• Voice-over recording के लिए\n");
-                    message.append("• Story narration करने के लिए\n\n");
-                    break;
-            }
-        }
-        
-        message.append("ये permissions आपकी privacy safe रखते हुए app functionality के लिए जरूरी हैं।");
-        
-        new AlertDialog.Builder(this)
-            .setTitle("🔐 Permissions की जानकारी")
-            .setMessage(message.toString())
-            .setPositiveButton("समझ गया, Permissions दें", (dialog, which) -> {
-                requestPermissions(permissions);
-            })
-            .setNegativeButton("बाद में", (dialog, which) -> {
-                Toast.makeText(this, "App का पूरा फायदा उठाने के लिए permissions जरूरी हैं", Toast.LENGTH_LONG).show();
-                setupButtonState(false);
-            })
-            .setCancelable(false)
-            .show();
-    }
-    
-    private void requestPermissions(List<String> permissions) {
-        permissionAttempts++;
-        ActivityCompat.requestPermissions(
-            this, 
-            permissions.toArray(new String[0]), 
-            PERMISSION_REQUEST_CODE
-        );
-    }
-    
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        
-        if (requestCode == PERMISSION_REQUEST_CODE) {
-            handlePermissionResult(permissions, grantResults);
-        }
-    }
-    
-    private void handlePermissionResult(String[] permissions, int[] grantResults) {
-        List<String> grantedPermissions = new ArrayList<>();
-        List<String> deniedPermissions = new ArrayList<>();
-        List<String> permanentlyDeniedPermissions = new ArrayList<>();
-        
-        for (int i = 0; i < permissions.length; i++) {
-            if (grantResults[i] == PackageManager.PERMISSION_GRANTED) {
-                grantedPermissions.add(permissions[i]);
-            } else {
-                deniedPermissions.add(permissions[i]);
-                
-                // Check if permanently denied
-                if (!ActivityCompat.shouldShowRequestPermissionRationale(this, permissions[i])) {
-                    permanentlyDeniedPermissions.add(permissions[i]);
-                }
-            }
-        }
-        
-        if (grantedPermissions.size() == permissions.length) {
-            // All permissions granted
-            Toast.makeText(this, "✅ सभी permissions मिल गईं! अब video editing शुरू करें।", Toast.LENGTH_LONG).show();
-            setupButtonState(true);
-            startVideoEditor();
-        } else if (!permanentlyDeniedPermissions.isEmpty()) {
-            // Some permissions permanently denied
-            showPermanentDenialDialog();
-        } else if (!deniedPermissions.isEmpty()) {
-            // Some permissions denied but not permanently
-            showPartialDenialDialog(deniedPermissions);
-        }
-    }
-    
-    private void showPartialDenialDialog(List<String> deniedPermissions) {
-        StringBuilder message = new StringBuilder();
-        message.append("निम्नलिखित permissions deny हो गई हैं:\n\n");
-        
-        for (String permission : deniedPermissions) {
-            switch (permission) {
-                case Manifest.permission.READ_EXTERNAL_STORAGE:
-                case Manifest.permission.WRITE_EXTERNAL_STORAGE:
-                    message.append("📁 Storage Permission - Videos के लिए जरूरी\n");
-                    break;
-                case Manifest.permission.RECORD_AUDIO:
-                    message.append("🎤 Microphone Permission - Voice recording के लिए जरूरी\n");
-                    break;
-            }
-        }
-        
-        message.append("\nVideo editing के लिए ये permissions आवश्यक हैं।");
-        
-        new AlertDialog.Builder(this)
-            .setTitle("❌ Permissions Denied")
-            .setMessage(message.toString())
-            .setPositiveButton("फिर से कोशिश करें", (dialog, which) -> {
-                if (permissionAttempts < 3) {
-                    requestPermissionsWithRationale();
-                } else {
-                    showPermanentDenialDialog();
-                }
-            })
-            .setNegativeButton("बाद में", (dialog, which) -> {
-                setupButtonState(false);
-                Toast.makeText(this, "Limited functionality के साथ app use कर सकते हैं", Toast.LENGTH_LONG).show();
-            })
-            .show();
-    }
-    
-    private void showPermanentDenialDialog() {
-        new AlertDialog.Builder(this)
-            .setTitle("🚫 Permissions Permanently Denied")
-            .setMessage("ऐसा लगता है कि कुछ permissions permanently deny हो गई हैं।\n\n" +
-                       "Video editing के लिए ये permissions जरूरी हैं:\n" +
-                       "📁 Storage - Videos access करने के लिए\n" +
-                       "🎤 Microphone - Voice recording के लिए\n\n" +
-                       "कृपया Settings में जाकर manually permissions enable करें।")
-            .setPositiveButton("Settings खोलें", (dialog, which) -> {
-                openAppSettings();
-            })
-            .setNegativeButton("बाद में करूंगा", (dialog, which) -> {
-                setupButtonState(false);
-                Toast.makeText(this, "Settings से permissions enable कर सकते हैं", Toast.LENGTH_LONG).show();
-            })
-            .setNeutralButton("Limited Mode में Continue", (dialog, which) -> {
-                // Show what functionality will be limited
-                showLimitedModeDialog();
-            })
-            .setCancelable(false)
-            .show();
-    }
-    
-    private void showLimitedModeDialog() {
-        new AlertDialog.Builder(this)
-            .setTitle("⚠️ Limited Mode")
-            .setMessage("Permissions के बिना निम्नलिखित features available नहीं होंगे:\n\n" +
-                       "❌ External videos access नहीं कर सकते\n" +
-                       "❌ Voice-over record नहीं कर सकते\n" +
-                       "❌ Final video save नहीं कर सकते\n\n" +
-                       "क्या आप फिर भी continue करना चाहते हैं?")
-            .setPositiveButton("हाँ, Continue करें", (dialog, which) -> {
-                // Start with limited functionality
-                setupButtonState(false);
-                Toast.makeText(this, "Limited mode में app चला रहे हैं", Toast.LENGTH_SHORT).show();
-            })
-            .setNegativeButton("Settings खोलें", (dialog, which) -> {
-                openAppSettings();
-            })
-            .show();
-    }
-    
     private void openAppSettings() {
-        isFromSettings = true;
+        isReturningFromSettings = true;
+        
         Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
         Uri uri = Uri.fromParts("package", getPackageName(), null);
         intent.setData(uri);
         
         try {
             startActivityForResult(intent, SETTINGS_REQUEST_CODE);
+            Toast.makeText(this, "Settings में सभी permissions enable करें", Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             Toast.makeText(this, "Settings नहीं खुल सके", Toast.LENGTH_SHORT).show();
+            isReturningFromSettings = false;
         }
     }
     
@@ -298,39 +169,12 @@ public class MainActivity extends AppCompatActivity {
         
         if (requestCode == SETTINGS_REQUEST_CODE) {
             // User returned from settings
-            if (hasAllPermissions()) {
-                Toast.makeText(this, "🎉 धन्यवाद! अब सभी permissions मिल गई हैं।", Toast.LENGTH_LONG).show();
-                setupButtonState(true);
-                startVideoEditor();
-            } else {
-                Toast.makeText(this, "अभी भी कुछ permissions missing हैं", Toast.LENGTH_LONG).show();
-                setupButtonState(false);
-            }
-        }
-    }
-    
-    private void setupButtonState(boolean hasPermissions) {
-        if (hasPermissions) {
-            btnStartEditing.setText("🚀 Start Video Editing");
-            btnStartEditing.setEnabled(true);
-            btnStartEditing.setAlpha(1.0f);
-            btnStartEditing.setBackgroundResource(R.drawable.button_gradient);
-        } else {
-            btnStartEditing.setText("🔐 Grant Permissions to Continue");
-            btnStartEditing.setEnabled(true);
-            btnStartEditing.setAlpha(0.8f);
-            btnStartEditing.setBackgroundResource(R.drawable.button_gray_gradient);
-        }
-    }
-    
-    private void startVideoEditor() {
-        // Double check permissions before starting
-        if (hasAllPermissions()) {
-            Intent intent = new Intent(this, VideoEditorActivity.class);
-            startActivity(intent);
-        } else {
-            Toast.makeText(this, "Permissions check failed", Toast.LENGTH_SHORT).show();
-            checkPermissions();
+            Toast.makeText(this, "Permissions check कर रहे हैं...", Toast.LENGTH_SHORT).show();
+            
+            // Delay to allow system to update permissions
+            btnStartEditing.postDelayed(() -> {
+                checkAndUpdatePermissionStatus();
+            }, 500);
         }
     }
     
@@ -338,36 +182,58 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         
-        // If coming back from settings, check permissions
-        if (isFromSettings) {
-            isFromSettings = false;
-            checkPermissions();
-        } else {
-            // Normal resume, just check permissions
-            checkPermissions();
-        }
+        // Always check permissions when app resumes
+        checkAndUpdatePermissionStatus();
     }
     
     @Override
     protected void onRestart() {
         super.onRestart();
+        
         // Check permissions when app restarts
-        checkPermissions();
+        checkAndUpdatePermissionStatus();
     }
     
-    // Helper method to check Android version
-    private boolean isAndroid11OrHigher() {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+    @Override
+    protected void onStart() {
+        super.onStart();
+        
+        // Check permissions when app starts
+        checkAndUpdatePermissionStatus();
     }
     
-    // Helper method to check if permission was denied permanently
-    private boolean isPermissionPermanentlyDenied(String permission) {
-        return !ActivityCompat.shouldShowRequestPermissionRationale(this, permission) 
-               && ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED;
+    private void startVideoEditor() {
+        // Final permission verification before starting
+        if (hasAllRequiredPermissions()) {
+            Toast.makeText(this, "✅ सभी permissions मिल गईं! Starting...", Toast.LENGTH_SHORT).show();
+            
+            Intent intent = new Intent(this, VideoEditorActivity.class);
+            startActivity(intent);
+            
+            // Optional: finish main activity
+            // finish();
+        } else {
+            Toast.makeText(this, "❌ कुछ permissions अभी भी missing हैं", Toast.LENGTH_LONG).show();
+            showPermissionDialog();
+        }
     }
     
-    // Method to reset permission attempts (useful for testing)
-    public void resetPermissionAttempts() {
-        permissionAttempts = 0;
+    /**
+     * Debug method to log permission status
+     */
+    private void logPermissionStatus() {
+        for (String permission : REQUIRED_PERMISSIONS) {
+            boolean granted = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED;
+            android.util.Log.d("PermissionCheck", permission + ": " + (granted ? "GRANTED" : "DENIED"));
+        }
+    }
+    
+    /**
+     * Method to manually refresh permissions (for debugging)
+     */
+    public void forcePermissionCheck(View view) {
+        logPermissionStatus();
+        checkAndUpdatePermissionStatus();
+        Toast.makeText(this, "Permission status refreshed", Toast.LENGTH_SHORT).show();
     }
 }
