@@ -123,7 +123,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     if (progressBar.getVisibility() == View.VISIBLE) {
                         // More accurate progress calculation
-                        long timeMs = statistics.getTime();
+                        long timeMs = (long) statistics.getTime();
                         int progress = Math.min(90, Math.max(0, (int) (timeMs / 1000)));
                         progressBar.setProgress(progress);
                         
