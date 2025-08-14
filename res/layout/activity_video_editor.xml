@@ -565,7 +565,7 @@
 
         </LinearLayout>
 
-        <!-- Export & Share Row -->
+        <!-- Export and Share Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -622,7 +622,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="🎬 Select videos to start professional editing with filters, effects & more!"
+                android:text="🎬 Select videos to start professional editing with filters, effects and more!"
                 android:textColor="#CCCCCC"
                 android:textSize="12sp" />
 
