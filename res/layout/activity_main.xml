@@ -1,21 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="20dp"
     android:gravity="center"
     android:background="@drawable/gradient_background"
-android:fitsSystemWindows="true">
+    android:fitsSystemWindows="true">
 
+    <!-- Theme Toggle Button -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="end"
+        android:layout_marginBottom="20dp">
 
-    <ImageView
-        android:layout_width="150dp"
-        android:layout_height="150dp"
-        android:src="@drawable/panchatantra_logo"
-        android:layout_marginBottom="30dp" />
+        <ImageView
+            android:id="@+id/btnThemeToggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/ic_theme_toggle"
+            android:background="@drawable/circular_button_background"
+            android:padding="12dp"
+            android:tint="@color/primary_color"
+            android:elevation="4dp" />
 
+    </LinearLayout>
+
+    <!-- App Logo with Animation -->
+    <FrameLayout
+        android:layout_width="180dp"
+        android:layout_height="180dp"
+        android:layout_marginBottom="30dp">
+
+        <ImageView
+            android:id="@+id/imgLogo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/panchatantra_logo"
+            android:scaleType="fitCenter" />
+
+        <!-- Logo Glow Effect -->
+        <View
+            android:id="@+id/logoGlow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/logo_glow_effect"
+            android:alpha="0.3" />
+
+    </FrameLayout>
+
+    <!-- Enhanced Title with Gradient Text -->
     <TextView
+        android:id="@+id/tvTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="🎬 Panchatantra Video Editor"
@@ -23,26 +62,102 @@ android:fitsSystemWindows="true">
         android:textStyle="bold"
         android:textColor="@color/success_green"
         android:layout_marginBottom="20dp"
-        android:textAlignment="center" />
+        android:textAlignment="center"
+        android:fontFamily="@font/custom_hindi_font" />
 
+    <!-- Enhanced Subtitle -->
     <TextView
+        android:id="@+id/tvSubtitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Create beautiful story videos with voice-over"
+        android:text="🎭 Create beautiful story videos with professional editing tools"
         android:textSize="16sp"
         android:textColor="#666666"
-        android:layout_marginBottom="40dp"
-        android:textAlignment="center" />
+        android:layout_marginBottom="20dp"
+        android:textAlignment="center"
+        android:lineSpacingExtra="4dp" />
 
+    <!-- Feature Highlights -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginBottom="30dp"
+        android:gravity="center">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="✨ फिल्टर्स"
+            android:textSize="12sp"
+            android:textColor="@color/accent_color"
+            android:background="@drawable/feature_badge"
+            android:padding="8dp"
+            android:layout_marginEnd="8dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🎵 ऑडियो मिक्सिंग"
+            android:textSize="12sp"
+            android:textColor="@color/accent_color"
+            android:background="@drawable/feature_badge"
+            android:padding="8dp"
+            android:layout_marginEnd="8dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="🎤 वॉयस ओवर"
+            android:textSize="12sp"
+            android:textColor="@color/accent_color"
+            android:background="@drawable/feature_badge"
+            android:padding="8dp" />
+
+    </LinearLayout>
+
+    <!-- Enhanced Main Button -->
     <Button
         android:id="@+id/btnStartEditing"
         android:layout_width="match_parent"
         android:layout_height="60dp"
-        android:text="🚀 Start Video Editing"
+        android:text="🚀 Start Professional Editing"
         android:textSize="18sp"
         android:textStyle="bold"
-        android:background="@drawable/button_gradient"
+        android:background="@drawable/button_gradient_enhanced"
         android:textColor="@color/white"
-        android:elevation="8dp" />
+        android:elevation="8dp"
+        android:layout_marginBottom="20dp" />
+
+    <!-- Quick Access Buttons -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center">
+
+        <Button
+            android:id="@+id/btnQuickStart"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="⚡ Quick Start"
+            android:textSize="14sp"
+            android:background="@drawable/button_outline"
+            android:textColor="@color/primary_color"
+            android:layout_marginEnd="8dp" />
+
+        <Button
+            android:id="@+id/btnTutorial"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="📚 Tutorial"
+            android:textSize="14sp"
+            android:background="@drawable/button_outline"
+            android:textColor="@color/primary_color"
+            android:layout_marginStart="8dp" />
+
+    </LinearLayout>
 
 </LinearLayout>
