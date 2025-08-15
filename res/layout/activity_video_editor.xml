@@ -299,7 +299,7 @@
 
         <TextView
             android:id="@+id/tvProgressDetail"
-            android:layout_width="match_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Initializing..."
             android:textColor="#CCCCCC"
@@ -312,7 +312,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="160dp"
-        android:background="@drawable/timeline_background_enhanced"
+        android:background="@drawable/timeline_background"
         android:orientation="vertical"
         android:padding="16dp">
 
@@ -348,8 +348,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="true"
-                    android:thumbTint="@color/switch_thumb"
-                    android:trackTint="@color/switch_track" />
+                    android:thumbTint="#FFFFFF"
+                    android:trackTint="#4CAF50" />
 
             </LinearLayout>
 
@@ -378,8 +378,8 @@
                 android:id="@+id/btnZoomOut"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:src="@drawable/ic_zoom_out"
-                android:background="@drawable/timeline_control_button"
+                android:src="@android:drawable/ic_menu_zoom"
+                android:background="@drawable/nav_button_ripple"
                 android:padding="6dp"
                 android:tint="#FFFFFF" />
 
@@ -397,8 +397,8 @@
                 android:id="@+id/btnZoomIn"
                 android:layout_width="32dp"
                 android:layout_height="32dp"
-                android:src="@drawable/ic_zoom_in"
-                android:background="@drawable/timeline_control_button"
+                android:src="@android:drawable/ic_menu_zoom"
+                android:background="@drawable/nav_button_ripple"
                 android:padding="6dp"
                 android:tint="#FFFFFF" />
 
@@ -410,7 +410,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bottom_controls_background_enhanced"
+        android:background="@drawable/bottom_controls_background"
         android:orientation="vertical"
         android:padding="16dp">
 
@@ -614,7 +614,7 @@
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:src="@drawable/ic_info"
-                android:tint="@color/status_icon_color"
+                android:tint="#2E7D32"
                 android:layout_marginEnd="8dp" />
 
             <TextView
@@ -630,8 +630,8 @@
                 android:id="@+id/btnStatusExpand"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
-                android:src="@drawable/ic_expand_more"
-                android:tint="@color/status_icon_color" />
+                android:src="@android:drawable/ic_menu_more"
+                android:tint="#2E7D32" />
 
         </LinearLayout>
 
