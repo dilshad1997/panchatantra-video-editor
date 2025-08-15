@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Sun rays -->
+    <path
+        android:fillColor="#FFEB3B"
+        android:pathData="M12,2L12,4M12,20L12,22M4,12L2,12M22,12L20,12M5.64,5.64L3.93,3.93M20.07,20.07L18.36,18.36M5.64,18.36L3.93,20.07M20.07,3.93L18.36,5.64" />
+    <!-- Moon crescent -->
+    <path
+        android:fillColor="#2196F3"
+        android:pathData="M12,3C7.03,3 3,7.03 3,12C3,16.97 7.03,21 12,21C16.97,21 21,16.97 21,12C21,7.03 16.97,3 12,3Z M12,19C8.13,19 5,15.87 5,12C5,8.13 8.13,5 12,5C15.87,5 19,8.13 19,12C19,15.87 15.87,19 12,19Z" />
+</vector>

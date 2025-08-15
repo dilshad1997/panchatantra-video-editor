@@ -53,4 +53,13 @@
     <!-- Card Colors -->
     <color name="card_background">#FFFFFF</color>
     <color name="card_shadow">#E0E0E0</color>
+    
+    
+    <color name="primary_color">#2E7D32</color> <!-- Matches colorPrimary for consistency -->
+    <color name="accent_color">#4CAF50</color> <!-- Matches colorAccent -->
+    <color name="editor_background">#F5F5F5</color> <!-- Light gray for editor UI -->
+
+    
+    
+    
 </resources>
