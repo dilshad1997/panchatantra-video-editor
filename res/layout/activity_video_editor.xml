@@ -6,7 +6,7 @@
     android:background="@color/editor_background"
     android:orientation="vertical">
 
-    <!-- Enhanced Top Navigation Bar -->
+    <!-- Cleaned Top Navigation Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="64dp"
@@ -20,86 +20,40 @@
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:src="@drawable/ic_arrow_back_enhanced"
-            android:background="@drawable/nav_button_ripple"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:padding="10dp"
-            android:tint="#FFFFFF" />
+            android:tint="#FFFFFF"
+            android:contentDescription="Back" />
 
-        <LinearLayout
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical"
-            android:layout_marginStart="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Panchatantra Video Editor"
-                android:textColor="#FFFFFF"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvProjectName"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Untitled Project"
-                android:textColor="#CCCCCC"
-                android:textSize="12sp" />
-
-        </LinearLayout>
-
-        <!-- Theme Toggle -->
-        <ImageView
-            android:id="@+id/btnThemeToggle"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:src="@drawable/ic_theme_toggle"
-            android:background="@drawable/nav_button_ripple"
-            android:padding="10dp"
-            android:tint="#FFFFFF"
-            android:layout_marginEnd="8dp" />
-
-        <!-- Undo/Redo Buttons -->
-        <ImageView
-            android:id="@+id/btnUndo"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:src="@drawable/ic_undo"
-            android:background="@drawable/nav_button_ripple"
-            android:padding="10dp"
-            android:tint="#FFFFFF"
-            android:layout_marginEnd="4dp" />
-
-        <ImageView
-            android:id="@+id/btnRedo"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:src="@drawable/ic_redo"
-            android:background="@drawable/nav_button_ripple"
-            android:padding="10dp"
-            android:tint="#FFFFFF"
-            android:layout_marginEnd="8dp" />
+            android:text="Panchatantra Video Editor"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:gravity="center_horizontal" />
 
         <ImageView
             android:id="@+id/btnSettings"
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:src="@drawable/ic_settings_enhanced"
-            android:background="@drawable/nav_button_ripple"
+            android:background="?attr/selectableItemBackgroundBorderless"
             android:padding="10dp"
-            android:tint="#FFFFFF" />
+            android:tint="#FFFFFF"
+            android:contentDescription="Settings" />
 
     </LinearLayout>
 
-    <!-- Enhanced Video Preview Section -->
+    <!-- Video Preview Section -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:background="@drawable/preview_section_background">
 
-        <!-- Main Preview Container -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -107,7 +61,6 @@
             android:orientation="vertical"
             android:padding="20dp">
 
-            <!-- Video Preview with Gesture Support -->
             <FrameLayout
                 android:id="@+id/previewContainer"
                 android:layout_width="match_parent"
@@ -128,7 +81,6 @@
                     android:scaleType="centerCrop"
                     android:src="@drawable/ic_video_placeholder_enhanced" />
 
-                <!-- Play Button Overlay -->
                 <ImageView
                     android:id="@+id/btnPlayPreview"
                     android:layout_width="72dp"
@@ -138,7 +90,6 @@
                     android:src="@drawable/ic_play_arrow_enhanced"
                     android:visibility="gone" />
 
-                <!-- Video Duration Display -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -175,7 +126,6 @@
 
                 </LinearLayout>
 
-                <!-- Video Count Badge -->
                 <TextView
                     android:id="@+id/tvVideoCount"
                     android:layout_width="wrap_content"
@@ -191,7 +141,6 @@
                     android:minWidth="28dp"
                     android:gravity="center" />
 
-                <!-- Resolution/Quality Indicator -->
                 <TextView
                     android:id="@+id/tvQuality"
                     android:layout_width="wrap_content"
@@ -207,7 +156,6 @@
 
             </FrameLayout>
 
-            <!-- Audio Level Visualization -->
             <LinearLayout
                 android:id="@+id/audioVisualization"
                 android:layout_width="match_parent"
@@ -218,12 +166,8 @@
                 android:gravity="center"
                 android:orientation="horizontal"
                 android:visibility="gone">
-
-                <!-- Audio level bars will be added programmatically -->
-
             </LinearLayout>
 
-            <!-- Status Info -->
             <TextView
                 android:id="@+id/tvStatusInfo"
                 android:layout_width="wrap_content"
@@ -237,7 +181,6 @@
 
         </LinearLayout>
 
-        <!-- Floating Action Button for Quick Actions -->
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fabQuickAction"
             android:layout_width="wrap_content"
@@ -251,7 +194,7 @@
 
     </FrameLayout>
 
-    <!-- Enhanced Progress Section -->
+    <!-- Progress Section -->
     <LinearLayout
         android:id="@+id/progressSection"
         android:layout_width="match_parent"
@@ -308,7 +251,7 @@
 
     </LinearLayout>
 
-    <!-- Enhanced Video Timeline Section -->
+    <!-- Video Timeline Section -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="160dp"
@@ -355,7 +298,6 @@
 
         </LinearLayout>
 
-        <!-- Enhanced Video List -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recyclerViewVideos"
             android:layout_width="match_parent"
@@ -366,7 +308,6 @@
             android:clipToPadding="false"
             android:paddingHorizontal="8dp" />
 
-        <!-- Timeline Controls -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -381,7 +322,8 @@
                 android:src="@android:drawable/ic_menu_zoom"
                 android:background="@drawable/nav_button_ripple"
                 android:padding="6dp"
-                android:tint="#FFFFFF" />
+                android:tint="#FFFFFF"
+                android:contentDescription="Zoom Out" />
 
             <SeekBar
                 android:id="@+id/seekBarZoom"
@@ -400,13 +342,14 @@
                 android:src="@android:drawable/ic_menu_zoom"
                 android:background="@drawable/nav_button_ripple"
                 android:padding="6dp"
-                android:tint="#FFFFFF" />
+                android:tint="#FFFFFF"
+                android:contentDescription="Zoom In" />
 
         </LinearLayout>
 
     </LinearLayout>
 
-    <!-- Enhanced Bottom Controls -->
+    <!-- Bottom Controls - Arranged in 3-column rows -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -414,7 +357,7 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Enhanced Action Buttons Row 1 -->
+        <!-- Row 1: Select, Audio, Voice Over -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -435,43 +378,6 @@
                 android:elevation="4dp" />
 
             <Button
-                android:id="@+id/btnAddFilters"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:text="✨ FILTERS"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:background="@drawable/button_gradient"
-                android:layout_marginHorizontal="3dp"
-                android:elevation="4dp"
-                android:enabled="false" />
-
-            <Button
-                android:id="@+id/btnAddText"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:text="📝 TEXT"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:background="@drawable/button_blue_gradient"
-                android:layout_marginStart="6dp"
-                android:elevation="4dp"
-                android:enabled="false" />
-
-        </LinearLayout>
-
-        <!-- Enhanced Action Buttons Row 2 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="12dp">
-
-            <Button
                 android:id="@+id/btnSelectAudio"
                 android:layout_width="0dp"
                 android:layout_height="56dp"
@@ -481,45 +387,8 @@
                 android:textSize="13sp"
                 android:textStyle="bold"
                 android:background="@drawable/button_rounded_orange"
-                android:layout_marginEnd="6dp"
-                android:elevation="4dp" />
-
-            <Button
-                android:id="@+id/btnSpeedControl"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:text="⚡ SPEED"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:background="@drawable/button_rounded_yellow"
                 android:layout_marginHorizontal="3dp"
-                android:elevation="4dp"
-                android:enabled="false" />
-
-            <Button
-                android:id="@+id/btnRotateFlip"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:text="🔄 ROTATE"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:background="@drawable/button_purple_gradient"
-                android:layout_marginStart="6dp"
-                android:elevation="4dp"
-                android:enabled="false" />
-
-        </LinearLayout>
-
-        <!-- Enhanced Action Buttons Row 3 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="12dp">
+                android:elevation="4dp" />
 
             <Button
                 android:id="@+id/btnAddVoiceOver"
@@ -531,9 +400,17 @@
                 android:textSize="13sp"
                 android:textStyle="bold"
                 android:background="@drawable/button_rounded_purple"
-                android:layout_marginEnd="6dp"
-                android:elevation="4dp"
-                android:enabled="false" />
+                android:layout_marginStart="6dp"
+                android:elevation="4dp" />
+
+        </LinearLayout>
+
+        <!-- Row 2: Merge, Preview, Share -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
 
             <Button
                 android:id="@+id/btnMergeVideos"
@@ -545,9 +422,8 @@
                 android:textSize="13sp"
                 android:textStyle="bold"
                 android:background="@drawable/button_rounded_green"
-                android:layout_marginHorizontal="3dp"
-                android:elevation="4dp"
-                android:enabled="false" />
+                android:layout_marginEnd="6dp"
+                android:elevation="4dp" />
 
             <Button
                 android:id="@+id/btnPreviewVideo"
@@ -559,32 +435,8 @@
                 android:textSize="13sp"
                 android:textStyle="bold"
                 android:background="@drawable/button_yellow_gradient"
-                android:layout_marginStart="6dp"
-                android:elevation="4dp"
-                android:enabled="false" />
-
-        </LinearLayout>
-
-        <!-- Export and Share Row -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="12dp">
-
-            <Button
-                android:id="@+id/btnExportOptions"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:text="📤 EXPORT"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:background="@drawable/button_rounded_teal"
-                android:layout_marginEnd="6dp"
-                android:elevation="4dp"
-                android:enabled="false" />
+                android:layout_marginHorizontal="3dp"
+                android:elevation="4dp" />
 
             <Button
                 android:id="@+id/btnShareVideo"
@@ -601,7 +453,103 @@
 
         </LinearLayout>
 
-        <!-- Enhanced Status Display -->
+        <!-- Row 3: Filters, Text, Speed -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <Button
+                android:id="@+id/btnAddFilters"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="✨ FILTERS"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_gradient"
+                android:layout_marginEnd="6dp"
+                android:elevation="4dp" />
+
+            <Button
+                android:id="@+id/btnAddText"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="📝 TEXT"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_blue_gradient"
+                android:layout_marginHorizontal="3dp"
+                android:elevation="4dp" />
+
+            <Button
+                android:id="@+id/btnSpeedControl"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="⚡ SPEED"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_rounded_yellow"
+                android:layout_marginStart="6dp"
+                android:elevation="4dp" />
+
+        </LinearLayout>
+
+        <!-- Row 4: Rotate, Export, Save -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <Button
+                android:id="@+id/btnRotateFlip"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="🔄 ROTATE"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_purple_gradient"
+                android:layout_marginEnd="6dp"
+                android:elevation="4dp" />
+
+            <Button
+                android:id="@+id/btnExportOptions"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="📤 EXPORT"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_rounded_teal"
+                android:layout_marginHorizontal="3dp"
+                android:elevation="4dp" />
+
+            <Button
+                android:id="@+id/btnSaveProject"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="💾 SAVE"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:background="@drawable/button_gray_gradient"
+                android:layout_marginStart="6dp"
+                android:elevation="4dp" />
+
+        </LinearLayout>
+
+        <!-- Status Display -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -615,7 +563,8 @@
                 android:layout_height="20dp"
                 android:src="@drawable/ic_info"
                 android:tint="#2E7D32"
-                android:layout_marginEnd="8dp" />
+                android:layout_marginEnd="8dp"
+                android:contentDescription="Status Icon" />
 
             <TextView
                 android:id="@+id/tvStatus"
@@ -631,7 +580,8 @@
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:src="@android:drawable/ic_menu_more"
-                android:tint="#2E7D32" />
+                android:tint="#2E7D32"
+                android:contentDescription="Expand Status" />
 
         </LinearLayout>
 
