@@ -278,7 +278,7 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tvProgressPercent"
+                android:id="@+id/tvProgress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="0%"
@@ -587,11 +587,11 @@
                 android:enabled="false" />
 
             <Button
-                android:id="@+id/btnSaveProject"
+                android:id="@+id/btnShareVideo"
                 android:layout_width="0dp"
                 android:layout_height="56dp"
                 android:layout_weight="1"
-                android:text="💾 SAVE"
+                android:text="↗️ SHARE"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold"
