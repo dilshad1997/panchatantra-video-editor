@@ -16,6 +16,7 @@ import android.provider.MediaStore;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView; // Added for new header icons
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -47,7 +48,9 @@ public class VideoEditorActivity extends AppCompatActivity {
 
     private RecyclerView recyclerViewVideos;
     private Button btnSelectVideos, btnSelectAudio, btnMergeVideos, btnAddVoiceOver, btnPreviewVideo, btnShareVideo;
-    private TextView tvStatus, tvProgress, tvVideoCount;
+    private Button btnAddFilters, btnAddText, btnSpeedControl, btnRotateFlip, btnExportOptions, btnSaveProject; // New buttons
+    private ImageView btnBack, btnSettings, btnThemeToggle, btnUndo, btnRedo, btnPlayPreview, btnZoomIn, btnZoomOut, btnStatusExpand; // New/existing ImageViews
+    private TextView tvStatus, tvProgress, tvVideoCount, tvProjectName, tvCurrentTime, tvTotalTime, tvQuality, tvStatusInfo, tvProgressTitle, tvProgressDetail; // All TextViews
     private ProgressBar progressBar;
 
     private VideoAdapter videoAdapter;
@@ -82,17 +85,54 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
 
     private void initViews() {
+        // Header Icons
+        btnBack = findViewById(R.id.btnBack);
+        btnSettings = findViewById(R.id.btnSettings);
+        // Removed btnThemeToggle, btnUndo, btnRedo from header for cleaner look as per request
+        // If you want to re-add them, uncomment these lines and add them back to XML
+        // btnThemeToggle = findViewById(R.id.btnThemeToggle);
+        // btnUndo = findViewById(R.id.btnUndo);
+        // btnRedo = findViewById(R.id.btnRedo);
+
+        // Preview Section
         recyclerViewVideos = findViewById(R.id.recyclerViewVideos);
+        tvStatus = findViewById(R.id.tvStatus);
+        tvProgress = findViewById(R.id.tvProgress);
+        tvVideoCount = findViewById(R.id.tvVideoCount);
+        progressBar = findViewById(R.id.progressBar);
+        tvProjectName = findViewById(R.id.tvProjectName); // Added
+        tvCurrentTime = findViewById(R.id.tvCurrentTime); // Added
+        tvTotalTime = findViewById(R.id.tvTotalTime); // Added
+        tvQuality = findViewById(R.id.tvQuality); // Added
+        btnPlayPreview = findViewById(R.id.btnPlayPreview); // Added
+        tvStatusInfo = findViewById(R.id.tvStatusInfo); // Added
+        tvProgressTitle = findViewById(R.id.tvProgressTitle); // Added
+        tvProgressDetail = findViewById(R.id.tvProgressDetail); // Added
+        btnZoomIn = findViewById(R.id.btnZoomIn); // Added
+        btnZoomOut = findViewById(R.id.btnZoomOut); // Added
+        btnStatusExpand = findViewById(R.id.btnStatusExpand); // Added
+
+        // Bottom Control Buttons
         btnSelectVideos = findViewById(R.id.btnSelectVideos);
         btnSelectAudio = findViewById(R.id.btnSelectAudio);
         btnMergeVideos = findViewById(R.id.btnMergeVideos);
         btnAddVoiceOver = findViewById(R.id.btnAddVoiceOver);
         btnPreviewVideo = findViewById(R.id.btnPreviewVideo);
-        btnShareVideo = findViewById(R.id.btnShareVideo); // This ID was missing in XML
-        tvStatus = findViewById(R.id.tvStatus);
-        tvProgress = findViewById(R.id.tvProgress); // This ID was missing in XML
-        tvVideoCount = findViewById(R.id.tvVideoCount);
-        progressBar = findViewById(R.id.progressBar);
+        btnShareVideo = findViewById(R.id.btnShareVideo);
+        btnAddFilters = findViewById(R.id.btnAddFilters); // New
+        btnAddText = findViewById(R.id.btnAddText); // New
+        btnSpeedControl = findViewById(R.id.btnSpeedControl); // New
+        btnRotateFlip = findViewById(R.id.btnRotateFlip); // New
+        btnExportOptions = findViewById(R.id.btnExportOptions); // New
+        btnSaveProject = findViewById(R.id.btnSaveProject); // New
+
+        // Set OnClickListeners for all functional elements
+        btnBack.setOnClickListener(v -> onBackPressed());
+        btnSettings.setOnClickListener(v -> showAdvancedSettingsDialog());
+        // If re-added:
+        // btnThemeToggle.setOnClickListener(v -> toggleTheme());
+        // btnUndo.setOnClickListener(v -> undoAction());
+        // btnRedo.setOnClickListener(v -> redoAction());
 
         btnSelectVideos.setOnClickListener(v -> selectVideos());
         btnSelectAudio.setOnClickListener(v -> selectAudio());
@@ -101,9 +141,19 @@ public class VideoEditorActivity extends AppCompatActivity {
         btnPreviewVideo.setOnClickListener(v -> previewVideo());
         btnShareVideo.setOnClickListener(v -> shareVideo());
 
-        // Navigation buttons
-        findViewById(R.id.btnBack).setOnClickListener(v -> onBackPressed());
-        findViewById(R.id.btnSettings).setOnClickListener(v -> showAdvancedSettingsDialog());
+        // New button listeners (with placeholder methods)
+        btnAddFilters.setOnClickListener(v -> addFilters());
+        btnAddText.setOnClickListener(v -> addText());
+        btnSpeedControl.setOnClickListener(v -> controlSpeed());
+        btnRotateFlip.setOnClickListener(v -> rotateFlipVideo());
+        btnExportOptions.setOnClickListener(v -> showExportOptions());
+        btnSaveProject.setOnClickListener(v -> saveProject());
+
+        // Other interactive elements
+        btnPlayPreview.setOnClickListener(v -> togglePreviewPlayback());
+        btnZoomIn.setOnClickListener(v -> zoomInTimeline());
+        btnZoomOut.setOnClickListener(v -> zoomOutTimeline());
+        btnStatusExpand.setOnClickListener(v -> expandStatusInfo());
     }
 
     private void setupRecyclerView() {
@@ -149,10 +199,22 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
 
     private void updateButtonStates() {
-        btnMergeVideos.setEnabled(!selectedVideos.isEmpty());
-        btnAddVoiceOver.setEnabled(isVideoMerged);
-        btnPreviewVideo.setEnabled(isVideoMerged && new File(outputPath).exists());
-        btnShareVideo.setEnabled(isVideoMerged && new File(outputPath).exists());
+        // Enable/disable based on video selection and merge status
+        boolean hasVideos = !selectedVideos.isEmpty();
+        boolean outputExists = new File(outputPath).exists();
+
+        btnMergeVideos.setEnabled(selectedVideos.size() == 4); // Only enable if exactly 4 videos
+        btnAddVoiceOver.setEnabled(isVideoMerged && outputExists);
+        btnPreviewVideo.setEnabled(isVideoMerged && outputExists);
+        btnShareVideo.setEnabled(isVideoMerged && outputExists);
+
+        // Enable other buttons if videos are selected or merged
+        btnAddFilters.setEnabled(hasVideos || isVideoMerged);
+        btnAddText.setEnabled(hasVideos || isVideoMerged);
+        btnSpeedControl.setEnabled(hasVideos || isVideoMerged);
+        btnRotateFlip.setEnabled(hasVideos || isVideoMerged);
+        btnExportOptions.setEnabled(isVideoMerged && outputExists);
+        btnSaveProject.setEnabled(hasVideos || isVideoMerged); // Can save project state even if not merged
     }
 
     private void selectVideos() {
@@ -493,5 +555,79 @@ public class VideoEditorActivity extends AppCompatActivity {
         } catch (Exception e) {
             Log.e(TAG, "Error cleaning temp files: " + e.getMessage(), e);
         }
+    } // Line 628 is here, closing the cleanupTempFiles method
+
+    // --- Placeholder methods for new/rearranged buttons ---
+
+    private void addFilters() {
+        Toast.makeText(this, "Add Filters functionality coming soon!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Add Filters button clicked.");
     }
+
+    private void addText() {
+        Toast.makeText(this, "Add Text functionality coming soon!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Add Text button clicked.");
+    }
+
+    private void controlSpeed() {
+        Toast.makeText(this, "Speed Control functionality coming soon!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Speed Control button clicked.");
+    }
+
+    private void rotateFlipVideo() {
+        Toast.makeText(this, "Rotate/Flip functionality coming soon!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Rotate/Flip button clicked.");
+    }
+
+    private void showExportOptions() {
+        Toast.makeText(this, "Export Options functionality coming soon!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Export Options button clicked.");
+    }
+
+    private void saveProject() {
+        Toast.makeText(this, "Save Project functionality coming soon!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Save Project button clicked.");
+    }
+
+    private void togglePreviewPlayback() {
+        Toast.makeText(this, "Video preview playback toggled!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Play Preview button clicked.");
+        // Implement actual video playback logic here
+    }
+
+    private void zoomInTimeline() {
+        Toast.makeText(this, "Zoom In Timeline clicked!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Zoom In button clicked.");
+        // Implement timeline zoom in logic
+    }
+
+    private void zoomOutTimeline() {
+        Toast.makeText(this, "Zoom Out Timeline clicked!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Zoom Out button clicked.");
+        // Implement timeline zoom out logic
+    }
+
+    private void expandStatusInfo() {
+        Toast.makeText(this, "Status info expanded/collapsed!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Status Expand button clicked.");
+        // Implement logic to expand/collapse tvStatus
+    }
+
+    // If you decide to re-add these to the header:
+    /*
+    private void toggleTheme() {
+        Toast.makeText(this, "Theme toggled!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Theme Toggle button clicked.");
+    }
+
+    private void undoAction() {
+        Toast.makeText(this, "Undo action!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Undo button clicked.");
+    }
+
+    private void redoAction() {
+        Toast.makeText(this, "Redo action!", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Redo button clicked.");
+    }
+    */
 }
