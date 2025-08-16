@@ -667,31 +667,30 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
 
     private void showTrimDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View dialogView = getLayoutInflater().inflate(android.R.layout.simple_form, null);
-        
-        EditText startTime = new EditText(this);
-        EditText endTime = new EditText(this);
-        startTime.setHint("Start time (seconds)");
-        endTime.setHint("End time (seconds)");
-        
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.addView(startTime);
-        layout.addView(endTime);
-        
-        builder.setTitle("✂️ Trim Video")
-               .setView(layout)
-               .setPositiveButton("Trim", (dialog, which) -> {
-                   String start = startTime.getText().toString();
-                   String end = endTime.getText().toString();
-                   if (!start.isEmpty() && !end.isEmpty()) {
-                       applyTrim(start, end);
-                   }
-               })
-               .setNegativeButton("Cancel", null)
-               .show();
-    }
+    AlertDialog.Builder builder = new AlertDialog.Builder(this);
+    
+    EditText startTime = new EditText(this);
+    EditText endTime = new EditText(this);
+    startTime.setHint("Start time (seconds)");
+    endTime.setHint("End time (seconds)");
+    
+    LinearLayout layout = new LinearLayout(this);
+    layout.setOrientation(LinearLayout.VERTICAL);
+    layout.addView(startTime);
+    layout.addView(endTime);
+    
+    builder.setTitle("✂️ Trim Video")
+           .setView(layout)
+           .setPositiveButton("Trim", (dialog, which) -> {
+               String start = startTime.getText().toString();
+               String end = endTime.getText().toString();
+               if (!start.isEmpty() && !end.isEmpty()) {
+                   applyTrim(start, end);
+               }
+           })
+           .setNegativeButton("Cancel", null)
+           .show();
+}
 
     private void showCropDialog() {
         String[] cropOptions = {"📱 9:16 (Mobile)", "📺 16:9 (Landscape)", "⬜ 1:1 (Square)", "🎬 21:9 (Cinema)"};
