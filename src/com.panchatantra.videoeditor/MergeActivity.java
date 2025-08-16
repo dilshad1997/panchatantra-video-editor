@@ -9,7 +9,7 @@ import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.ArrayAdapter;
+import android.widget.ArrayAdapter;
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
@@ -111,7 +111,7 @@ public class MergeActivity extends AppCompatActivity {
             command.append(" -c:v libx264 -c:a aac -b:a 192k \"").append(outputPath).append("\"");
 
             FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
+                    new FFmpegSessionCompleteCallback() {
                         @Override
                         public void apply(FFmpegSession session) {
                             runOnUiThread(() -> {
