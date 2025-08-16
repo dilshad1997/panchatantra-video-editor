@@ -31,7 +31,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
-import com.arthenica.ffmpegkit.SessionStateCallback;
+import com.arthenica.ffmpegkit.FFmpegSessionCompleteCallback;
 import com.arthenica.ffmpegkit.Statistics;
 import com.arthenica.ffmpegkit.StatisticsCallback;
 import org.json.JSONArray;
@@ -402,16 +402,547 @@ public class VideoEditorActivity extends AppCompatActivity {
             command.append("-map \"[v]\" -map \"[a]\" -c:v libx264 -c:a aac -b:a 192k \"").append(outputPath).append("\"");
 
             FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
+                    new FFmpegSessionCompleteCallback() {
                         @Override
                         public void apply(FFmpegSession session) {
                             runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                    Log.e(TAG, "Crop failed: " + session.getFailStackTrace());
+                                }
+                            });
+                        }
+                    },
+                    null,
+                    new StatisticsCallback() {
+                        @Override
+                        public void apply(Statistics statistics) {
+                            runOnUiThread(() -> {
+                                if (statistics != null && statistics.getTime() > 0) {
+                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                                    progressBar.setProgress(Math.min(progress, 100));
+                                    tvProgress.setText(Math.min(progress, 100) + "%");
+                                }
+                            });
+                        }
+                    });
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Crop failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void applyMerge(Intent data) {
+        String outputPath = data.getStringExtra("output_path");
+        if (outputPath != null) {
+            selectedVideos.clear();
+            selectedVideos.add(outputPath);
+            videoAdapter.notifyDataSetChanged();
+            currentVideoIndex = 0;
+            currentEditingVideo = outputPath;
+            updatePreview();
+            Toast.makeText(this, "Videos merged", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void applyTrim(Intent data) {
+        String startTime = data.getStringExtra("start_time");
+        String endTime = data.getStringExtra("end_time");
+        String trimPreset = data.getStringExtra("trim_preset");
+
+        String outputPath = tempDir + "trim_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Trim", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applyTrimFFmpeg(currentEditingVideo, outputPath, startTime, endTime, trimPreset);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Trim applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Trim failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applyTrimFFmpeg(String inputPath, String outputPath, String startTime, String endTime, String trimPreset) {
+        try {
+            StringBuilder command = new StringBuilder();
+            command.append("-i \"").append(inputPath).append("\" -y ");
+            if (trimPreset != null && !trimPreset.isEmpty()) {
+                switch (trimPreset.toLowerCase()) {
+                    case "start10": command.append("-ss 00:00:10 "); break;
+                    case "end10": command.append("-t 00:00:10 "); break;
+                }
+            } else if (startTime != null && !startTime.isEmpty() && endTime != null && !endTime.isEmpty()) {
+                command.append("-ss ").append(startTime).append(" -to ").append(endTime).append(" ");
+            }
+            command.append("-c:v libx264 -c:a copy \"").append(outputPath).append("\"");
+
+            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
+                    new FFmpegSessionCompleteCallback() {
+                        @Override
+                        public void apply(FFmpegSession session) {
+                            runOnUiThread(() -> {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                    Log.e(TAG, "Trim failed: " + session.getFailStackTrace());
+                                }
+                            });
+                        }
+                    },
+                    null,
+                    new StatisticsCallback() {
+                        @Override
+                        public void apply(Statistics statistics) {
+                            runOnUiThread(() -> {
+                                if (statistics != null && statistics.getTime() > 0) {
+                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                                    progressBar.setProgress(Math.min(progress, 100));
+                                    tvProgress.setText(Math.min(progress, 100) + "%");
+                                }
+                            });
+                        }
+                    });
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Trim failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void applyFilter(Intent data) {
+        String filter = data.getStringExtra("filter");
+        String filterPreset = data.getStringExtra("filter_preset");
+
+        String outputPath = tempDir + "filter_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Filter", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applyFilterFFmpeg(currentEditingVideo, outputPath, filter, filterPreset);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Filter applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Filter failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applyFilterFFmpeg(String inputPath, String outputPath, String filter, String filterPreset) {
+        try {
+            StringBuilder command = new StringBuilder();
+            command.append("-i \"").append(inputPath).append("\" -y ");
+            if (filterPreset != null && !filterPreset.isEmpty()) {
+                switch (filterPreset.toLowerCase()) {
+                    case "sepia": filter = "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"; break;
+                    case "grayscale": filter = "lutyuv=y=val:u=128:v=128"; break;
+                }
+            }
+            if (filter != null && !filter.isEmpty()) {
+                command.append("-vf \"").append(filter).append("\" ");
+            }
+            command.append("-c:v libx264 -c:a copy \"").append(outputPath).append("\"");
+
+            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
+                    new FFmpegSessionCompleteCallback() {
+                        @Override
+                        public void apply(FFmpegSession session) {
+                            runOnUiThread(() -> {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                    Log.e(TAG, "Filter failed: " + session.getFailStackTrace());
+                                }
+                            });
+                        }
+                    },
+                    null,
+                    new StatisticsCallback() {
+                        @Override
+                        public void apply(Statistics statistics) {
+                            runOnUiThread(() -> {
+                                if (statistics != null && statistics.getTime() > 0) {
+                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                                    progressBar.setProgress(Math.min(progress, 100));
+                                    tvProgress.setText(Math.min(progress, 100) + "%");
+                                }
+                            });
+                        }
+                    });
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Filter failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void applySpeed(Intent data) {
+        float speed = data.getFloatExtra("speed", 1.0f);
+        String speedPreset = data.getStringExtra("speed_preset");
+
+        String outputPath = tempDir + "speed_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Speed", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applySpeedFFmpeg(currentEditingVideo, outputPath, speed, speedPreset);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Speed applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Speed change failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applySpeedFFmpeg(String inputPath, String outputPath, float speed, String speedPreset) {
+        try {
+            float videoSpeed = 1.0f;
+            if (speedPreset != null && !speedPreset.isEmpty()) {
+                switch (speedPreset.toLowerCase()) {
+                    case "fast": videoSpeed = 2.0f; break;
+                    case "slow": videoSpeed = 0.5f; break;
+                }
+            } else {
+                videoSpeed = 1.0f / speed;
+            }
+            float audioSpeed = 1.0f / videoSpeed;
+            String command = String.format("-i \"%s\" -filter_complex \"[0:v]setpts=%f*PTS[v];[0:a]atempo=%f[a]\" -map \"[v]\" -map \"[a]\" -c:v libx264 -c:a aac -y \"%s\"",
+                    inputPath, videoSpeed, audioSpeed, outputPath);
+
+            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
+                    new FFmpegSessionCompleteCallback() {
+                        @Override
+                        public void apply(FFmpegSession session) {
+                            runOnUiThread(() -> {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                    Log.e(TAG, "Speed failed: " + session.getFailStackTrace());
+                                }
+                            });
+                        }
+                    },
+                    null,
+                    new StatisticsCallback() {
+                        @Override
+                        public void apply(Statistics statistics) {
+                            runOnUiThread(() -> {
+                                if (statistics != null && statistics.getTime() > 0) {
+                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                                    progressBar.setProgress(Math.min(progress, 100));
+                                    tvProgress.setText(Math.min(progress, 100) + "%");
+                                }
+                            });
+                        }
+                    });
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Speed failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void applyRotate(Intent data) {
+        String rotation = data.getStringExtra("rotation");
+        String rotatePreset = data.getStringExtra("rotate_preset");
+
+        String outputPath = tempDir + "rotate_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Rotation", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applyRotateFFmpeg(currentEditingVideo, outputPath, rotation, rotatePreset);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Rotation applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Rotation failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applyRotateFFmpeg(String inputPath, String outputPath, String rotation, String rotatePreset) {
+        try {
+            String rotateFilter = "";
+            if (rotatePreset != null && !rotatePreset.isEmpty()) {
+                switch (rotatePreset.toLowerCase()) {
+                    case "90cw": rotateFilter = "rotate=90*PI/180"; break;
+                    case "180": rotateFilter = "rotate=180*PI/180"; break;
+                }
+            } else if (rotation != null) {
+                switch (rotation.toLowerCase()) {
+                    case "90": rotateFilter = "rotate=90*PI/180"; break;
+                    case "180": rotateFilter = "rotate=180*PI/180"; break;
+                    case "270": rotateFilter = "rotate=270*PI/180"; break;
+                    case "flip_horizontal": rotateFilter = "hflip"; break;
+                    case "flip_vertical": rotateFilter = "vflip"; break;
+                }
+            }
+            if (rotateFilter.isEmpty()) return false;
+
+            String command = String.format("-i \"%s\" -vf \"%s\" -c:v libx264 -c:a copy -y \"%s\"",
+                    inputPath, rotateFilter, outputPath);
+
+            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
+                    new FFmpegSessionCompleteCallback() {
+                        @Override
+                        public void apply(FFmpegSession session) {
+                            runOnUiThread(() -> {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                    Log.e(TAG, "Rotate failed: " + session.getFailStackTrace());
+                                }
+                            });
+                        }
+                    },
+                    null,
+                    new StatisticsCallback() {
+                        @Override
+                        public void apply(Statistics statistics) {
+                            runOnUiThread(() -> {
+                                if (statistics != null && statistics.getTime() > 0) {
+                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                                    progressBar.setProgress(Math.min(progress, 100));
+                                    tvProgress.setText(Math.min(progress, 100) + "%");
+                                }
+                            });
+                        }
+                    });
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Rotate failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void applyVoiceOver(Intent data) {
+        String voiceOverPath = data.getStringExtra("voice_over_path");
+        String voiceEffect = data.getStringExtra("voice_effect");
+
+        if (voiceOverPath != null) {
+            String outputPath = tempDir + "voice_over_" + System.currentTimeMillis() + ".mp4";
+            showProgress("Applying Voice Over", "Processing...");
+            Executors.newSingleThreadExecutor().execute(() -> {
+                boolean success = applyVoiceOverFFmpeg(currentEditingVideo, voiceOverPath, outputPath, voiceEffect);
+                runOnUiThread(() -> {
+                    hideProgress();
+                    if (success) {
+                        selectedVideos.set(currentVideoIndex, outputPath);
+                        videoAdapter.notifyItemChanged(currentVideoIndex);
+                        updatePreview();
+                        Toast.makeText(this, "Voice over applied", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "Voice over failed", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            });
+        }
+    }
+
+    private boolean applyVoiceOverFFmpeg(String inputPath, String voiceOverPath, String outputPath, String voiceEffect) {
+        try {
+            StringBuilder command = new StringBuilder();
+            command.append("-i \"").append(inputPath).append("\" -i \"").append(voiceOverPath).append("\" -y ");
+            if (voiceEffect != null && !voiceEffect.isEmpty() && !voiceEffect.equalsIgnoreCase("none")) {
+                switch (voiceEffect.toLowerCase()) {
+                    case "echo": command.append("-af \"aecho=0.8:0.9:100:0.3\" "); break;
+                    case "pitchup": command.append("-af \"asetrate=44100*1.25,aresample=44100\" "); break;
+                }
+            }
+            command.append("-filter_complex \"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2\" -c:v copy -c:a aac -b:a 192k \"").append(outputPath).append("\"");
+
+            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
+                    new FFmpegSessionCompleteCallback() {
+                        @Override
+                        public void apply(FFmpegSession session) {
+                            runOnUiThread(() -> {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                    Log.e(TAG, "Voice over failed: " + session.getFailStackTrace());
+                                }
+                            });
+                        }
+                    },
+                    null,
+                    new StatisticsCallback() {
+                        @Override
+                        public void apply(Statistics statistics) {
+                            runOnUiThread(() -> {
+                                if (statistics != null && statistics.getTime() > 0) {
+                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                                    progressBar.setProgress(Math.min(progress, 100));
+                                    tvProgress.setText(Math.min(progress, 100) + "%");
+                                }
+                            });
+                        }
+                    });
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Voice over failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void showProgress(String title, String detail) {
+        progressSection.setVisibility(View.VISIBLE);
+        tvProgressTitle.setText(title);
+        tvProgressDetail.setText(detail);
+        progressBar.setProgress(0);
+        tvProgress.setText("0%");
+    }
+
+    private void hideProgress() {
+        progressSection.setVisibility(View.GONE);
+    }
+
+    private String formatDuration(long milliseconds) {
+        long seconds = milliseconds / 1000;
+        long minutes = seconds / 60;
+        seconds = seconds % 60;
+        return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    private String getRealPathFromUri(Uri uri) {
+        String path = null;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                path = copyUriToTempFile(uri);
+            } else {
+                String[] projection = {MediaStore.MediaColumns.DATA};
+                Cursor cursor = getContentResolver().query(uri, projection, null, null, null);
+                if (cursor != null) {
+                    int columnIndex = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA);
+                    cursor.moveToFirst();
+                    path = cursor.getString(columnIndex);
+                    cursor.close();
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error getting path from URI: " + e.getMessage(), e);
+        }
+        return path;
+    }
+
+    private String copyUriToTempFile(Uri uri) throws IOException {
+        String fileName = "temp_" + System.currentTimeMillis();
+        String mimeType = getContentResolver().getType(uri);
+        if (mimeType != null) {
+            if (mimeType.startsWith("video/")) {
+                fileName += ".mp4";
+            } else if (mimeType.startsWith("audio/")) {
+                fileName += ".mp3";
+            }
+        } else {
+            fileName += ".mp4";
+        }
+        File tempFile = new File(tempDir, fileName);
+        try (FileOutputStream fos = new FileOutputStream(tempFile);
+             FileInputStream fis = (FileInputStream) getContentResolver().openInputStream(uri)) {
+            byte[] buffer = new byte[1024];
+            int len;
+            while ((len = fis.read(buffer)) != -1) {
+                fos.write(buffer, 0, len);
+            }
+            return tempFile.getAbsolutePath();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateButtonStates();
+        updateVideoCount();
+        if (!selectedVideos.isEmpty()) {
+            updateStatus(selectedVideos.size() + " video(s) loaded. Click any video to edit.");
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+            mediaPlayer.pause();
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
+        }
+        handler.removeCallbacks(updateSeekBarRunnable);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (retriever != null) {
+            try {
+                retriever.release();
+            } catch (IOException e) {
+                Log.e(TAG, "Error releasing MediaMetadataRetriever: " + e.getMessage());
+            }
+        }
+        if (mediaPlayer != null) {
+            mediaPlayer.release();
+            mediaPlayer = null;
+        }
+        handler.removeCallbacksAndMessages(null);
+        cleanupTempFiles();
+    }
+
+    private void cleanupTempFiles() {
+        try {
+            File tempDirectory = new File(tempDir);
+            if (tempDirectory.exists()) {
+                File[] files = tempDirectory.listFiles();
+                if (files != null) {
+                    for (File file : files) {
+                        if (file.isFile() && file.getName().startsWith("temp_")) {
+                            if (file.delete()) {
+                                Log.d(TAG, "Cleaned temp file: " + file.getName());
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error cleaning temp files: " + e.getMessage());
+        }
+    }
+
+    private void updateButtonStates() {
+        boolean hasVideos = !selectedVideos.isEmpty();
+        btnMergeVideos.setEnabled(hasVideos);
+        btnTrimCrop.setEnabled(hasVideos);
+        btnAddFilters.setEnabled(hasVideos);
+        btnAddText.setEnabled(hasVideos);
+        btnSpeedControl.setEnabled(hasVideos);
+        btnRotateFlip.setEnabled(hasVideos);
+        btnAddVoiceOver.setEnabled(hasVideos);
+        btnExportOptions.setEnabled(hasVideos);
+    }
+
+    private void updateVideoCount() {
+        tvVideoCount.setText("(" + selectedVideos.size() + " videos)");
+    }
+
+    private void updateStatus(String message) {
+        tvStatus.setText(message);
+    }
+} {
+                        @Override
+                        public void apply(FFmpegSession session) {
+                            runOnUiThread(() -> {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
                                     Log.e(TAG, "Export failed: " + session.getFailStackTrace());
                                 }
                             });
                         }
                     },
+                    null,
                     new StatisticsCallback() {
                         @Override
                         public void apply(Statistics statistics) {
@@ -591,16 +1122,17 @@ public class VideoEditorActivity extends AppCompatActivity {
             command.append("\" -c:v libx264 -c:a copy -y \"").append(outputPath).append("\"");
 
             FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
+                    new FFmpegSessionCompleteCallback() {
                         @Override
                         public void apply(FFmpegSession session) {
                             runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
                                     Log.e(TAG, "Text overlay failed: " + session.getFailStackTrace());
                                 }
                             });
                         }
                     },
+                    null,
                     new StatisticsCallback() {
                         @Override
                         public void apply(Statistics statistics) {
@@ -660,528 +1192,26 @@ public class VideoEditorActivity extends AppCompatActivity {
             command.append("-c:v libx264 -c:a copy \"").append(outputPath).append("\"");
 
             FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
-                                    Log.e(TAG, "Crop failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Crop failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void applyMerge(Intent data) {
-        String outputPath = data.getStringExtra("output_path");
-        if (outputPath != null) {
-            selectedVideos.clear();
-            selectedVideos.add(outputPath);
-            videoAdapter.notifyDataSetChanged();
-            currentVideoIndex = 0;
-            currentEditingVideo = outputPath;
-            updatePreview();
-            Toast.makeText(this, "Videos merged", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void applyTrim(Intent data) {
-        String startTime = data.getStringExtra("start_time");
-        String endTime = data.getStringExtra("end_time");
-        String trimPreset = data.getStringExtra("trim_preset");
-
-        String outputPath = tempDir + "trim_" + System.currentTimeMillis() + ".mp4";
-        showProgress("Applying Trim", "Processing...");
-        Executors.newSingleThreadExecutor().execute(() -> {
-            boolean success = applyTrimFFmpeg(currentEditingVideo, outputPath, startTime, endTime, trimPreset);
-            runOnUiThread(() -> {
-                hideProgress();
-                if (success) {
-                    selectedVideos.set(currentVideoIndex, outputPath);
-                    videoAdapter.notifyItemChanged(currentVideoIndex);
-                    updatePreview();
-                    Toast.makeText(this, "Trim applied", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Trim failed", Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
-    }
-
-    private boolean applyTrimFFmpeg(String inputPath, String outputPath, String startTime, String endTime, String trimPreset) {
-        try {
-            StringBuilder command = new StringBuilder();
-            command.append("-i \"").append(inputPath).append("\" -y ");
-            if (trimPreset != null && !trimPreset.isEmpty()) {
-                switch (trimPreset.toLowerCase()) {
-                    case "start10": command.append("-ss 00:00:10 "); break;
-                    case "end10": command.append("-t 00:00:10 "); break;
-                }
-            } else if (startTime != null && !startTime.isEmpty() && endTime != null && !endTime.isEmpty()) {
-                command.append("-ss ").append(startTime).append(" -to ").append(endTime).append(" ");
-            }
-            command.append("-c:v libx264 -c:a copy \"").append(outputPath).append("\"");
-
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
-                                    Log.e(TAG, "Trim failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Trim failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void applyFilter(Intent data) {
-        String filter = data.getStringExtra("filter");
-        String filterPreset = data.getStringExtra("filter_preset");
-
-        String outputPath = tempDir + "filter_" + System.currentTimeMillis() + ".mp4";
-        showProgress("Applying Filter", "Processing...");
-        Executors.newSingleThreadExecutor().execute(() -> {
-            boolean success = applyFilterFFmpeg(currentEditingVideo, outputPath, filter, filterPreset);
-            runOnUiThread(() -> {
-                hideProgress();
-                if (success) {
-                    selectedVideos.set(currentVideoIndex, outputPath);
-                    videoAdapter.notifyItemChanged(currentVideoIndex);
-                    updatePreview();
-                    Toast.makeText(this, "Filter applied", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Filter failed", Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
-    }
-
-    private boolean applyFilterFFmpeg(String inputPath, String outputPath, String filter, String filterPreset) {
-        try {
-            StringBuilder command = new StringBuilder();
-            command.append("-i \"").append(inputPath).append("\" -y ");
-            if (filterPreset != null && !filterPreset.isEmpty()) {
-                switch (filterPreset.toLowerCase()) {
-                    case "sepia": filter = "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"; break;
-                    case "grayscale": filter = "lutyuv=y=val:u=128:v=128"; break;
-                }
-            }
-            if (filter != null && !filter.isEmpty()) {
-                command.append("-vf \"").append(filter).append("\" ");
-            }
-            command.append("-c:v libx264 -c:a copy \"").append(outputPath).append("\"");
-
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
-                                    Log.e(TAG, "Filter failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Filter failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void applySpeed(Intent data) {
-        float speed = data.getFloatExtra("speed", 1.0f);
-        String speedPreset = data.getStringExtra("speed_preset");
-
-        String outputPath = tempDir + "speed_" + System.currentTimeMillis() + ".mp4";
-        showProgress("Applying Speed", "Processing...");
-        Executors.newSingleThreadExecutor().execute(() -> {
-            boolean success = applySpeedFFmpeg(currentEditingVideo, outputPath, speed, speedPreset);
-            runOnUiThread(() -> {
-                hideProgress();
-                if (success) {
-                    selectedVideos.set(currentVideoIndex, outputPath);
-                    videoAdapter.notifyItemChanged(currentVideoIndex);
-                    updatePreview();
-                    Toast.makeText(this, "Speed applied", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Speed change failed", Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
-    }
-
-    private boolean applySpeedFFmpeg(String inputPath, String outputPath, float speed, String speedPreset) {
-        try {
-            float videoSpeed = 1.0f;
-            if (speedPreset != null && !speedPreset.isEmpty()) {
-                switch (speedPreset.toLowerCase()) {
-                    case "fast": videoSpeed = 2.0f; break;
-                    case "slow": videoSpeed = 0.5f; break;
-                }
-            } else {
-                videoSpeed = 1.0f / speed;
-            }
-            float audioSpeed = 1.0f / videoSpeed;
-            String command = String.format("-i \"%s\" -filter_complex \"[0:v]setpts=%f*PTS[v];[0:a]atempo=%f[a]\" -map \"[v]\" -map \"[a]\" -c:v libx264 -c:a aac -y \"%s\"",
-                    inputPath, videoSpeed, audioSpeed, outputPath);
-
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
-                                    Log.e(TAG, "Speed failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Speed failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void applyRotate(Intent data) {
-        String rotation = data.getStringExtra("rotation");
-        String rotatePreset = data.getStringExtra("rotate_preset");
-
-        String outputPath = tempDir + "rotate_" + System.currentTimeMillis() + ".mp4";
-        showProgress("Applying Rotation", "Processing...");
-        Executors.newSingleThreadExecutor().execute(() -> {
-            boolean success = applyRotateFFmpeg(currentEditingVideo, outputPath, rotation, rotatePreset);
-            runOnUiThread(() -> {
-                hideProgress();
-                if (success) {
-                    selectedVideos.set(currentVideoIndex, outputPath);
-                    videoAdapter.notifyItemChanged(currentVideoIndex);
-                    updatePreview();
-                    Toast.makeText(this, "Rotation applied", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Rotation failed", Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
-    }
-
-    private boolean applyRotateFFmpeg(String inputPath, String outputPath, String rotation, String rotatePreset) {
-        try {
-            String rotateFilter = "";
-            if (rotatePreset != null && !rotatePreset.isEmpty()) {
-                switch (rotatePreset.toLowerCase()) {
-                    case "90cw": rotateFilter = "rotate=90*PI/180"; break;
-                    case "180": rotateFilter = "rotate=180*PI/180"; break;
-                }
-            } else if (rotation != null) {
-                switch (rotation.toLowerCase()) {
-                    case "90": rotateFilter = "rotate=90*PI/180"; break;
-                    case "180": rotateFilter = "rotate=180*PI/180"; break;
-                    case "270": rotateFilter = "rotate=270*PI/180"; break;
-                    case "flip_horizontal": rotateFilter = "hflip"; break;
-                    case "flip_vertical": rotateFilter = "vflip"; break;
-                }
-            }
-            if (rotateFilter.isEmpty()) return false;
-
-            String command = String.format("-i \"%s\" -vf \"%s\" -c:v libx264 -c:a copy -y \"%s\"",
-                    inputPath, rotateFilter, outputPath);
-
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
-                                    Log.e(TAG, "Rotate failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Rotate failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void applyVoiceOver(Intent data) {
-        String voiceOverPath = data.getStringExtra("voice_over_path");
-        String voiceEffect = data.getStringExtra("voice_effect");
-
-        if (voiceOverPath != null) {
-            String outputPath = tempDir + "voice_over_" + System.currentTimeMillis() + ".mp4";
-            showProgress("Applying Voice Over", "Processing...");
-            Executors.newSingleThreadExecutor().execute(() -> {
-                boolean success = applyVoiceOverFFmpeg(currentEditingVideo, voiceOverPath, outputPath, voiceEffect);
+        new FFmpegSessionCompleteCallback() {
+            @Override
+            public void apply(FFmpegSession session) {
                 runOnUiThread(() -> {
-                    hideProgress();
-                    if (success) {
-                        selectedVideos.set(currentVideoIndex, outputPath);
-                        videoAdapter.notifyItemChanged(currentVideoIndex);
-                        updatePreview();
-                        Toast.makeText(this, "Voice over applied", Toast.LENGTH_SHORT).show();
-                    } else {
-                        Toast.makeText(this, "Voice over failed", Toast.LENGTH_SHORT).show();
+                    if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                        Log.e(TAG, "Crop failed: " + session.getFailStackTrace());
                     }
                 });
-            });
-        }
-    }
-
-    private boolean applyVoiceOverFFmpeg(String inputPath, String voiceOverPath, String outputPath, String voiceEffect) {
-        try {
-            StringBuilder command = new StringBuilder();
-            command.append("-i \"").append(inputPath).append("\" -i \"").append(voiceOverPath).append("\" -y ");
-            if (voiceEffect != null && !voiceEffect.isEmpty() && !voiceEffect.equalsIgnoreCase("none")) {
-                switch (voiceEffect.toLowerCase()) {
-                    case "echo": command.append("-af \"aecho=0.8:0.9:100:0.3\" "); break;
-                    case "pitchup": command.append("-af \"asetrate=44100*1.25,aresample=44100\" "); break;
-                }
             }
-            command.append("-filter_complex \"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2\" -c:v copy -c:a aac -b:a 192k \"").append(outputPath).append("\"");
-
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new SessionStateCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
-                                    Log.e(TAG, "Voice over failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Voice over failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void showProgress(String title, String detail) {
-        progressSection.setVisibility(View.VISIBLE);
-        tvProgressTitle.setText(title);
-        tvProgressDetail.setText(detail);
-        progressBar.setProgress(0);
-        tvProgress.setText("0%");
-    }
-
-    private void hideProgress() {
-        progressSection.setVisibility(View.GONE);
-    }
-
-    private String formatDuration(long milliseconds) {
-        long seconds = milliseconds / 1000;
-        long minutes = seconds / 60;
-        seconds = seconds % 60;
-        return String.format("%02d:%02d", minutes, seconds);
-    }
-
-    private String getRealPathFromUri(Uri uri) {
-        String path = null;
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                path = copyUriToTempFile(uri);
-            } else {
-                String[] projection = {MediaStore.MediaColumns.DATA};
-                Cursor cursor = getContentResolver().query(uri, projection, null, null, null);
-                if (cursor != null) {
-                    int columnIndex = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA);
-                    cursor.moveToFirst();
-                    path = cursor.getString(columnIndex);
-                    cursor.close();
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error getting path from URI: " + e.getMessage(), e);
-        }
-        return path;
-    }
-
-    private String copyUriToTempFile(Uri uri) throws IOException {
-        String fileName = "temp_" + System.currentTimeMillis();
-        String mimeType = getContentResolver().getType(uri);
-        if (mimeType != null) {
-            if (mimeType.startsWith("video/")) {
-                fileName += ".mp4";
-            } else if (mimeType.startsWith("audio/")) {
-                fileName += ".mp3";
-            }
-        } else {
-            fileName += ".mp4";
-        }
-        File tempFile = new File(tempDir, fileName);
-        try (FileOutputStream fos = new FileOutputStream(tempFile);
-             FileInputStream fis = (FileInputStream) getContentResolver().openInputStream(uri)) {
-            byte[] buffer = new byte[1024];
-            int len;
-            while ((len = fis.read(buffer)) != -1) {
-                fos.write(buffer, 0, len);
-            }
-            return tempFile.getAbsolutePath();
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        updateButtonStates();
-        updateVideoCount();
-        if (!selectedVideos.isEmpty()) {
-            updateStatus(selectedVideos.size() + " video(s) loaded. Click any video to edit.");
-        }
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        if (mediaPlayer != null && mediaPlayer.isPlaying()) {
-            mediaPlayer.pause();
-            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
-        }
-        handler.removeCallbacks(updateSeekBarRunnable);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (retriever != null) {
-            try {
-                retriever.release();
-            } catch (IOException e) {
-                Log.e(TAG, "Error releasing MediaMetadataRetriever: " + e.getMessage());
-            }
-        }
-        if (mediaPlayer != null) {
-            mediaPlayer.release();
-            mediaPlayer = null;
-        }
-        handler.removeCallbacksAndMessages(null);
-        cleanupTempFiles();
-    }
-
-    private void cleanupTempFiles() {
-        try {
-            File tempDirectory = new File(tempDir);
-            if (tempDirectory.exists()) {
-                File[] files = tempDirectory.listFiles();
-                if (files != null) {
-                    for (File file : files) {
-                        if (file.isFile() && file.getName().startsWith("temp_")) {
-                            if (file.delete()) {
-                                Log.d(TAG, "Cleaned temp file: " + file.getName());
-                            }
-                        }
+        },
+        null,
+        new StatisticsCallback() {
+            @Override
+            public void apply(Statistics statistics) {
+                runOnUiThread(() -> {
+                    if (statistics != null && statistics.getTime() > 0) {
+                        int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                        progressBar.setProgress(Math.min(progress, 100));
+                        tvProgress.setText(Math.min(progress, 100) + "%");
                     }
-                }
+                });
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Error cleaning temp files: " + e.getMessage());
-        }
-    }
-
-    private void updateButtonStates() {
-        boolean hasVideos = !selectedVideos.isEmpty();
-        btnMergeVideos.setEnabled(hasVideos);
-        btnTrimCrop.setEnabled(hasVideos);
-        btnAddFilters.setEnabled(hasVideos);
-        btnAddText.setEnabled(hasVideos);
-        btnSpeedControl.setEnabled(hasVideos);
-        btnRotateFlip.setEnabled(hasVideos);
-        btnAddVoiceOver.setEnabled(hasVideos);
-        btnExportOptions.setEnabled(hasVideos);
-    }
-
-    private void updateVideoCount() {
-        tvVideoCount.setText("(" + selectedVideos.size() + " videos)");
-    }
-
-    private void updateStatus(String message) {
-        tvStatus.setText(message);
-    }
-}
+        });
