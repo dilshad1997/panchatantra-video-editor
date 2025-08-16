@@ -54,7 +54,10 @@
 <activity android:name=".TrimActivity" />
 <activity android:name=".FilterActivity" />
 <activity android:name=".SpeedControlActivity" />
-<activity android:name=".RotateActivity" />    
+<activity android:name=".RotateActivity" />  
+<activity android:name=".TextOverlayActivity" />
+<activity android:name=".CropActivity" />
+            
             
             
             
