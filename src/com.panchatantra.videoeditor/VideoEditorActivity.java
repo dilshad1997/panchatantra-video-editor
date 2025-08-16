@@ -1,7 +1,7 @@
 package com.panchatantra.videoeditor;
 
 
-
+import android.graphics.Color;
 import android.widget.LinearLayout;
 import android.app.ProgressDialog;
 import android.content.ContentValues;
