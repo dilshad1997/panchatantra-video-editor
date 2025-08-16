@@ -82,6 +82,7 @@ public class VideoEditorActivity extends AppCompatActivity {
     private int currentVideoIndex = -1;
     private MediaPlayer mediaPlayer;
     private Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable updateSeekBarRunnable;
     private MediaMetadataRetriever retriever;
     private long totalDuration = 0;
 
@@ -168,6 +169,22 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
 
     private void setupVideoPlayerControls() {
+        updateSeekBarRunnable = new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+                        int currentPosition = mediaPlayer.getCurrentPosition();
+                        seekBarVideo.setProgress(currentPosition);
+                        tvCurrentTime.setText(formatDuration(currentPosition));
+                    }
+                } catch (IllegalStateException e) {
+                    Log.e(TAG, "MediaPlayer state error in seek bar update: " + e.getMessage());
+                }
+                handler.postDelayed(this, 1000);
+            }
+        };
+
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
         btnPrevVideo.setOnClickListener(v -> playPreviousVideo());
         btnNextVideo.setOnClickListener(v -> playNextVideo());
@@ -175,7 +192,11 @@ public class VideoEditorActivity extends AppCompatActivity {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (fromUser && mediaPlayer != null) {
-                    mediaPlayer.seekTo(progress);
+                    try {
+                        mediaPlayer.seekTo(progress);
+                    } catch (IllegalStateException e) {
+                        Log.e(TAG, "MediaPlayer state error in seek: " + e.getMessage());
+                    }
                 }
             }
 
@@ -185,27 +206,22 @@ public class VideoEditorActivity extends AppCompatActivity {
             public void onStopTrackingTouch(SeekBar seekBar) {}
         });
 
-        handler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (mediaPlayer != null && mediaPlayer.isPlaying()) {
-                    int currentPosition = mediaPlayer.getCurrentPosition();
-                    seekBarVideo.setProgress(currentPosition);
-                    tvCurrentTime.setText(formatDuration(currentPosition));
-                }
-                handler.postDelayed(this, 1000);
-            }
-        }, 1000);
+        handler.postDelayed(updateSeekBarRunnable, 1000);
     }
 
     private void togglePlayPause() {
         if (mediaPlayer == null) return;
-        if (mediaPlayer.isPlaying()) {
-            mediaPlayer.pause();
-            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
-        } else {
-            mediaPlayer.start();
-            btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
+        try {
+            if (mediaPlayer.isPlaying()) {
+                mediaPlayer.pause();
+                btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
+            } else {
+                mediaPlayer.start();
+                btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
+            }
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "MediaPlayer state error in togglePlayPause: " + e.getMessage());
+            updatePreview(); // Reinitialize MediaPlayer
         }
     }
 
@@ -226,9 +242,22 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
 
     private void updatePreview() {
-        if (currentEditingVideo.isEmpty()) return;
+        if (currentEditingVideo.isEmpty()) {
+            tvStatus.setText("No video selected");
+            videoPreview.setVisibility(View.GONE);
+            ivVideoPreview.setVisibility(View.VISIBLE);
+            if (mediaPlayer != null) {
+                mediaPlayer.release();
+                mediaPlayer = null;
+            }
+            return;
+        }
+
         videoPreview.setVideoPath(currentEditingVideo);
         videoPreview.setOnPreparedListener(mp -> {
+            if (mediaPlayer != null) {
+                mediaPlayer.release(); // Release previous MediaPlayer
+            }
             mediaPlayer = mp;
             seekBarVideo.setMax(mp.getDuration());
             tvTotalTime.setText("/ " + formatDuration(mp.getDuration()));
@@ -238,8 +267,17 @@ public class VideoEditorActivity extends AppCompatActivity {
         });
         videoPreview.setOnCompletionListener(mp -> {
             btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
-            mediaPlayer.seekTo(0);
-            seekBarVideo.setProgress(0);
+            try {
+                mediaPlayer.seekTo(0);
+                seekBarVideo.setProgress(0);
+            } catch (IllegalStateException e) {
+                Log.e(TAG, "MediaPlayer state error in onCompletion: " + e.getMessage());
+            }
+        });
+        videoPreview.setOnErrorListener((mp, what, extra) -> {
+            Log.e(TAG, "MediaPlayer error: what=" + what + ", extra=" + extra);
+            Toast.makeText(this, "Error playing video", Toast.LENGTH_SHORT).show();
+            return true;
         });
         videoAdapter.notifyDataSetChanged();
     }
@@ -248,11 +286,13 @@ public class VideoEditorActivity extends AppCompatActivity {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         startActivityForResult(intent, PICK_VIDEOS_REQUEST);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void selectAudio() {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI);
         startActivityForResult(intent, PICK_AUDIO_REQUEST);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void startMergeActivity() {
@@ -264,6 +304,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         intent.putStringArrayListExtra("video_paths", new ArrayList<>(selectedVideos));
         intent.putExtra("temp_dir", tempDir);
         startActivityForResult(intent, REQUEST_MERGE);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void startTrimCropActivity() {
@@ -275,6 +316,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         intent.putExtra("video_path", currentEditingVideo);
         intent.putExtra("temp_dir", tempDir);
         startActivityForResult(intent, REQUEST_CROP);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void startFilterActivity() {
@@ -286,6 +328,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         intent.putExtra("video_path", currentEditingVideo);
         intent.putExtra("temp_dir", tempDir);
         startActivityForResult(intent, REQUEST_FILTER);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void startTextOverlayActivity() {
@@ -297,6 +340,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         intent.putExtra("video_path", currentEditingVideo);
         intent.putExtra("temp_dir", tempDir);
         startActivityForResult(intent, REQUEST_TEXT_OVERLAY);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void startSpeedControlActivity() {
@@ -308,6 +352,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         intent.putExtra("video_path", currentEditingVideo);
         intent.putExtra("temp_dir", tempDir);
         startActivityForResult(intent, REQUEST_SPEED);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void startRotateActivity() {
@@ -319,6 +364,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         intent.putExtra("video_path", currentEditingVideo);
         intent.putExtra("temp_dir", tempDir);
         startActivityForResult(intent, REQUEST_ROTATE);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void startVoiceOverActivity() {
@@ -330,6 +376,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         intent.putExtra("video_path", currentEditingVideo);
         intent.putExtra("temp_dir", tempDir);
         startActivityForResult(intent, REQUEST_VOICE_OVER);
+        overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
     }
 
     private void exportVideo() {
@@ -437,8 +484,13 @@ public class VideoEditorActivity extends AppCompatActivity {
             Toast.makeText(this, "Please select a video", Toast.LENGTH_SHORT).show();
             return;
         }
-        videoPreview.start();
-        btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
+        try {
+            videoPreview.start();
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "MediaPlayer state error in playPreview: " + e.getMessage());
+            updatePreview();
+        }
     }
 
     @Override
@@ -540,37 +592,34 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
 
     private void applyCrop(Intent data) {
-    String cropType = data.getStringExtra("crop_type");
-    String outputPath = tempDir + "crop_" + System.currentTimeMillis() + ".mp4";
-    showProgress("Applying Crop", "Processing...");
-
-    Executors.newSingleThreadExecutor().execute(() -> {
-        final boolean[] success = {false};  // ✅ wrapper banaya
-
-        if ("preset".equals(cropType)) {
-            String presetName = data.getStringExtra("preset_name");
-            success[0] = applyCropPreset(currentEditingVideo, outputPath, presetName);
-        } else {
-            String width = data.getStringExtra("width");
-            String height = data.getStringExtra("height");
-            String x = data.getStringExtra("x");
-            String y = data.getStringExtra("y");
-            success[0] = applyCropCustom(currentEditingVideo, outputPath, width, height, x, y);
-        }
-
-        runOnUiThread(() -> {
-            hideProgress();
-            if (success[0]) {   // ✅ array ke andar se value li
-                selectedVideos.set(currentVideoIndex, outputPath);
-                videoAdapter.notifyItemChanged(currentVideoIndex);
-                updatePreview();
-                Toast.makeText(this, "Crop applied", Toast.LENGTH_SHORT).show();
+        String cropType = data.getStringExtra("crop_type");
+        String outputPath = tempDir + "crop_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Crop", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = false;
+            if ("preset".equals(cropType)) {
+                String presetName = data.getStringExtra("preset_name");
+                success = applyCropPreset(currentEditingVideo, outputPath, presetName);
             } else {
-                Toast.makeText(this, "Crop failed", Toast.LENGTH_SHORT).show();
+                String width = data.getStringExtra("width");
+                String height = data.getStringExtra("height");
+                String x = data.getStringExtra("x");
+                String y = data.getStringExtra("y");
+                success = applyCropCustom(currentEditingVideo, outputPath, width, height, x, y);
             }
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Crop applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Crop failed", Toast.LENGTH_SHORT).show();
+                }
+            });
         });
-    });
-}
+    }
 
     private boolean applyCropPreset(String inputPath, String outputPath, String presetName) {
         String cropFilter;
@@ -902,24 +951,14 @@ public class VideoEditorActivity extends AppCompatActivity {
         }
     }
 
-    private void updateButtonStates() {
-        boolean hasVideos = !selectedVideos.isEmpty();
-        btnMergeVideos.setEnabled(hasVideos);
-        btnTrimCrop.setEnabled(hasVideos);
-        btnAddFilters.setEnabled(hasVideos);
-        btnAddText.setEnabled(hasVideos);
-        btnSpeedControl.setEnabled(hasVideos);
-        btnRotateFlip.setEnabled(hasVideos);
-        btnAddVoiceOver.setEnabled(hasVideos);
-        btnExportOptions.setEnabled(hasVideos);
-    }
-
-    private void updateVideoCount() {
-        tvVideoCount.setText("(" + selectedVideos.size() + " videos)");
-    }
-
-    private void updateStatus(String message) {
-        tvStatus.setText(message);
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+            mediaPlayer.pause();
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
+        }
+        handler.removeCallbacks(updateSeekBarRunnable);
     }
 
     @Override
@@ -934,6 +973,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         }
         if (mediaPlayer != null) {
             mediaPlayer.release();
+            mediaPlayer = null;
         }
         handler.removeCallbacksAndMessages(null);
         cleanupTempFiles();
@@ -957,5 +997,25 @@ public class VideoEditorActivity extends AppCompatActivity {
         } catch (Exception e) {
             Log.e(TAG, "Error cleaning temp files: " + e.getMessage());
         }
+    }
+
+    private void updateButtonStates() {
+        boolean hasVideos = !selectedVideos.isEmpty();
+        btnMergeVideos.setEnabled(hasVideos);
+        btnTrimCrop.setEnabled(hasVideos);
+        btnAddFilters.setEnabled(hasVideos);
+        btnAddText.setEnabled(hasVideos);
+        btnSpeedControl.setEnabled(hasVideos);
+        btnRotateFlip.setEnabled(hasVideos);
+        btnAddVoiceOver.setEnabled(hasVideos);
+        btnExportOptions.setEnabled(hasVideos);
+    }
+
+    private void updateVideoCount() {
+        tvVideoCount.setText("(" + selectedVideos.size() + " videos)");
+    }
+
+    private void updateStatus(String message) {
+        tvStatus.setText(message);
     }
 }
