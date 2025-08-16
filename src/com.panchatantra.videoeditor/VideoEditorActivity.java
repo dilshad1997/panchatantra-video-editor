@@ -1,5 +1,8 @@
 package com.panchatantra.videoeditor;
 
+
+
+import android.widget.LinearLayout;
 import android.app.ProgressDialog;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -786,14 +789,14 @@ public class VideoEditorActivity extends AppCompatActivity {
 
     // Utility Methods
     private void updateVideoCount() {
-        tvVideoCount.setText(selectedVideos.size() + "/4");
-        
-        if (selectedVideos.size() == 4) {
-            tvVideoCount.setBackgroundResource(R.drawable.badge_background_green);
-        } else {
-            tvVideoCount.setBackgroundResource(R.drawable.badge_background);
-        }
+    tvVideoCount.setText(selectedVideos.size() + "/4");
+    
+    if (selectedVideos.size() == 4) {
+        tvVideoCount.setBackgroundColor(Color.parseColor("#4CAF50"));
+    } else {
+        tvVideoCount.setBackgroundColor(Color.parseColor("#FF4444"));
     }
+}
 
     private void updateStatus(String message) {
         tvStatus.setText(message);
