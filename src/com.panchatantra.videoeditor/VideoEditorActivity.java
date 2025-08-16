@@ -924,7 +924,8 @@ public class VideoEditorActivity extends AppCompatActivity {
                 break;
         }
         
-        final String finalExportCmd = exportCmd;
+        // Assuming this is inside some method, e.g., exportVideo()
+final String finalExportCmd = exportCmd;
 final String finalExportPath = exportPath;
 Executors.newSingleThreadExecutor().execute(() -> {
     FFmpegSession exportSession = FFmpegKit.execute(finalExportCmd);
@@ -942,23 +943,25 @@ Executors.newSingleThreadExecutor().execute(() -> {
         }
     });
 });
+// End of the enclosing method
+}
 
-    private void addToGallery(String filePath) {
-        try {
-            ContentValues values = new ContentValues();
-            values.put(MediaStore.Video.Media.DATA, filePath);
-            values.put(MediaStore.Video.Media.TITLE, "Panchatantra_" + System.currentTimeMillis());
-            values.put(MediaStore.Video.Media.MIME_TYPE, filePath.endsWith(".mp3") ? "audio/mpeg" : "video/mp4");
-            
-            if (filePath.endsWith(".mp3")) {
-                getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
-            } else {
-                getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to add to gallery: " + e.getMessage());
+private void addToGallery(String filePath) {
+    try {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Video.Media.DATA, filePath);
+        values.put(MediaStore.Video.Media.TITLE, "Panchatantra_" + System.currentTimeMillis());
+        values.put(MediaStore.Video.Media.MIME_TYPE, filePath.endsWith(".mp3") ? "audio/mpeg" : "video/mp4");
+        
+        if (filePath.endsWith(".mp3")) {
+            getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
+        } else {
+            getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
         }
+    } catch (Exception e) {
+        Log.e(TAG, "Failed to add to gallery: " + e.getMessage());
     }
+}
 
     // Activity Result Handling
     @Override
