@@ -32,6 +32,7 @@
                 android:src="@android:drawable/ic_media_play"
                 android:alpha="0.5" />
 
+            <!-- Play button overlay - only visible when needed -->
             <ImageView
                 android:id="@+id/btnPlayPreview"
                 android:layout_width="72dp"
@@ -97,20 +98,6 @@
                 android:minWidth="40dp"
                 android:gravity="center" />
 
-            <!-- Quality Badge -->
-            <TextView
-                android:id="@+id/tvQuality"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="top|start"
-                android:layout_margin="12dp"
-                android:background="#8000ff00"
-                android:text="HD"
-                android:textColor="#FFFFFF"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:padding="6dp" />
-
         </FrameLayout>
 
         <!-- Timeline Section -->
@@ -121,44 +108,15 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <LinearLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
+                android:text="Timeline (Click video to edit)"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
                 android:layout_marginBottom="12dp"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="🎞️ Project Timeline (Click video to edit)"
-                    android:textColor="#FFFFFF"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <ImageView
-                    android:id="@+id/btnZoomOut"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:src="@android:drawable/ic_menu_zoom"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:tint="#FFFFFF"
-                    android:layout_marginEnd="8dp"
-                    android:contentDescription="Zoom Out" />
-
-                <ImageView
-                    android:id="@+id/btnZoomIn"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:src="@android:drawable/ic_menu_zoom"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:padding="6dp"
-                    android:tint="#FFFFFF"
-                    android:contentDescription="Zoom In" />
-
-            </LinearLayout>
+                android:gravity="center" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recyclerViewVideos"
@@ -227,246 +185,215 @@
 
         </LinearLayout>
 
-        <!-- Main Control Buttons Grid -->
+        <!-- Two Row Button Layout -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="#2a2a2a"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:padding="16dp">
 
-            <!-- Row 1: Primary Actions -->
-            <LinearLayout
+            <!-- First Row - Scrollable -->
+            <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp">
+                android:scrollbars="horizontal"
+                android:layout_marginBottom="8dp">
 
-                <Button
-                    android:id="@+id/btnSelectVideos"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="📹 SELECT\nVIDEOS"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#2196F3"
-                    android:layout_marginEnd="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
 
-                <Button
-                    android:id="@+id/btnSelectAudio"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="🎵 SELECT\nAUDIO"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#FF9800"
-                    android:layout_marginHorizontal="3dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                    <Button
+                        android:id="@+id/btnSelectVideos"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="SELECT\nVIDEOS"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#2196F3"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-                <Button
-                    android:id="@+id/btnMergeVideos"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="⚡ MERGE\nVIDEOS"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#4CAF50"
-                    android:layout_marginStart="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                    <Button
+                        android:id="@+id/btnSelectAudio"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="SELECT\nAUDIO"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#FF9800"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-            </LinearLayout>
+                    <Button
+                        android:id="@+id/btnMergeVideos"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="MERGE\nVIDEOS"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#4CAF50"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-            <!-- Row 2: Editing Tools -->
-            <LinearLayout
+                    <Button
+                        android:id="@+id/btnTrimCrop"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="TRIM\nCROP"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#E91E63"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
+
+                    <Button
+                        android:id="@+id/btnAddFilters"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="ADD\nFILTERS"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#009688"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
+
+                    <Button
+                        android:id="@+id/btnAddText"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="ADD\nTEXT"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#FFC107"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
+
+                    <Button
+                        android:id="@+id/btnSpeedControl"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="SPEED\nCONTROL"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#F44336"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
+
+                </LinearLayout>
+
+            </HorizontalScrollView>
+
+            <!-- Second Row - Scrollable (Right to Left) -->
+            <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp">
+                android:scrollbars="horizontal"
+                android:layoutDirection="rtl">
 
-                <Button
-                    android:id="@+id/btnTrimCrop"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="✂️ TRIM and\nCROP"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#E91E63"
-                    android:layout_marginEnd="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layoutDirection="ltr">
 
-                <Button
-                    android:id="@+id/btnAddFilters"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="✨ ADD\nFILTERS"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#009688"
-                    android:layout_marginHorizontal="3dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                    <Button
+                        android:id="@+id/btnRotateFlip"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="ROTATE\nFLIP"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#9C27B0"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-                <Button
-                    android:id="@+id/btnAddText"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="📝 ADD\nTEXT"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#FFC107"
-                    android:layout_marginStart="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                    <Button
+                        android:id="@+id/btnAddVoiceOver"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="VOICE\nOVER"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#673AB7"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-            </LinearLayout>
+                    <Button
+                        android:id="@+id/btnPreviewVideo"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="PREVIEW\nVIDEO"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#2196F3"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-            <!-- Row 3: Video Controls -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp">
+                    <Button
+                        android:id="@+id/btnExportOptions"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="EXPORT\nOPTIONS"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#FF9800"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-                <Button
-                    android:id="@+id/btnSpeedControl"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="⚡ SPEED\nCONTROL"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#F44336"
-                    android:layout_marginEnd="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                    <Button
+                        android:id="@+id/btnShareVideo"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="SHARE\nVIDEO"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#4CAF50"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-                <Button
-                    android:id="@+id/btnRotateFlip"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="🔄 ROTATE\nandamp; FLIP"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#9C27B0"
-                    android:layout_marginHorizontal="3dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                    <Button
+                        android:id="@+id/btnSaveProject"
+                        android:layout_width="120dp"
+                        android:layout_height="60dp"
+                        android:text="SAVE\nPROJECT"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:background="#607D8B"
+                        android:layout_marginEnd="8dp"
+                        android:elevation="4dp"
+                        android:gravity="center" />
 
-                <Button
-                    android:id="@+id/btnAddVoiceOver"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="🎤 VOICE\nOVER"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#673AB7"
-                    android:layout_marginStart="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
+                </LinearLayout>
 
-            </LinearLayout>
-
-            <!-- Row 4: Preview and Export -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp">
-
-                <Button
-                    android:id="@+id/btnPreviewVideo"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="👁️ PREVIEW\nVIDEO"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#2196F3"
-                    android:layout_marginEnd="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
-
-                <Button
-                    android:id="@+id/btnExportOptions"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="📤 EXPORT\nOPTIONS"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#FF9800"
-                    android:layout_marginHorizontal="3dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
-
-                <Button
-                    android:id="@+id/btnShareVideo"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="🚀 SHARE\nVIDEO"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#4CAF50"
-                    android:layout_marginStart="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
-
-            </LinearLayout>
-
-            <!-- Row 5: Project Management -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <Button
-                    android:id="@+id/btnSaveProject"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="💾 SAVE\nPROJECT"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#607D8B"
-                    android:layout_marginEnd="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
-
-                <!-- Placeholder buttons for symmetry -->
-                <View
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="2"
-                    android:layout_marginStart="6dp" />
-
-            </LinearLayout>
+            </HorizontalScrollView>
 
         </LinearLayout>
 
@@ -478,50 +405,14 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <ImageView
-                    android:id="@+id/ivStatusIcon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@android:drawable/ic_dialog_info"
-                    android:tint="#2196F3"
-                    android:layout_marginEnd="8dp"
-                    android:contentDescription="Status Icon" />
-
-                <TextView
-                    android:id="@+id/tvStatus"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="📹 Select videos to start editing"
-                    android:textColor="#333333"
-                    android:textSize="14sp"
-                    android:lineSpacingExtra="2dp" />
-
-                <ImageView
-                    android:id="@+id/btnStatusExpand"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@android:drawable/arrow_down_float"
-                    android:tint="#2196F3"
-                    android:contentDescription="Expand Status" />
-
-            </LinearLayout>
-
             <TextView
-                android:id="@+id/tvStatusInfo"
+                android:id="@+id/tvStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Tips: Click any video in timeline to edit it. No restrictions on video count or duration."
-                android:textColor="#666666"
-                android:textSize="12sp"
-                android:layout_marginTop="8dp"
-                android:visibility="gone" />
+                android:text="Select videos to start editing"
+                android:textColor="#333333"
+                android:textSize="14sp"
+                android:gravity="center" />
 
         </LinearLayout>
 
