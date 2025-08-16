@@ -407,7 +407,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                         public void apply(FFmpegSession session) {
                             runOnUiThread(() -> {
                                 if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                                    Log.e(TAG, "Crop failed: " + session.getFailStackTrace());
+                                    Log.e(TAG, "Export failed: " + session.getFailStackTrace());
                                 }
                             });
                         }
@@ -427,7 +427,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                     });
             return ReturnCode.isSuccess(session.getReturnCode());
         } catch (Exception e) {
-            Log.e(TAG, "Crop failed: " + e.getMessage());
+            Log.e(TAG, "Export failed: " + e.getMessage());
             return false;
         }
     }
@@ -932,35 +932,6 @@ public class VideoEditorActivity extends AppCompatActivity {
     private void updateStatus(String message) {
         tvStatus.setText(message);
     }
-} {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                                    Log.e(TAG, "Export failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    null,
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Export failed: " + e.getMessage());
-            return false;
-        }
-    }
 
     private void updateGallery(String filePath) {
         ContentValues values = new ContentValues();
@@ -1192,26 +1163,33 @@ public class VideoEditorActivity extends AppCompatActivity {
             command.append("-c:v libx264 -c:a copy \"").append(outputPath).append("\"");
 
             FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-        new FFmpegSessionCompleteCallback() {
-            @Override
-            public void apply(FFmpegSession session) {
-                runOnUiThread(() -> {
-                    if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                        Log.e(TAG, "Crop failed: " + session.getFailStackTrace());
-                    }
-                });
-            }
-        },
-        null,
-        new StatisticsCallback() {
-            @Override
-            public void apply(Statistics statistics) {
-                runOnUiThread(() -> {
-                    if (statistics != null && statistics.getTime() > 0) {
-                        int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                        progressBar.setProgress(Math.min(progress, 100));
-                        tvProgress.setText(Math.min(progress, 100) + "%");
-                    }
-                });
-            }
-        });
+                    new FFmpegSessionCompleteCallback() {
+                        @Override
+                        public void apply(FFmpegSession session) {
+                            runOnUiThread(() -> {
+                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                    Log.e(TAG, "Crop failed: " + session.getFailStackTrace());
+                                }
+                            });
+                        }
+                    },
+                    null,
+                    new StatisticsCallback() {
+                        @Override
+                        public void apply(Statistics statistics) {
+                            runOnUiThread(() -> {
+                                if (statistics != null && statistics.getTime() > 0) {
+                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                                    progressBar.setProgress(Math.min(progress, 100));
+                                    tvProgress.setText(Math.min(progress, 100) + "%");
+                                }
+                            });
+                        }
+                    });
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Crop failed: " + e.getMessage());
+            return false;
+        }
+    }
+}
