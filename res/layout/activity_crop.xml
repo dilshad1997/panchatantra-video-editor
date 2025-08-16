@@ -5,54 +5,45 @@
     android:orientation="vertical"
     android:padding="16dp">
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Crop Video"
-        android:textSize="20sp"
-        android:textColor="#FFFFFF"
-        android:paddingBottom="16dp" />
-
     <EditText
         android:id="@+id/etStartTime"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="Start Time (e.g., 00:05)"
+        android:hint="Start Time (HH:MM:SS)"
         android:inputType="text" />
 
     <EditText
         android:id="@+id/etEndTime"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="End Time (e.g., 00:10)"
-        android:inputType="text"
-        android:layout_marginTop="8dp" />
+        android:hint="End Time (HH:MM:SS)"
+        android:inputType="text" />
 
     <Spinner
         android:id="@+id/spinnerCropPreset"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp" />
+        android:layout_margin="8dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:layout_marginTop="16dp">
+        android:orientation="horizontal">
 
         <Button
             android:id="@+id/btnApply"
             android:layout_width="0dp"
-            android:layout_weight="1"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:text="Apply" />
 
         <Button
             android:id="@+id/btnCancel"
             android:layout_width="0dp"
-            android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_weight="1"
             android:text="Cancel" />
+
     </LinearLayout>
+
 </LinearLayout>

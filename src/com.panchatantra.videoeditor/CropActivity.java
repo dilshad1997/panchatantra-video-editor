@@ -1,4 +1,5 @@
 
+
 package com.panchatantra.videoeditor;
 
 import android.content.Intent;
@@ -8,8 +9,6 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import android.widget.ArrayAdapter;
 import com.arthenica.ffmpegkit.FFmpegKit;
@@ -26,8 +25,6 @@ public class CropActivity extends AppCompatActivity {
     private EditText etStartTime, etEndTime;
     private Spinner spinnerCropPreset;
     private Button btnApply, btnCancel;
-    private ProgressBar progressBar;
-    private TextView tvProgress;
     
     private String videoPath;
     private String tempDir;
@@ -55,10 +52,8 @@ public class CropActivity extends AppCompatActivity {
         spinnerCropPreset = findViewById(R.id.spinnerCropPreset);
         btnApply = findViewById(R.id.btnApply);
         btnCancel = findViewById(R.id.btnCancel);
-        progressBar = findViewById(R.id.progressBar);
-        tvProgress = findViewById(R.id.tvProgress);
 
-        // Setup spinner
+        // Setup spinner with hardcoded values (no string arrays needed)
         String[] presets = {"None", "First 10 seconds", "Last 10 seconds", "Middle part"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, 
             android.R.layout.simple_spinner_item, presets);
@@ -70,10 +65,6 @@ public class CropActivity extends AppCompatActivity {
             setResult(RESULT_CANCELED);
             finish();
         });
-        
-        // Hide progress initially
-        progressBar.setVisibility(android.view.View.GONE);
-        tvProgress.setVisibility(android.view.View.GONE);
     }
 
     private void applyCrop() {
@@ -83,14 +74,12 @@ public class CropActivity extends AppCompatActivity {
 
         // Validate input
         if (startTime.isEmpty() && endTime.isEmpty() && cropPreset.equals("None")) {
-            Toast.makeText(this, "Please enter start/end time or select a preset", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Enter start/end time or select a preset", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        // Show progress
-        progressBar.setVisibility(android.view.View.VISIBLE);
-        tvProgress.setVisibility(android.view.View.VISIBLE);
-        tvProgress.setText("Processing...");
+        // Show processing message
+        Toast.makeText(this, "Processing video...", Toast.LENGTH_SHORT).show();
         btnApply.setEnabled(false);
 
         String outputPath = tempDir + "cropped_" + System.currentTimeMillis() + ".mp4";
@@ -99,8 +88,6 @@ public class CropActivity extends AppCompatActivity {
             boolean success = performCrop(startTime, endTime, cropPreset, outputPath);
             
             runOnUiThread(() -> {
-                progressBar.setVisibility(android.view.View.GONE);
-                tvProgress.setVisibility(android.view.View.GONE);
                 btnApply.setEnabled(true);
                 
                 if (success) {
@@ -150,32 +137,9 @@ public class CropActivity extends AppCompatActivity {
 
             Log.d(TAG, "Crop command: " + command.toString());
 
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                new FFmpegSessionCompleteCallback() {
-                    @Override
-                    public void apply(FFmpegSession session) {
-                        runOnUiThread(() -> {
-                            if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                                Log.e(TAG, "Crop failed: " + session.getFailStackTrace());
-                            }
-                        });
-                    }
-                },
-                null,
-                new StatisticsCallback() {
-                    @Override
-                    public void apply(Statistics statistics) {
-                        runOnUiThread(() -> {
-                            if (statistics != null) {
-                                int progress = (int) (statistics.getTime() / 1000.0 * 2); // Rough estimate
-                                progressBar.setProgress(Math.min(progress, 100));
-                                tvProgress.setText("Processing: " + Math.min(progress, 100) + "%");
-                            }
-                        });
-                    }
-                });
-
+            FFmpegSession session = FFmpegKit.execute(command.toString());
             return ReturnCode.isSuccess(session.getReturnCode());
+            
         } catch (Exception e) {
             Log.e(TAG, "Crop failed: " + e.getMessage());
             return false;
