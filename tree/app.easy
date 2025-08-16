@@ -119,6 +119,15 @@
                         "_type": "String",
                         "value_": "androidx.test.espresso:espresso-core:3.5.1"
                     }
+                },
+                {
+                    "_id_": 218,
+                    "_type": "App.Settings.Dependency",
+                    "name": {
+                        "_id_": 220,
+                        "_type": "String",
+                        "value_": "com.github.JakeWharton:RangeSeekBar:0.1.3"
+                    }
                 }
             ]
         }

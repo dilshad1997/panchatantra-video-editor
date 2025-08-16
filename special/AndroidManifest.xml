@@ -45,16 +45,14 @@
             android:name=".VideoEditorActivity"
             android:screenOrientation="portrait" />
             
-        <activity
-            android:name=".VoiceOverActivity"
-            android:screenOrientation="portrait" />
-            
-            
         <activity android:name=".MergeActivity" />
 <activity android:name=".TrimActivity" />
 <activity android:name=".FilterActivity" />
 <activity android:name=".SpeedControlActivity" />
-<activity android:name=".RotateActivity" />    
+<activity android:name=".RotateActivity" />
+<activity android:name=".VoiceOverActivity" />
+<activity android:name=".TextOverlayActivity" />
+<activity android:name=".CropActivity" />
             
             
             
