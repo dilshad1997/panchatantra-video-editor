@@ -6,8 +6,15 @@
     android:paddingTop="50dp"
     android:background="#212121"
 android:fitsSystemWindows="true">
-
-
+    <!-- Status TextView -->
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp"
+        android:text="Select videos to start editing"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp" />
 
     <!-- Preview Section -->
     <LinearLayout
@@ -177,7 +184,9 @@ android:fitsSystemWindows="true">
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:text="Select Videos" />
+                android:background="@drawable/button_gradient"
+                android:text="Select Videos"
+                android:textColor="#FFFFFF" />
 
             <Button
                 android:id="@+id/btnSelectAudio"
@@ -185,7 +194,9 @@ android:fitsSystemWindows="true">
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Select Audio" />
+                android:background="@drawable/button_gradient"
+                android:text="Select Audio"
+                android:textColor="#FFFFFF" />
 
         </LinearLayout>
 
@@ -200,7 +211,9 @@ android:fitsSystemWindows="true">
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:text="Merge" />
+                android:background="@drawable/button_gradient"
+                android:text="Merge"
+                android:textColor="#FFFFFF" />
 
             <Button
                 android:id="@+id/btnTrimCrop"
@@ -208,7 +221,9 @@ android:fitsSystemWindows="true">
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Trim/Crop" />
+                android:background="@drawable/button_gradient"
+                android:text="Trim/Crop"
+                android:textColor="#FFFFFF" />
 
         </LinearLayout>
 
@@ -223,7 +238,9 @@ android:fitsSystemWindows="true">
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:text="Add Filters" />
+                android:background="@drawable/button_gradient"
+                android:text="Add Filters"
+                android:textColor="#FFFFFF" />
 
             <Button
                 android:id="@+id/btnAddText"
@@ -231,7 +248,9 @@ android:fitsSystemWindows="true">
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Add Text" />
+                android:background="@drawable/button_gradient"
+                android:text="Add Text"
+                android:textColor="#FFFFFF" />
 
         </LinearLayout>
 
@@ -246,7 +265,9 @@ android:fitsSystemWindows="true">
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:text="Speed" />
+                android:background="@drawable/button_gradient"
+                android:text="Speed"
+                android:textColor="#FFFFFF" />
 
             <Button
                 android:id="@+id/btnRotateFlip"
@@ -254,7 +275,9 @@ android:fitsSystemWindows="true">
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Rotate/Flip" />
+                android:background="@drawable/button_gradient"
+                android:text="Rotate/Flip"
+                android:textColor="#FFFFFF" />
 
         </LinearLayout>
 
@@ -269,7 +292,9 @@ android:fitsSystemWindows="true">
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:text="Voice Over" />
+                android:background="@drawable/button_gradient"
+                android:text="Voice Over"
+                android:textColor="#FFFFFF" />
 
             <Button
                 android:id="@+id/btnExportOptions"
@@ -277,7 +302,9 @@ android:fitsSystemWindows="true">
                 android:layout_weight="1"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Export" />
+                android:background="@drawable/button_gradient"
+                android:text="Export"
+                android:textColor="#FFFFFF" />
 
         </LinearLayout>
 
@@ -286,7 +313,9 @@ android:fitsSystemWindows="true">
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Save Project" />
+            android:background="@drawable/button_gradient"
+            android:text="Save Project"
+            android:textColor="#FFFFFF" />
 
     </LinearLayout>
 
