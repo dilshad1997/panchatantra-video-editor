@@ -72,7 +72,7 @@
                     "name": {
                         "_id_": 98,
                         "_type": "String",
-                        "value_": "com.arthenica:ffmpeg-kit-full:6.0-2"
+                        "value_": "com.arthenica:ffmpeg-kit-full:6.0-2@aar"
                     }
                 },
                 {
