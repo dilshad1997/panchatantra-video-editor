@@ -1,7 +1,9 @@
 package com.panchatantra.videoeditor;
 
+import android.Manifest;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.media.MediaMetadataRetriever;
@@ -25,6 +27,8 @@ import android.widget.Toast;
 import android.widget.VideoView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -34,6 +38,7 @@ import com.arthenica.ffmpegkit.ReturnCode;
 import com.arthenica.ffmpegkit.FFmpegSessionCompleteCallback;
 import com.arthenica.ffmpegkit.Statistics;
 import com.arthenica.ffmpegkit.StatisticsCallback;
+import com.arthenica.ffmpegkit.Config;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
@@ -41,13 +46,16 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executors;
 
 public class VideoEditorActivity extends AppCompatActivity {
 
     private static final String TAG = "VideoEditorActivity";
+    private static final int PERMISSION_REQUEST_CODE = 1001;
 
     private static final int PICK_VIDEOS_REQUEST = 1;
     private static final int PICK_AUDIO_REQUEST = 2;
@@ -79,6 +87,7 @@ public class VideoEditorActivity extends AppCompatActivity {
     private String currentEditingVideo = "";
     private String tempDir;
     private String outputDir;
+    private String fontPath;
     private int currentVideoIndex = -1;
     private MediaPlayer mediaPlayer;
     private Handler handler = new Handler(Looper.getMainLooper());
@@ -91,11 +100,109 @@ public class VideoEditorActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_video_editor);
 
+        // Check permissions first
+        checkPermissions();
+        
+        // Setup font configuration - Critical for text overlay
+        setupFontConfiguration();
+
         initViews();
         setupRecyclerView();
         setupDirectories();
         setupVideoPlayerControls();
         updateButtonStates();
+    }
+
+    private void checkPermissions() {
+        String[] permissions = {
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            Manifest.permission.RECORD_AUDIO
+        };
+        
+        List<String> permissionsNeeded = new ArrayList<>();
+        for (String permission : permissions) {
+            if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+                permissionsNeeded.add(permission);
+            }
+        }
+        
+        if (!permissionsNeeded.isEmpty()) {
+            ActivityCompat.requestPermissions(this, 
+                permissionsNeeded.toArray(new String[0]), 
+                PERMISSION_REQUEST_CODE);
+        }
+    }
+
+    private void setupFontConfiguration() {
+        try {
+            // Create font directory in temp folder
+            File fontDir = new File(tempDir + "fonts/");
+            if (!fontDir.exists()) {
+                fontDir.mkdirs();
+            }
+            
+            // Check system fonts first
+            String systemFontPath = "/system/fonts/Roboto-Regular.ttf";
+            File systemFont = new File(systemFontPath);
+            
+            if (systemFont.exists()) {
+                fontPath = systemFontPath;
+                Config.setFontDirectory(this, "/system/fonts/", 
+                    Collections.singletonMap("Roboto", "Roboto-Regular.ttf"));
+                Log.d(TAG, "Using system font: " + systemFontPath);
+            } else {
+                // Copy font from assets if available
+                copyFontFromAssets();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Font setup failed: " + e.getMessage());
+            // Use fallback font path
+            fontPath = "/system/fonts/DroidSans.ttf";
+        }
+    }
+
+    private void copyFontFromAssets() {
+        try {
+            // Check if font exists in assets
+            String[] fontAssets = getAssets().list("fonts");
+            if (fontAssets != null && fontAssets.length > 0) {
+                String fontFileName = fontAssets[0]; // Use first available font
+                InputStream is = getAssets().open("fonts/" + fontFileName);
+                
+                File fontFile = new File(tempDir + "fonts/", fontFileName);
+                FileOutputStream fos = new FileOutputStream(fontFile);
+                
+                byte[] buffer = new byte[1024];
+                int length;
+                while ((length = is.read(buffer)) > 0) {
+                    fos.write(buffer, 0, length);
+                }
+                fos.close();
+                is.close();
+                
+                fontPath = fontFile.getAbsolutePath();
+                Config.setFontDirectory(this, tempDir + "fonts/", 
+                    Collections.singletonMap("font", fontFileName));
+                Log.d(TAG, "Font copied from assets: " + fontPath);
+            } else {
+                // Create a simple font fallback
+                createFallbackFont();
+            }
+        } catch (IOException e) {
+            Log.e(TAG, "Font copy from assets failed: " + e.getMessage());
+            createFallbackFont();
+        }
+    }
+
+    private void createFallbackFont() {
+        // Use built-in Android font
+        fontPath = "/system/fonts/DroidSans.ttf";
+        File fallbackFont = new File(fontPath);
+        if (!fallbackFont.exists()) {
+            fontPath = "/system/fonts/Roboto-Regular.ttf";
+        }
+        Log.d(TAG, "Using fallback font: " + fontPath);
     }
 
     private void initViews() {
@@ -204,6 +311,22 @@ public class VideoEditorActivity extends AppCompatActivity {
         handler.postDelayed(updateSeekBarRunnable, 1000);
     }
 
+    private void playPreview() {
+        if (currentEditingVideo.isEmpty()) {
+            Toast.makeText(this, "Please select a video first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        updatePreview();
+        if (mediaPlayer != null) {
+            try {
+                mediaPlayer.start();
+                btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
+            } catch (IllegalStateException e) {
+                Log.e(TAG, "MediaPlayer state error in playPreview: " + e.getMessage());
+            }
+        }
+    }
+
     private void togglePlayPause() {
         if (mediaPlayer == null) return;
         try {
@@ -278,6 +401,32 @@ public class VideoEditorActivity extends AppCompatActivity {
         videoAdapter.notifyDataSetChanged();
     }
 
+    private void updateButtonStates() {
+        boolean hasVideos = !selectedVideos.isEmpty();
+        boolean hasCurrentVideo = !currentEditingVideo.isEmpty();
+        
+        btnMergeVideos.setEnabled(hasVideos && selectedVideos.size() > 1);
+        btnTrimCrop.setEnabled(hasCurrentVideo);
+        btnAddFilters.setEnabled(hasCurrentVideo);
+        btnAddText.setEnabled(hasCurrentVideo);
+        btnSpeedControl.setEnabled(hasCurrentVideo);
+        btnRotateFlip.setEnabled(hasCurrentVideo);
+        btnAddVoiceOver.setEnabled(hasCurrentVideo);
+        btnExportOptions.setEnabled(hasVideos);
+        btnSaveProject.setEnabled(hasVideos);
+        
+        btnPrevVideo.setEnabled(currentVideoIndex > 0);
+        btnNextVideo.setEnabled(currentVideoIndex < selectedVideos.size() - 1);
+    }
+
+    private void updateVideoCount() {
+        tvVideoCount.setText(selectedVideos.size() + " video(s)");
+    }
+
+    private void updateStatus(String status) {
+        tvStatus.setText(status);
+    }
+
     private void selectVideos() {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
@@ -287,6 +436,80 @@ public class VideoEditorActivity extends AppCompatActivity {
     private void selectAudio() {
         Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI);
         startActivityForResult(intent, PICK_AUDIO_REQUEST);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        
+        if (resultCode != RESULT_OK || data == null) return;
+        
+        switch (requestCode) {
+            case PICK_VIDEOS_REQUEST:
+                handleVideoSelection(data);
+                break;
+            case PICK_AUDIO_REQUEST:
+                handleAudioSelection(data);
+                break;
+            case REQUEST_MERGE:
+                applyMerge(data);
+                break;
+            case REQUEST_CROP:
+            case REQUEST_TRIM:
+                applyTrim(data);
+                break;
+            case REQUEST_FILTER:
+                applyFilter(data);
+                break;
+            case REQUEST_SPEED:
+                applySpeed(data);
+                break;
+            case REQUEST_ROTATE:
+                applyRotate(data);
+                break;
+            case REQUEST_VOICE_OVER:
+                applyVoiceOver(data);
+                break;
+            case REQUEST_TEXT_OVERLAY:
+                applyTextOverlay(data);
+                break;
+        }
+    }
+
+    private void handleVideoSelection(Intent data) {
+        if (data.getClipData() != null) {
+            // Multiple videos
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                Uri uri = data.getClipData().getItemAt(i).getUri();
+                String path = getRealPathFromUri(uri);
+                if (path != null) {
+                    selectedVideos.add(path);
+                }
+            }
+        } else if (data.getData() != null) {
+            // Single video
+            String path = getRealPathFromUri(data.getData());
+            if (path != null) {
+                selectedVideos.add(path);
+            }
+        }
+        
+        if (!selectedVideos.isEmpty()) {
+            currentVideoIndex = 0;
+            currentEditingVideo = selectedVideos.get(0);
+            videoAdapter.notifyDataSetChanged();
+            updatePreview();
+            updateButtonStates();
+            updateVideoCount();
+        }
+    }
+
+    private void handleAudioSelection(Intent data) {
+        String path = getRealPathFromUri(data.getData());
+        if (path != null) {
+            selectedAudio = path;
+            Toast.makeText(this, "Audio selected", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void startMergeActivity() {
@@ -364,6 +587,110 @@ public class VideoEditorActivity extends AppCompatActivity {
         intent.putExtra("video_path", currentEditingVideo);
         intent.putExtra("temp_dir", tempDir);
         startActivityForResult(intent, REQUEST_VOICE_OVER);
+    }
+
+    // Updated applyTextOverlay method with proper font handling
+    private void applyTextOverlay(Intent data) {
+        String text = data.getStringExtra("text");
+        String fontColor = data.getStringExtra("font_color");
+        int fontSize = data.getIntExtra("font_size", 24);
+        int x = data.getIntExtra("x", 10);
+        int y = data.getIntExtra("y", 10);
+
+        if (text == null || text.isEmpty()) {
+            Toast.makeText(this, "No text provided", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String outputPath = tempDir + "text_overlay_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Adding Text Overlay", "Processing...");
+        
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applyTextOverlayFFmpeg(currentEditingVideo, outputPath, text, fontColor, fontSize, x, y);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    currentEditingVideo = outputPath;
+                    updatePreview();
+                    Toast.makeText(this, "Text overlay applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Text overlay failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applyTextOverlayFFmpeg(String inputPath, String outputPath, String text, String fontColor, int fontSize, int x, int y) {
+        try {
+            // Clean text for command line
+            String cleanText = text.replace("'", "\\'").replace("\"", "\\\"").replace(":", "\\:");
+            
+            // Set default color if not provided
+            if (fontColor == null || fontColor.isEmpty()) {
+                fontColor = "white";
+            }
+
+            // Build the drawtext filter
+            StringBuilder drawTextFilter = new StringBuilder();
+            drawTextFilter.append("drawtext=");
+            
+            // Add font if available
+            if (fontPath != null && new File(fontPath).exists()) {
+                drawTextFilter.append("fontfile='").append(fontPath).append("':");
+            }
+            
+            // Add text and properties
+            drawTextFilter.append("text='").append(cleanText).append("':");
+            drawTextFilter.append("fontcolor=").append(fontColor).append(":");
+            drawTextFilter.append("fontsize=").append(fontSize).append(":");
+            
+            // Position - default to center if x,y are 0
+            if (x == 0 && y == 0) {
+                drawTextFilter.append("x=(w-text_w)/2:y=(h-text_h)/2");
+            } else {
+                drawTextFilter.append("x=").append(x).append(":y=").append(y);
+            }
+
+            // Build complete command
+            String command = String.format(
+                "-i \"%s\" -vf \"%s\" -c:a copy -y \"%s\"",
+                inputPath, drawTextFilter.toString(), outputPath
+            );
+
+            Log.d(TAG, "Text overlay command: " + command);
+
+            FFmpegSession session = FFmpegKit.executeAsync(command,
+                new FFmpegSessionCompleteCallback() {
+                    @Override
+                    public void apply(FFmpegSession session) {
+                        runOnUiThread(() -> {
+                            if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                Log.e(TAG, "Text overlay failed: " + session.getFailStackTrace());
+                                Log.e(TAG, "Command was: " + command);
+                            }
+                        });
+                    }
+                },
+                null,
+                new StatisticsCallback() {
+                    @Override
+                    public void apply(Statistics statistics) {
+                        runOnUiThread(() -> {
+                            if (statistics != null && statistics.getTime() > 0) {
+                                int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
+                                progressBar.setProgress(Math.min(progress, 100));
+                                tvProgress.setText(Math.min(progress, 100) + "%");
+                            }
+                        });
+                    }
+                });
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Text overlay failed: " + e.getMessage());
+            return false;
+        }
     }
 
     private void exportVideo() {
@@ -459,6 +786,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                 if (success) {
                     selectedVideos.set(currentVideoIndex, outputPath);
                     videoAdapter.notifyItemChanged(currentVideoIndex);
+                    currentEditingVideo = outputPath;
                     updatePreview();
                     Toast.makeText(this, "Trim applied", Toast.LENGTH_SHORT).show();
                 } else {
@@ -526,6 +854,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                 if (success) {
                     selectedVideos.set(currentVideoIndex, outputPath);
                     videoAdapter.notifyItemChanged(currentVideoIndex);
+                    currentEditingVideo = outputPath;
                     updatePreview();
                     Toast.makeText(this, "Filter applied", Toast.LENGTH_SHORT).show();
                 } else {
@@ -537,26 +866,54 @@ public class VideoEditorActivity extends AppCompatActivity {
 
     private boolean applyFilterFFmpeg(String inputPath, String outputPath, String filter, String filterPreset) {
         try {
-            StringBuilder command = new StringBuilder();
-            command.append("-i \"").append(inputPath).append("\" -y ");
+            String filterCommand = "";
+            
             if (filterPreset != null && !filterPreset.isEmpty()) {
                 switch (filterPreset.toLowerCase()) {
-                    case "sepia": filter = "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"; break;
-                    case "grayscale": filter = "lutyuv=y=val:u=128:v=128"; break;
+                    case "sepia":
+                        filterCommand = "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131";
+                        break;
+                    case "grayscale":
+                        filterCommand = "format=gray";
+                        break;
+                    case "blur":
+                        filterCommand = "boxblur=2:2";
+                        break;
+                    case "brightness":
+                        filterCommand = "eq=brightness=0.2";
+                        break;
+                    case "contrast":
+                        filterCommand = "eq=contrast=1.5";
+                        break;
+                    case "vintage":
+                        filterCommand = "curves=vintage";
+                        break;
                 }
+            } else if (filter != null && !filter.isEmpty()) {
+                filterCommand = filter;
             }
-            if (filter != null && !filter.isEmpty()) {
-                command.append("-vf \"").append(filter).append("\" ");
+            
+            if (filterCommand.isEmpty()) {
+                Log.e(TAG, "No filter command generated");
+                return false;
             }
-            command.append("-c:v libx264 -c:a copy \"").append(outputPath).append("\"");
 
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
+            // Build proper command
+            String command = String.format(
+                "-i \"%s\" -vf \"%s\" -c:a copy -y \"%s\"",
+                inputPath, filterCommand, outputPath
+            );
+
+            Log.d(TAG, "Filter command: " + command);
+
+            FFmpegSession session = FFmpegKit.executeAsync(command,
                     new FFmpegSessionCompleteCallback() {
                         @Override
                         public void apply(FFmpegSession session) {
                             runOnUiThread(() -> {
                                 if (!ReturnCode.isSuccess(session.getReturnCode())) {
                                     Log.e(TAG, "Filter failed: " + session.getFailStackTrace());
+                                    Log.e(TAG, "Command was: " + command);
                                 }
                             });
                         }
@@ -594,6 +951,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                 if (success) {
                     selectedVideos.set(currentVideoIndex, outputPath);
                     videoAdapter.notifyItemChanged(currentVideoIndex);
+                    currentEditingVideo = outputPath;
                     updatePreview();
                     Toast.makeText(this, "Speed applied", Toast.LENGTH_SHORT).show();
                 } else {
@@ -610,6 +968,8 @@ public class VideoEditorActivity extends AppCompatActivity {
                 switch (speedPreset.toLowerCase()) {
                     case "fast": videoSpeed = 2.0f; break;
                     case "slow": videoSpeed = 0.5f; break;
+                    case "veryslow": videoSpeed = 0.25f; break;
+                    case "veryfast": videoSpeed = 4.0f; break;
                 }
             } else {
                 videoSpeed = 1.0f / speed;
@@ -662,6 +1022,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                 if (success) {
                     selectedVideos.set(currentVideoIndex, outputPath);
                     videoAdapter.notifyItemChanged(currentVideoIndex);
+                    currentEditingVideo = outputPath;
                     updatePreview();
                     Toast.makeText(this, "Rotation applied", Toast.LENGTH_SHORT).show();
                 } else {
@@ -678,6 +1039,8 @@ public class VideoEditorActivity extends AppCompatActivity {
                 switch (rotatePreset.toLowerCase()) {
                     case "90cw": rotateFilter = "rotate=90*PI/180"; break;
                     case "180": rotateFilter = "rotate=180*PI/180"; break;
+                    case "270": rotateFilter = "rotate=270*PI/180"; break;
+                    case "90ccw": rotateFilter = "rotate=270*PI/180"; break;
                 }
             } else if (rotation != null) {
                 switch (rotation.toLowerCase()) {
@@ -738,6 +1101,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                     if (success) {
                         selectedVideos.set(currentVideoIndex, outputPath);
                         videoAdapter.notifyItemChanged(currentVideoIndex);
+                        currentEditingVideo = outputPath;
                         updatePreview();
                         Toast.makeText(this, "Voice over applied", Toast.LENGTH_SHORT).show();
                     } else {
@@ -756,6 +1120,7 @@ public class VideoEditorActivity extends AppCompatActivity {
                 switch (voiceEffect.toLowerCase()) {
                     case "echo": command.append("-af \"aecho=0.8:0.9:100:0.3\" "); break;
                     case "pitchup": command.append("-af \"asetrate=44100*1.25,aresample=44100\" "); break;
+                    case "pitchdown": command.append("-af \"asetrate=44100*0.8,aresample=44100\" "); break;
                 }
             }
             command.append("-filter_complex \"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2\" -c:v copy -c:a aac -b:a 192k \"").append(outputPath).append("\"");
@@ -808,6 +1173,54 @@ public class VideoEditorActivity extends AppCompatActivity {
         long minutes = seconds / 60;
         seconds = seconds % 60;
         return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    private void saveProject() {
+        if (selectedVideos.isEmpty()) {
+            Toast.makeText(this, "No project to save", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        try {
+            JSONObject project = new JSONObject();
+            project.put("name", "Panchatantra_Project_" + System.currentTimeMillis());
+            project.put("created", System.currentTimeMillis());
+            
+            JSONArray videos = new JSONArray();
+            for (String videoPath : selectedVideos) {
+                videos.put(videoPath);
+            }
+            project.put("videos", videos);
+            
+            if (!selectedAudio.isEmpty()) {
+                project.put("audio", selectedAudio);
+            }
+            
+            String projectFile = outputDir + "project_" + System.currentTimeMillis() + ".json";
+            FileWriter writer = new FileWriter(projectFile);
+            writer.write(project.toString(4));
+            writer.close();
+            
+            Toast.makeText(this, "Project saved: " + projectFile, Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Log.e(TAG, "Error saving project: " + e.getMessage());
+            Toast.makeText(this, "Failed to save project", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void updateGallery(String filePath) {
+        Intent mediaScanIntent = new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE);
+        File file = new File(filePath);
+        Uri contentUri = Uri.fromFile(file);
+        mediaScanIntent.setData(contentUri);
+        sendBroadcast(mediaScanIntent);
+        
+        // Also add to MediaStore for better compatibility
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Video.Media.DATA, filePath);
+        values.put(MediaStore.Video.Media.TITLE, file.getName());
+        values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+        getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
     }
 
     private String getRealPathFromUri(Uri uri) {
@@ -901,295 +1314,15 @@ public class VideoEditorActivity extends AppCompatActivity {
                 if (files != null) {
                     for (File file : files) {
                         if (file.isFile() && file.getName().startsWith("temp_")) {
-                            if (file.delete()) {
-                                Log.d(TAG, "Cleaned temp file: " + file.getName());
+                            if (!file.delete()) {
+                                Log.w(TAG, "Could not delete temp file: " + file.getName());
                             }
                         }
                     }
                 }
             }
         } catch (Exception e) {
-            Log.e(TAG, "Error cleaning temp files: " + e.getMessage());
-        }
-    }
-
-    private void updateButtonStates() {
-        boolean hasVideos = !selectedVideos.isEmpty();
-        btnMergeVideos.setEnabled(hasVideos);
-        btnTrimCrop.setEnabled(hasVideos);
-        btnAddFilters.setEnabled(hasVideos);
-        btnAddText.setEnabled(hasVideos);
-        btnSpeedControl.setEnabled(hasVideos);
-        btnRotateFlip.setEnabled(hasVideos);
-        btnAddVoiceOver.setEnabled(hasVideos);
-        btnExportOptions.setEnabled(hasVideos);
-    }
-
-    private void updateVideoCount() {
-        tvVideoCount.setText("(" + selectedVideos.size() + " videos)");
-    }
-
-    private void updateStatus(String message) {
-        tvStatus.setText(message);
-    }
-
-    private void updateGallery(String filePath) {
-        ContentValues values = new ContentValues();
-        values.put(MediaStore.MediaColumns.DATA, filePath);
-        values.put(MediaStore.MediaColumns.DISPLAY_NAME, new File(filePath).getName());
-        values.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
-        values.put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000);
-        values.put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/PanchatantraEditor");
-        }
-        Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
-        if (uri != null) {
-            Intent mediaScanIntent = new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE);
-            mediaScanIntent.setData(Uri.fromFile(new File(filePath)));
-            sendBroadcast(mediaScanIntent);
-        }
-    }
-
-    private void saveProject() {
-        if (selectedVideos.isEmpty()) {
-            Toast.makeText(this, "No videos to save", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        try {
-            JSONObject project = new JSONObject();
-            JSONArray videosArray = new JSONArray();
-            for (String videoPath : selectedVideos) {
-                JSONObject video = new JSONObject();
-                video.put("path", videoPath);
-                videosArray.put(video);
-            }
-            project.put("videos", videosArray);
-            project.put("audio", selectedAudio);
-
-            File projectDir = new File(getFilesDir(), "Projects");
-            if (!projectDir.exists()) projectDir.mkdirs();
-            File projectFile = new File(projectDir, "project_" + System.currentTimeMillis() + ".json");
-
-            try (FileWriter writer = new FileWriter(projectFile)) {
-                writer.write(project.toString(2));
-            }
-
-            Toast.makeText(this, "Project saved to " + projectFile.getAbsolutePath(), Toast.LENGTH_LONG).show();
-        } catch (Exception e) {
-            Log.e(TAG, "Error saving project: " + e.getMessage());
-            Toast.makeText(this, "Failed to save project", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void playPreview() {
-        if (currentEditingVideo.isEmpty()) {
-            Toast.makeText(this, "Please select a video", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            videoPreview.start();
-            btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
-        } catch (IllegalStateException e) {
-            Log.e(TAG, "MediaPlayer state error in playPreview: " + e.getMessage());
-            updatePreview();
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK && data != null) {
-            if (requestCode == PICK_VIDEOS_REQUEST) {
-                selectedVideos.clear();
-                if (data.getClipData() != null) {
-                    for (int i = 0; i < data.getClipData().getItemCount(); i++) {
-                        Uri uri = data.getClipData().getItemAt(i).getUri();
-                        String path = getRealPathFromUri(uri);
-                        if (path != null) selectedVideos.add(path);
-                    }
-                } else if (data.getData() != null) {
-                    String path = getRealPathFromUri(data.getData());
-                    if (path != null) selectedVideos.add(path);
-                }
-                videoAdapter.notifyDataSetChanged();
-                updateVideoCount();
-                if (!selectedVideos.isEmpty()) {
-                    currentVideoIndex = 0;
-                    currentEditingVideo = selectedVideos.get(0);
-                    updatePreview();
-                }
-            } else if (requestCode == PICK_AUDIO_REQUEST) {
-                selectedAudio = getRealPathFromUri(data.getData());
-                Toast.makeText(this, "Audio selected", Toast.LENGTH_SHORT).show();
-            } else if (requestCode == REQUEST_TEXT_OVERLAY) {
-                applyTextOverlay(data);
-            } else if (requestCode == REQUEST_CROP) {
-                applyCrop(data);
-            } else if (requestCode == REQUEST_MERGE) {
-                applyMerge(data);
-            } else if (requestCode == REQUEST_TRIM) {
-                applyTrim(data);
-            } else if (requestCode == REQUEST_FILTER) {
-                applyFilter(data);
-            } else if (requestCode == REQUEST_SPEED) {
-                applySpeed(data);
-            } else if (requestCode == REQUEST_ROTATE) {
-                applyRotate(data);
-            } else if (requestCode == REQUEST_VOICE_OVER) {
-                applyVoiceOver(data);
-            }
-        }
-    }
-
-    private void applyTextOverlay(Intent data) {
-        String text = data.getStringExtra("text");
-        int size = data.getIntExtra("size", 30);
-        int color = data.getIntExtra("color", Color.WHITE);
-        boolean bold = data.getBooleanExtra("bold", false);
-        boolean italic = data.getBooleanExtra("italic", false);
-        String font = data.getStringExtra("font");
-        float xPosition = data.getFloatExtra("x_position", 0.5f);
-        float yPosition = data.getFloatExtra("y_position", 0.5f);
-        String animation = data.getStringExtra("animation");
-
-        String outputPath = tempDir + "text_overlay_" + System.currentTimeMillis() + ".mp4";
-        showProgress("Applying Text Overlay", "Processing...");
-        Executors.newSingleThreadExecutor().execute(() -> {
-            boolean success = applyTextOverlayFFmpeg(currentEditingVideo, outputPath, text, size, color, bold, italic, font, xPosition, yPosition, animation);
-            runOnUiThread(() -> {
-                hideProgress();
-                if (success) {
-                    selectedVideos.set(currentVideoIndex, outputPath);
-                    videoAdapter.notifyItemChanged(currentVideoIndex);
-                    updatePreview();
-                    Toast.makeText(this, "Text overlay applied", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Text overlay failed", Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
-    }
-
-    private boolean applyTextOverlayFFmpeg(String inputPath, String outputPath, String text, int size, int color, boolean bold, boolean italic, String font, float xPos, float yPos, String animation) {
-        try {
-            String fontStyle = bold && italic ? "BoldItalic" : bold ? "Bold" : italic ? "Italic" : "Regular";
-            String fontFile = font.equals("default") ? "/system/fonts/Roboto-Regular.ttf" : font;
-            String hexColor = String.format("#%06X", (0xFFFFFF & color));
-            StringBuilder command = new StringBuilder();
-            command.append("-i \"").append(inputPath).append("\" -vf ");
-            command.append("\"drawtext=fontfile=").append(fontFile).append(":font=").append(fontStyle)
-                    .append(":fontsize=").append(size).append(":fontcolor=").append(hexColor)
-                    .append(":text='").append(text.replace("'", "\\'")).append("'")
-                    .append(":x=(w-text_w)*").append(xPos).append(":y=(h-text_h)*").append(yPos);
-
-            if (animation != null && !animation.isEmpty()) {
-                switch (animation.toLowerCase()) {
-                    case "fadein": command.append(":enable='between(t,0,2)'"); break;
-                    case "slideup": command.append(":y=(h-text_h)*").append(yPos).append("+if(lt(t,2),-50*(1-t/2),0)"); break;
-                }
-            }
-            command.append("\" -c:v libx264 -c:a copy -y \"").append(outputPath).append("\"");
-
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new FFmpegSessionCompleteCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                                    Log.e(TAG, "Text overlay failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    null,
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Text overlay failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    private void applyCrop(Intent data) {
-        String startTime = data.getStringExtra("start_time");
-        String endTime = data.getStringExtra("end_time");
-        String cropPreset = data.getStringExtra("crop_preset");
-
-        String outputPath = tempDir + "crop_" + System.currentTimeMillis() + ".mp4";
-        showProgress("Applying Crop", "Processing...");
-        Executors.newSingleThreadExecutor().execute(() -> {
-            boolean success = applyCropFFmpeg(currentEditingVideo, outputPath, startTime, endTime, cropPreset);
-            runOnUiThread(() -> {
-                hideProgress();
-                if (success) {
-                    selectedVideos.set(currentVideoIndex, outputPath);
-                    videoAdapter.notifyItemChanged(currentVideoIndex);
-                    updatePreview();
-                    Toast.makeText(this, "Crop applied", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Crop failed", Toast.LENGTH_SHORT).show();
-                }
-            });
-        });
-    }
-
-    private boolean applyCropFFmpeg(String inputPath, String outputPath, String startTime, String endTime, String cropPreset) {
-        try {
-            StringBuilder command = new StringBuilder();
-            command.append("-i \"").append(inputPath).append("\" -y ");
-            if (startTime != null && !startTime.isEmpty() && endTime != null && !endTime.isEmpty()) {
-                command.append("-ss ").append(startTime).append(" -to ").append(endTime).append(" ");
-            }
-            if (cropPreset != null && !cropPreset.isEmpty()) {
-                switch (cropPreset.toLowerCase()) {
-                    case "16:9": command.append("-vf \"crop=iw:iw*9/16\" "); break;
-                    case "4:3": command.append("-vf \"crop=iw:iw*3/4\" "); break;
-                    case "1:1": command.append("-vf \"crop=iw:iw\" "); break;
-                }
-            }
-            command.append("-c:v libx264 -c:a copy \"").append(outputPath).append("\"");
-
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new FFmpegSessionCompleteCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                                    Log.e(TAG, "Crop failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    null,
-                    new StatisticsCallback() {
-                        @Override
-                        public void apply(Statistics statistics) {
-                            runOnUiThread(() -> {
-                                if (statistics != null && statistics.getTime() > 0) {
-                                    int progress = (int) (statistics.getTime() / 1000.0 * 100 / (totalDuration / 1000));
-                                    progressBar.setProgress(Math.min(progress, 100));
-                                    tvProgress.setText(Math.min(progress, 100) + "%");
-                                }
-                            });
-                        }
-                    });
-            return ReturnCode.isSuccess(session.getReturnCode());
-        } catch (Exception e) {
-            Log.e(TAG, "Crop failed: " + e.getMessage());
-            return false;
+            Log.e(TAG, "Error cleaning up temp files: " + e.getMessage());
         }
     }
 }
