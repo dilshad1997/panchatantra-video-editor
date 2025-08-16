@@ -1,19 +1,23 @@
 package com.panchatantra.videoeditor;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.view.View;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import android.widget.ArrayAdapter;
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.FFmpegSession;
@@ -26,13 +30,15 @@ import java.io.IOException;
 import java.util.concurrent.Executors;
 
 public class VoiceOverActivity extends AppCompatActivity {
-
     private static final String TAG = "VoiceOverActivity";
+    private static final int PERMISSION_REQUEST_CODE = 1001;
 
-    private Button btnRecord, btnStopRecord, btnPlay, btnStopPlay, btnApply;
-    private TextView tvRecordingStatus, tvScript, tvTimer, tvProgressPercent;
+    private Button btnRecord, btnStopRecord, btnPlay, btnStopPlay, btnApply, btnCancel;
+    private TextView tvRecordingStatus, tvScript, tvTimer, tvProgress;
     private SeekBar seekBarProgress;
     private Spinner spinnerVoiceEffect;
+    private ProgressBar progressBar;
+
     private MediaRecorder mediaRecorder;
     private MediaPlayer mediaPlayer;
     private String recordingPath;
@@ -40,6 +46,7 @@ public class VoiceOverActivity extends AppCompatActivity {
     private String tempDir;
     private boolean isRecording = false;
     private boolean isPlaying = false;
+    
     private Handler timerHandler = new Handler(Looper.getMainLooper());
     private Runnable timerRunnable;
     private long recordingStartTime = 0;
@@ -56,14 +63,29 @@ public class VoiceOverActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_voice_over);
-
+        
         videoPath = getIntent().getStringExtra("video_path");
         tempDir = getIntent().getStringExtra("temp_dir");
-
+        
+        if (videoPath == null || tempDir == null) {
+            Toast.makeText(this, "Invalid video path", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+        
+        checkPermissions();
         initViews();
         setupRecordingPath();
         showCurrentScript();
         setupTimer();
+    }
+
+    private void checkPermissions() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) 
+            != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, 
+                new String[]{Manifest.permission.RECORD_AUDIO}, PERMISSION_REQUEST_CODE);
+        }
     }
 
     private void initViews() {
@@ -72,15 +94,19 @@ public class VoiceOverActivity extends AppCompatActivity {
         btnPlay = findViewById(R.id.btnPlay);
         btnStopPlay = findViewById(R.id.btnStopPlay);
         btnApply = findViewById(R.id.btnApply);
+        btnCancel = findViewById(R.id.btnCancel);
         tvRecordingStatus = findViewById(R.id.tvRecordingStatus);
         tvScript = findViewById(R.id.tvScript);
         tvTimer = findViewById(R.id.tvTimer);
-        tvProgressPercent = findViewById(R.id.tvProgressPercent);
+        tvProgress = findViewById(R.id.tvProgress);
         seekBarProgress = findViewById(R.id.seekBarProgress);
         spinnerVoiceEffect = findViewById(R.id.spinnerVoiceEffect);
+        progressBar = findViewById(R.id.progressBar);
 
-        ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(this,
-                R.array.voice_effects, android.R.layout.simple_spinner_item);
+        // Setup voice effects
+        String[] effects = {"None", "Echo", "Pitch Up", "Pitch Down", "Robot"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, 
+            android.R.layout.simple_spinner_item, effects);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinnerVoiceEffect.setAdapter(adapter);
 
@@ -89,6 +115,16 @@ public class VoiceOverActivity extends AppCompatActivity {
         btnPlay.setOnClickListener(v -> playRecording());
         btnStopPlay.setOnClickListener(v -> stopPlayback());
         btnApply.setOnClickListener(v -> applyVoiceOver());
+        btnCancel.setOnClickListener(v -> {
+            setResult(RESULT_CANCELED);
+            finish();
+        });
+        
+        // Initially disable some buttons
+        btnStopRecord.setEnabled(false);
+        btnStopPlay.setEnabled(false);
+        progressBar.setVisibility(android.view.View.GONE);
+        tvProgress.setVisibility(android.view.View.GONE);
     }
 
     private void setupRecordingPath() {
@@ -109,7 +145,6 @@ public class VoiceOverActivity extends AppCompatActivity {
                     tvTimer.setText(formatDuration(elapsedMillis));
                     int progress = (int) (elapsedMillis / 15000.0 * 100);
                     seekBarProgress.setProgress(Math.min(progress, 100));
-                    tvProgressPercent.setText(progress + "%");
                     timerHandler.postDelayed(this, 100);
                 }
             }
@@ -124,10 +159,12 @@ public class VoiceOverActivity extends AppCompatActivity {
     }
 
     private void startRecording() {
-        if (!PermissionUtils.hasAllPermissions(this, PermissionUtils.VIDEO_EDITING_PERMISSIONS)) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) 
+            != PackageManager.PERMISSION_GRANTED) {
             Toast.makeText(this, "Microphone permission required", Toast.LENGTH_SHORT).show();
             return;
         }
+
         try {
             mediaRecorder = new MediaRecorder();
             mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
@@ -136,6 +173,7 @@ public class VoiceOverActivity extends AppCompatActivity {
             mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
             mediaRecorder.prepare();
             mediaRecorder.start();
+            
             isRecording = true;
             recordingStartTime = System.currentTimeMillis();
             btnRecord.setEnabled(false);
@@ -155,12 +193,12 @@ public class VoiceOverActivity extends AppCompatActivity {
                 mediaRecorder.release();
                 mediaRecorder = null;
                 isRecording = false;
+                
                 btnRecord.setEnabled(true);
                 btnStopRecord.setEnabled(false);
                 tvRecordingStatus.setText("Recording stopped for Scene " + (currentScriptIndex + 1));
                 timerHandler.removeCallbacks(timerRunnable);
                 seekBarProgress.setProgress(0);
-                tvProgressPercent.setText("0%");
                 tvTimer.setText("00:00");
             } catch (Exception e) {
                 Log.e(TAG, "Stop recording failed: " + e.getMessage());
@@ -176,6 +214,7 @@ public class VoiceOverActivity extends AppCompatActivity {
                 mediaPlayer.setDataSource(recordingPath);
                 mediaPlayer.prepare();
                 mediaPlayer.start();
+                
                 isPlaying = true;
                 btnPlay.setEnabled(false);
                 btnStopPlay.setEnabled(true);
@@ -197,8 +236,10 @@ public class VoiceOverActivity extends AppCompatActivity {
                 mediaPlayer.release();
                 mediaPlayer = null;
                 isPlaying = false;
+                
                 btnPlay.setEnabled(true);
                 btnStopPlay.setEnabled(false);
+                tvRecordingStatus.setText("Playback stopped");
             } catch (Exception e) {
                 Log.e(TAG, "Stop playback error: " + e.getMessage());
             }
@@ -210,11 +251,99 @@ public class VoiceOverActivity extends AppCompatActivity {
             Toast.makeText(this, "No voice recording found", Toast.LENGTH_SHORT).show();
             return;
         }
-        Intent result = new Intent();
-        result.putExtra("voice_over_path", recordingPath);
-        result.putExtra("voice_effect", spinnerVoiceEffect.getSelectedItem().toString());
-        setResult(RESULT_OK, result);
-        finish();
+
+        // Show progress
+        progressBar.setVisibility(android.view.View.VISIBLE);
+        tvProgress.setVisibility(android.view.View.VISIBLE);
+        tvProgress.setText("Adding voice over...");
+        btnApply.setEnabled(false);
+
+        String outputPath = tempDir + "voice_over_" + System.currentTimeMillis() + ".mp4";
+        String voiceEffect = spinnerVoiceEffect.getSelectedItem().toString();
+
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = performVoiceOverMix(outputPath, voiceEffect);
+            
+            runOnUiThread(() -> {
+                progressBar.setVisibility(android.view.View.GONE);
+                tvProgress.setVisibility(android.view.View.GONE);
+                btnApply.setEnabled(true);
+                
+                if (success) {
+                    Intent result = new Intent();
+                    result.putExtra("output_path", outputPath);
+                    result.putExtra("voice_over_path", recordingPath);
+                    result.putExtra("voice_effect", voiceEffect);
+                    setResult(RESULT_OK, result);
+                    finish();
+                } else {
+                    Toast.makeText(this, "Voice over failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean performVoiceOverMix(String outputPath, String voiceEffect) {
+        try {
+            StringBuilder command = new StringBuilder();
+            command.append("-i \"").append(videoPath).append("\" -i \"").append(recordingPath).append("\" -y ");
+            
+            // Apply voice effects if selected
+            if (!voiceEffect.equals("None")) {
+                switch (voiceEffect.toLowerCase()) {
+                    case "echo":
+                        command.append("-filter_complex \"[1:a]aecho=0.8:0.9:100:0.3[ae];[0:a][ae]amix=inputs=2:duration=first[a]\" ");
+                        break;
+                    case "pitch up":
+                        command.append("-filter_complex \"[1:a]asetrate=44100*1.25,aresample=44100[ae];[0:a][ae]amix=inputs=2:duration=first[a]\" ");
+                        break;
+                    case "pitch down":
+                        command.append("-filter_complex \"[1:a]asetrate=44100*0.8,aresample=44100[ae];[0:a][ae]amix=inputs=2:duration=first[a]\" ");
+                        break;
+                    default:
+                        command.append("-filter_complex \"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2[a]\" ");
+                        break;
+                }
+                command.append("-map 0:v -map \"[a]\" ");
+            } else {
+                command.append("-filter_complex \"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2[a]\" ");
+                command.append("-map 0:v -map \"[a]\" ");
+            }
+            
+            command.append("-c:v copy -c:a aac -b:a 192k \"").append(outputPath).append("\"");
+
+            Log.d(TAG, "Voice over command: " + command.toString());
+
+            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
+                new FFmpegSessionCompleteCallback() {
+                    @Override
+                    public void apply(FFmpegSession session) {
+                        runOnUiThread(() -> {
+                            if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                                Log.e(TAG, "Voice over failed: " + session.getFailStackTrace());
+                            }
+                        });
+                    }
+                },
+                null,
+                new StatisticsCallback() {
+                    @Override
+                    public void apply(Statistics statistics) {
+                        runOnUiThread(() -> {
+                            if (statistics != null) {
+                                int progress = (int) (statistics.getTime() / 1000.0 * 2);
+                                progressBar.setProgress(Math.min(progress, 100));
+                                tvProgress.setText("Processing: " + Math.min(progress, 100) + "%");
+                            }
+                        });
+                    }
+                });
+
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Voice over failed: " + e.getMessage());
+            return false;
+        }
     }
 
     @Override
