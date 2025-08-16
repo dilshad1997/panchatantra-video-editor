@@ -2,6 +2,7 @@ package com.panchatantra.videoeditor;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.Spinner;
@@ -9,6 +10,8 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class RotateActivity extends AppCompatActivity {
+
+    private static final String TAG = "RotateActivity";
 
     private Spinner spinnerRotation;
     private Button btnApply, btnCancel;
@@ -51,7 +54,7 @@ public class RotateActivity extends AppCompatActivity {
         }
         Intent result = new Intent();
         result.putExtra("rotation", getRotationValue(position));
-        result.putExtra("rotate_preset", rotations[position]); // New feature
+        result.putExtra("rotate_preset", rotations[position]);
         setResult(RESULT_OK, result);
         finish();
     }

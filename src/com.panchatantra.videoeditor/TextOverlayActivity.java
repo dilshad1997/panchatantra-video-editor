@@ -1,17 +1,23 @@
+
 package com.panchatantra.videoeditor;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.view.MotionEvent;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.RelativeLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class TextOverlayActivity extends AppCompatActivity {
+
+    private static final String TAG = "TextOverlayActivity";
 
     private EditText editTextInput;
     private TextView previewText;

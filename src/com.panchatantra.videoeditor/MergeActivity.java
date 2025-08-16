@@ -1,12 +1,15 @@
+
 package com.panchatantra.videoeditor;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.ArrayAdapter;
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
@@ -14,6 +17,8 @@ import java.util.ArrayList;
 import java.util.concurrent.Executors;
 
 public class MergeActivity extends AppCompatActivity {
+
+    private static final String TAG = "MergeActivity";
 
     private Button btnApply, btnCancel;
     private ArrayList<String> videoPaths;
@@ -105,13 +110,18 @@ public class MergeActivity extends AppCompatActivity {
             }
             command.append(" -c:v libx264 -c:a aac -b:a 192k \"").append(outputPath).append("\"");
 
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(), session1 -> {
-                runOnUiThread(() -> {
-                    if (!session1.getReturnCode().isValueSuccess()) {
-                        Log.e(TAG, "Merge failed: " + session1.getFailStackTrace());
-                    }
-                });
-            }, null);
+            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
+                    new SessionStateCallback() {
+                        @Override
+                        public void apply(FFmpegSession session) {
+                            runOnUiThread(() -> {
+                                if (!session.getReturnCode().isValueSuccess()) {
+                                    Log.e(TAG, "Merge failed: " + session.getFailStackTrace());
+                                }
+                            });
+                        }
+                    },
+                    null);
             return ReturnCode.isSuccess(session.getReturnCode());
         } catch (Exception e) {
             Log.e(TAG, "Merge failed: " + e.getMessage());

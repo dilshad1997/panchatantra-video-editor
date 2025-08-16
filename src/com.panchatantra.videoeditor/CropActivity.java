@@ -1,3 +1,4 @@
+
 package com.panchatantra.videoeditor;
 
 import android.content.Intent;
@@ -7,8 +8,11 @@ import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.ArrayAdapter;
 
 public class CropActivity extends AppCompatActivity {
+
+    private static final String TAG = "CropActivity";
 
     private EditText etStartTime, etEndTime;
     private Spinner spinnerCropPreset;

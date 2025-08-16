@@ -14,14 +14,20 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.ArrayAdapter;
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
+import com.arthenica.ffmpegkit.SessionStateCallback;
+import com.arthenica.ffmpegkit.Statistics;
+import com.arthenica.ffmpegkit.StatisticsCallback;
 import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.Executors;
 
 public class VoiceOverActivity extends AppCompatActivity {
+
+    private static final String TAG = "VoiceOverActivity";
 
     private Button btnRecord, btnStopRecord, btnPlay, btnStopPlay, btnApply;
     private TextView tvRecordingStatus, tvScript, tvTimer, tvProgressPercent;
@@ -44,7 +50,6 @@ public class VoiceOverActivity extends AppCompatActivity {
         "लोमड़ी की तारीफ़ सुनकर कौवा बहुत खुश हुआ।",
         "चालाक लोमड़ी तुरंत रोटी को दबोचकर खा गई।"
     };
-
     private int currentScriptIndex = 0;
 
     @Override
