@@ -13,11 +13,19 @@
         android:textColor="#FFFFFF"
         android:paddingBottom="16dp" />
 
-    <TextView
+    <EditText
+        android:id="@+id/etTransitionDuration"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Selected videos will be merged in the order displayed."
-        android:textColor="#CCCCCC" />
+        android:hint="Transition Duration (seconds)"
+        android:inputType="numberDecimal"
+        android:text="0.5" />
+
+    <Spinner
+        android:id="@+id/spinnerTransitionEffect"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -39,7 +47,5 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="Cancel" />
-
     </LinearLayout>
-
 </LinearLayout>

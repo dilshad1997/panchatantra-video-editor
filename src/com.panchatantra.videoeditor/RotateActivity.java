@@ -15,7 +15,6 @@ public class RotateActivity extends AppCompatActivity {
     private String videoPath;
     private String tempDir;
     private final String[] rotations = {"None", "90°", "180°", "270°", "Flip Horizontal", "Flip Vertical"};
-    private final String[] rotationValues = {"none", "90", "180", "270", "flip_horizontal", "flip_vertical"};
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,8 +50,20 @@ public class RotateActivity extends AppCompatActivity {
             return;
         }
         Intent result = new Intent();
-        result.putExtra("rotation", rotationValues[position]);
+        result.putExtra("rotation", getRotationValue(position));
+        result.putExtra("rotate_preset", rotations[position]); // New feature
         setResult(RESULT_OK, result);
         finish();
+    }
+
+    private String getRotationValue(int position) {
+        switch (position) {
+            case 1: return "90";
+            case 2: return "180";
+            case 3: return "270";
+            case 4: return "flip_horizontal";
+            case 5: return "flip_vertical";
+            default: return "";
+        }
     }
 }

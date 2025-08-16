@@ -1,21 +1,18 @@
 package com.panchatantra.videoeditor;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.RadioGroup;
-import android.widget.RadioButton;
+import android.widget.Spinner;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 public class CropActivity extends AppCompatActivity {
-    
-    private RadioGroup radioGroupPresets;
-    private EditText editWidth, editHeight, editX, editY;
+
+    private EditText etStartTime, etEndTime;
+    private Spinner spinnerCropPreset;
     private Button btnApply, btnCancel;
-    
     private String videoPath;
     private String tempDir;
 
@@ -23,71 +20,45 @@ public class CropActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_crop);
-        
-        // Get intent data
+
         videoPath = getIntent().getStringExtra("video_path");
         tempDir = getIntent().getStringExtra("temp_dir");
-        
+
         initViews();
-        setupClickListeners();
     }
-    
+
     private void initViews() {
-        radioGroupPresets = findViewById(R.id.radioGroupPresets);
-        editWidth = findViewById(R.id.editWidth);
-        editHeight = findViewById(R.id.editHeight);
-        editX = findViewById(R.id.editX);
-        editY = findViewById(R.id.editY);
+        etStartTime = findViewById(R.id.etStartTime);
+        etEndTime = findViewById(R.id.etEndTime);
+        spinnerCropPreset = findViewById(R.id.spinnerCropPreset);
         btnApply = findViewById(R.id.btnApply);
         btnCancel = findViewById(R.id.btnCancel);
-    }
-    
-    private void setupClickListeners() {
-        radioGroupPresets.setOnCheckedChangeListener((group, checkedId) -> {
-            // Clear custom values when preset is selected
-            editWidth.setText("");
-            editHeight.setText("");
-            editX.setText("");
-            editY.setText("");
-        });
-        
+
+        ArrayAdapter<CharSequence> adapter = ArrayAdapter.createFromResource(this,
+                R.array.crop_presets, android.R.layout.simple_spinner_item);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerCropPreset.setAdapter(adapter);
+
         btnApply.setOnClickListener(v -> applyCrop());
         btnCancel.setOnClickListener(v -> {
             setResult(RESULT_CANCELED);
             finish();
         });
     }
-    
+
     private void applyCrop() {
-        Intent result = new Intent();
-        
-        int selectedId = radioGroupPresets.getCheckedRadioButtonId();
-        if (selectedId != -1) {
-            // Use preset
-            RadioButton selectedRadio = findViewById(selectedId);
-            String presetName = selectedRadio.getText().toString();
-            result.putExtra("crop_type", "preset");
-            result.putExtra("preset_name", presetName);
+        String startTime = etStartTime.getText().toString().trim();
+        String endTime = etEndTime.getText().toString().trim();
+        String cropPreset = spinnerCropPreset.getSelectedItem().toString();
+        if (!startTime.isEmpty() || !endTime.isEmpty() || !cropPreset.equals("None")) {
+            Intent result = new Intent();
+            result.putExtra("start_time", startTime.isEmpty() ? null : startTime);
+            result.putExtra("end_time", endTime.isEmpty() ? null : endTime);
+            result.putExtra("crop_preset", !cropPreset.equals("None") ? cropPreset : null);
+            setResult(RESULT_OK, result);
+            finish();
         } else {
-            // Use custom values
-            String width = editWidth.getText().toString();
-            String height = editHeight.getText().toString();
-            String x = editX.getText().toString();
-            String y = editY.getText().toString();
-            
-            if (width.isEmpty() || height.isEmpty() || x.isEmpty() || y.isEmpty()) {
-                Toast.makeText(this, "Please select a preset or fill all custom values", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            
-            result.putExtra("crop_type", "custom");
-            result.putExtra("width", width);
-            result.putExtra("height", height);
-            result.putExtra("x", x);
-            result.putExtra("y", y);
+            Toast.makeText(this, "Enter start/end time or select a preset", Toast.LENGTH_SHORT).show();
         }
-        
-        setResult(RESULT_OK, result);
-        finish();
     }
 }

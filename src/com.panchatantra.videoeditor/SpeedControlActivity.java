@@ -43,9 +43,10 @@ public class SpeedControlActivity extends AppCompatActivity {
                 speed = 0.25f + (progress / 100.0f) * (4.0f - 0.25f);
                 tvSpeedValue.setText(String.format("Speed: %.2fx", speed));
             }
-
             @Override
             public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar)
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {}
         });
@@ -60,6 +61,7 @@ public class SpeedControlActivity extends AppCompatActivity {
     private void applySpeed() {
         Intent result = new Intent();
         result.putExtra("speed", speed);
+        result.putExtra("speed_preset", speed == 1.0f ? "normal" : speed > 1.0f ? "fast" : "slow"); // New feature
         setResult(RESULT_OK, result);
         finish();
     }

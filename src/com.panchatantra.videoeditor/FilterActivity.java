@@ -52,6 +52,7 @@ public class FilterActivity extends AppCompatActivity {
         }
         Intent result = new Intent();
         result.putExtra("filter", filterValues[position]);
+        result.putExtra("filter_preset", filters[position]); // Pass preset name
         setResult(RESULT_OK, result);
         finish();
     }
