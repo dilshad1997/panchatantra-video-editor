@@ -1,11 +1,9 @@
 package com.panchatantra.videoeditor;
 
-
-import android.graphics.Color;
-import android.widget.LinearLayout;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
+import android.graphics.Color; // Added import
 import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -19,6 +17,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.LinearLayout; // Added import
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -89,9 +88,8 @@ public class VideoEditorActivity extends AppCompatActivity {
         initViews();
         setupRecyclerView();
         setupDirectories();
-        updateButtonStates();
-        initializeComponents();
         setupVideoPlayerControls();
+        updateButtonStates();
     }
 
     private void initViews() {
@@ -142,6 +140,9 @@ public class VideoEditorActivity extends AppCompatActivity {
         btnExportOptions.setOnClickListener(v -> exportVideo());
         btnSaveProject.setOnClickListener(v -> saveProject());
         btnPlayPreview.setOnClickListener(v -> playPreview());
+
+        // Initialize status TextView
+        tvStatus = findViewById(R.id.tvStatus); // Ensure this ID exists in activity_video_editor.xml
     }
 
     private void setupRecyclerView() {
@@ -404,8 +405,8 @@ public class VideoEditorActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK) {
-            if (requestCode == PICK_VIDEOS_REQUEST && data != null) {
+        if (resultCode == RESULT_OK && data != null) {
+            if (requestCode == PICK_VIDEOS_REQUEST) {
                 selectedVideos.clear();
                 if (data.getClipData() != null) {
                     for (int i = 0; i < data.getClipData().getItemCount(); i++) {
@@ -424,24 +425,24 @@ public class VideoEditorActivity extends AppCompatActivity {
                     currentEditingVideo = selectedVideos.get(0);
                     updatePreview();
                 }
-            } else if (requestCode == PICK_AUDIO_REQUEST && data != null) {
+            } else if (requestCode == PICK_AUDIO_REQUEST) {
                 selectedAudio = getRealPathFromUri(data.getData());
                 Toast.makeText(this, "Audio selected", Toast.LENGTH_SHORT).show();
-            } else if (requestCode == REQUEST_TEXT_OVERLAY && data != null) {
+            } else if (requestCode == REQUEST_TEXT_OVERLAY) {
                 applyTextOverlay(data);
-            } else if (requestCode == REQUEST_CROP && data != null) {
+            } else if (requestCode == REQUEST_CROP) {
                 applyCrop(data);
-            } else if (requestCode == REQUEST_MERGE && data != null) {
+            } else if (requestCode == REQUEST_MERGE) {
                 applyMerge(data);
-            } else if (requestCode == REQUEST_TRIM && data != null) {
+            } else if (requestCode == REQUEST_TRIM) {
                 applyTrim(data);
-            } else if (requestCode == REQUEST_FILTER && data != null) {
+            } else if (requestCode == REQUEST_FILTER) {
                 applyFilter(data);
-            } else if (requestCode == REQUEST_SPEED && data != null) {
+            } else if (requestCode == REQUEST_SPEED) {
                 applySpeed(data);
-            } else if (requestCode == REQUEST_ROTATE && data != null) {
+            } else if (requestCode == REQUEST_ROTATE) {
                 applyRotate(data);
-            } else if (requestCode == REQUEST_VOICE_OVER && data != null) {
+            } else if (requestCode == REQUEST_VOICE_OVER) {
                 applyVoiceOver(data);
             }
         }
