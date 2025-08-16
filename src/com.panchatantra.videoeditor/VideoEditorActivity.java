@@ -1,8 +1,5 @@
 package com.panchatantra.videoeditor;
 
-import android.graphics.Color;
-import android.widget.LinearLayout;
-import android.app.ProgressDialog;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
@@ -13,12 +10,14 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
@@ -28,11 +27,8 @@ import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.arthenica.ffmpegkit.FFmpegKit;
-import com.arthenica.ffmpegkit.FFmpegKitConfig;
 import com.arthenica.ffmpegkit.FFmpegSession;
-import com.arthenica.ffmpegkit.LogCallback;
 import com.arthenica.ffmpegkit.ReturnCode;
-import com.arthenica.ffmpegkit.StatisticsCallback;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -48,21 +44,26 @@ public class VideoEditorActivity extends AppCompatActivity {
     private static final int PICK_AUDIO_REQUEST = 2;
     private static final int REQUEST_TEXT_OVERLAY = 100;
     private static final int REQUEST_CROP = 101;
+    private static final int REQUEST_MERGE = 102;
+    private static final int REQUEST_TRIM = 103;
+    private static final int REQUEST_FILTER = 104;
+    private static final int REQUEST_SPEED = 105;
+    private static final int REQUEST_ROTATE = 106;
+    private static final int REQUEST_VOICE_OVER = 107;
 
     // UI Components
     private RecyclerView recyclerViewVideos;
     private Button btnSelectVideos, btnSelectAudio, btnMergeVideos, btnAddVoiceOver;
-    private Button btnPreviewVideo, btnShareVideo, btnAddFilters, btnAddText;
-    private Button btnSpeedControl, btnRotateFlip, btnExportOptions, btnSaveProject;
+    private Button btnAddFilters, btnAddText, btnSpeedControl, btnRotateFlip, btnExportOptions, btnSaveProject;
     private Button btnTrimCrop;
-    private ImageView btnPlayPreview;
-    private TextView tvStatus, tvProgress, tvVideoCount;
-    private TextView tvCurrentTime, tvTotalTime;
+    private ImageView btnPlayPreview, btnPlayPause, btnPrevVideo, btnNextVideo;
+    private TextView tvStatus, tvProgress, tvVideoCount, tvCurrentTime, tvTotalTime;
     private TextView tvProgressTitle, tvProgressDetail;
     private ProgressBar progressBar;
     private VideoView videoPreview;
     private ImageView ivVideoPreview;
     private LinearLayout progressSection;
+    private SeekBar seekBarVideo;
 
     // Data
     private VideoAdapter videoAdapter;
@@ -70,11 +71,10 @@ public class VideoEditorActivity extends AppCompatActivity {
     private String selectedAudio = "";
     private String currentEditingVideo = "";
     private String tempDir;
+    private String outputDir;
     private int currentVideoIndex = -1;
-
-    // Processing
-    private ProgressDialog progressDialog;
-    private Handler handler = new Handler();
+    private MediaPlayer mediaPlayer;
+    private Handler handler = new Handler(Looper.getMainLooper());
     private MediaMetadataRetriever retriever;
     private long totalDuration = 0;
 
@@ -86,9 +86,9 @@ public class VideoEditorActivity extends AppCompatActivity {
         initViews();
         setupRecyclerView();
         setupDirectories();
-        setupFFmpegLogging();
         updateButtonStates();
         initializeComponents();
+        setupVideoPlayerControls();
     }
 
     private void initViews() {
@@ -96,6 +96,10 @@ public class VideoEditorActivity extends AppCompatActivity {
         videoPreview = findViewById(R.id.videoPreview);
         ivVideoPreview = findViewById(R.id.ivVideoPreview);
         btnPlayPreview = findViewById(R.id.btnPlayPreview);
+        btnPlayPause = findViewById(R.id.btnPlayPause);
+        btnPrevVideo = findViewById(R.id.btnPrevVideo);
+        btnNextVideo = findViewById(R.id.btnNextVideo);
+        seekBarVideo = findViewById(R.id.seekBarVideo);
         tvCurrentTime = findViewById(R.id.tvCurrentTime);
         tvTotalTime = findViewById(R.id.tvTotalTime);
         tvVideoCount = findViewById(R.id.tvVideoCount);
@@ -115,8 +119,6 @@ public class VideoEditorActivity extends AppCompatActivity {
         btnSelectAudio = findViewById(R.id.btnSelectAudio);
         btnMergeVideos = findViewById(R.id.btnMergeVideos);
         btnAddVoiceOver = findViewById(R.id.btnAddVoiceOver);
-        btnPreviewVideo = findViewById(R.id.btnPreviewVideo);
-        btnShareVideo = findViewById(R.id.btnShareVideo);
         btnAddFilters = findViewById(R.id.btnAddFilters);
         btnAddText = findViewById(R.id.btnAddText);
         btnSpeedControl = findViewById(R.id.btnSpeedControl);
@@ -125,1128 +127,607 @@ public class VideoEditorActivity extends AppCompatActivity {
         btnSaveProject = findViewById(R.id.btnSaveProject);
         btnTrimCrop = findViewById(R.id.btnTrimCrop);
 
-        // Status
-        tvStatus = findViewById(R.id.tvStatus);
-
-        setupClickListeners();
-    }
-
-    private void setupClickListeners() {
-        // Preview controls - Fixed play button visibility issue
-        if (btnPlayPreview != null) {
-            btnPlayPreview.setOnClickListener(v -> togglePreviewPlayback());
-        }
-
-        // Main action buttons
         btnSelectVideos.setOnClickListener(v -> selectVideos());
         btnSelectAudio.setOnClickListener(v -> selectAudio());
-        btnMergeVideos.setOnClickListener(v -> startFastVideoMerge());
-        btnAddVoiceOver.setOnClickListener(v -> addVoiceOver());
-        btnPreviewVideo.setOnClickListener(v -> previewCurrentVideo());
-        btnShareVideo.setOnClickListener(v -> shareVideo());
-
-        // Enhanced tool buttons with dialog-based activities
-        btnAddFilters.setOnClickListener(v -> showEnhancedFiltersDialog());
-        btnAddText.setOnClickListener(v -> showEnhancedTextDialog());
-        btnSpeedControl.setOnClickListener(v -> showEnhancedSpeedDialog());
-        btnRotateFlip.setOnClickListener(v -> showEnhancedRotateDialog());
-        btnTrimCrop.setOnClickListener(v -> showEnhancedTrimCropDialog());
-        btnExportOptions.setOnClickListener(v -> showExportOptions());
+        btnMergeVideos.setOnClickListener(v -> startMergeActivity());
+        btnTrimCrop.setOnClickListener(v -> startTrimCropActivity());
+        btnAddFilters.setOnClickListener(v -> startFilterActivity());
+        btnAddText.setOnClickListener(v -> startTextOverlayActivity());
+        btnSpeedControl.setOnClickListener(v -> startSpeedControlActivity());
+        btnRotateFlip.setOnClickListener(v -> startRotateActivity());
+        btnAddVoiceOver.setOnClickListener(v -> startVoiceOverActivity());
+        btnExportOptions.setOnClickListener(v -> exportVideo());
         btnSaveProject.setOnClickListener(v -> saveProject());
-    }
-
-    private void initializeComponents() {
-        progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Processing video...");
-        progressDialog.setCancelable(false);
-
-        retriever = new MediaMetadataRetriever();
-        
-        // Set initial UI state
-        tvCurrentTime.setText("00:00");
-        tvTotalTime.setText("00:00");
-        tvVideoCount.setText("0");
-        
-        updateStatus("Select videos to start editing");
+        btnPlayPreview.setOnClickListener(v -> playPreview());
     }
 
     private void setupRecyclerView() {
-        videoAdapter = new VideoAdapter(selectedVideos, position -> selectVideoForEditing(position));
         recyclerViewVideos.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        videoAdapter = new VideoAdapter(selectedVideos, position -> {
+            currentVideoIndex = position;
+            currentEditingVideo = selectedVideos.get(position);
+            updatePreview();
+        });
         recyclerViewVideos.setAdapter(videoAdapter);
     }
 
-    private void selectVideoForEditing(int position) {
-        if (position >= 0 && position < selectedVideos.size()) {
-            currentVideoIndex = position;
-            currentEditingVideo = selectedVideos.get(position);
-            
-            loadVideoInPreview(currentEditingVideo);
-            updateStatus("Editing: Video " + (position + 1) + " - " + new File(currentEditingVideo).getName());
-            updateButtonStates();
-        }
-    }
-
-    private void loadVideoInPreview(String videoPath) {
-        try {
-            Uri videoUri = Uri.fromFile(new File(videoPath));
-            videoPreview.setVideoURI(videoUri);
-            videoPreview.setVisibility(View.VISIBLE);
-            ivVideoPreview.setVisibility(View.GONE);
-            
-            videoPreview.setOnPreparedListener(mp -> {
-                // Show play button when video is ready
-                btnPlayPreview.setVisibility(View.VISIBLE);
-                tvTotalTime.setText(formatDuration(mp.getDuration()));
-                totalDuration = mp.getDuration();
-            });
-            
-            videoPreview.setOnCompletionListener(mp -> {
-                // Show play button when video ends
-                btnPlayPreview.setVisibility(View.VISIBLE);
-                Toast.makeText(this, "Preview completed", Toast.LENGTH_SHORT).show();
-            });
-            
-            // Update time during playback
-            handler.post(updateTimeRunnable);
-            
-        } catch (Exception e) {
-            Log.e(TAG, "Preview setup error: " + e.getMessage());
-            Toast.makeText(this, "Failed to load video preview", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private Runnable updateTimeRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (videoPreview != null) {
-                if (videoPreview.isPlaying()) {
-                    tvCurrentTime.setText(formatDuration(videoPreview.getCurrentPosition()));
-                    // Hide play button while playing
-                    btnPlayPreview.setVisibility(View.GONE);
-                } else {
-                    // Show play button when not playing
-                    if (!currentEditingVideo.isEmpty()) {
-                        btnPlayPreview.setVisibility(View.VISIBLE);
-                    }
-                }
-            }
-            handler.postDelayed(this, 500); // Update more frequently for smoother UI
-        }
-    };
-
     private void setupDirectories() {
-        File outputDir = new File(getExternalFilesDir(null), "PanchatantraVideos");
-        File tempDirectory = new File(getExternalFilesDir(null), "temp");
-
-        if (!outputDir.exists()) outputDir.mkdirs();
-        if (!tempDirectory.exists()) tempDirectory.mkdirs();
-
-        tempDir = tempDirectory.getAbsolutePath();
-        Log.d(TAG, "Temp directory: " + tempDir);
+        tempDir = getExternalFilesDir(Environment.DIRECTORY_MOVIES) + "/Temp/";
+        outputDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES) + "/PanchatantraEditor/";
+        File temp = new File(tempDir);
+        File output = new File(outputDir);
+        if (!temp.exists()) temp.mkdirs();
+        if (!output.exists()) output.mkdirs();
     }
 
-    private void setupFFmpegLogging() {
-        FFmpegKitConfig.enableLogCallback(new LogCallback() {
+    private void setupVideoPlayerControls() {
+        btnPlayPause.setOnClickListener(v -> togglePlayPause());
+        btnPrevVideo.setOnClickListener(v -> playPreviousVideo());
+        btnNextVideo.setOnClickListener(v -> playNextVideo());
+        seekBarVideo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
-            public void apply(com.arthenica.ffmpegkit.Log log) {
-                Log.d(TAG, "FFmpeg: " + log.getMessage());
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && mediaPlayer != null) {
+                    mediaPlayer.seekTo(progress);
+                }
             }
-        });
 
-        FFmpegKitConfig.enableStatisticsCallback(new StatisticsCallback() {
             @Override
-            public void apply(com.arthenica.ffmpegkit.Statistics statistics) {
-                runOnUiThread(() -> {
-                    if (totalDuration > 0) {
-                        int progress = (int) ((statistics.getTime() / totalDuration) * 100);
-                        progressBar.setProgress(Math.min(progress, 100));
-                        tvProgress.setText(Math.min(progress, 100) + "%");
-                        tvProgressDetail.setText("Frame " + statistics.getVideoFrameNumber() + " - " + 
-                                               String.format("%.1f fps", statistics.getVideoFps()));
-                    }
-                });
-            }
+            public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {}
         });
-    }
 
-    private void updateButtonStates() {
-        boolean hasVideos = !selectedVideos.isEmpty();
-        boolean hasSelectedVideo = !currentEditingVideo.isEmpty();
-
-        // Enable/disable buttons
-        btnMergeVideos.setEnabled(hasVideos);
-        btnAddVoiceOver.setEnabled(hasSelectedVideo);
-        btnPreviewVideo.setEnabled(hasVideos);
-        btnShareVideo.setEnabled(hasVideos);
-        btnAddFilters.setEnabled(hasSelectedVideo);
-        btnAddText.setEnabled(hasSelectedVideo);
-        btnSpeedControl.setEnabled(hasSelectedVideo);
-        btnRotateFlip.setEnabled(hasSelectedVideo);
-        btnTrimCrop.setEnabled(hasSelectedVideo);
-        btnExportOptions.setEnabled(hasVideos);
-        btnSaveProject.setEnabled(hasVideos);
-
-        // Update appearances
-        updateButtonAppearance(btnMergeVideos, hasVideos);
-        updateButtonAppearance(btnAddVoiceOver, hasSelectedVideo);
-        updateButtonAppearance(btnPreviewVideo, hasVideos);
-        updateButtonAppearance(btnShareVideo, hasVideos);
-        updateButtonAppearance(btnAddFilters, hasSelectedVideo);
-        updateButtonAppearance(btnAddText, hasSelectedVideo);
-        updateButtonAppearance(btnSpeedControl, hasSelectedVideo);
-        updateButtonAppearance(btnRotateFlip, hasSelectedVideo);
-        updateButtonAppearance(btnTrimCrop, hasSelectedVideo);
-    }
-
-    private void updateButtonAppearance(Button button, boolean enabled) {
-        button.setAlpha(enabled ? 1.0f : 0.6f);
-        button.setEnabled(enabled);
-    }
-
-    // FAST VIDEO PROCESSING METHODS
-    private void startFastVideoMerge() {
-        if (selectedVideos.isEmpty()) {
-            showErrorDialog("Merge Error", "Please select videos first.");
-            return;
-        }
-
-        showProgressSection(true);
-        updateStatus("Fast merging " + selectedVideos.size() + " videos...");
-
-        Executors.newSingleThreadExecutor().execute(() -> {
-            try {
-                String outputPath = tempDir + "/merged_" + System.currentTimeMillis() + ".mp4";
-                
-                // Create concat list file
-                File listFile = new File(tempDir, "concat_list.txt");
-                FileOutputStream fos = new FileOutputStream(listFile);
-                for (String path : selectedVideos) {
-                    fos.write(("file '" + path.replace("'", "'\\''") + "'\n").getBytes());
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+                    int currentPosition = mediaPlayer.getCurrentPosition();
+                    seekBarVideo.setProgress(currentPosition);
+                    tvCurrentTime.setText(formatDuration(currentPosition));
                 }
-                fos.close();
-
-                // Ultra-fast merge command
-                String mergeCmd = "-f concat -safe 0 -i \"" + listFile.getAbsolutePath() + 
-                                "\" -c copy -avoid_negative_ts make_zero -threads 0 -y \"" + outputPath + "\"";
-                
-                FFmpegSession mergeSession = FFmpegKit.execute(mergeCmd);
-
-                runOnUiThread(() -> {
-                    hideProgressSection();
-                    if (ReturnCode.isSuccess(mergeSession.getReturnCode())) {
-                        selectedVideos.add(outputPath);
-                        videoAdapter.notifyDataSetChanged();
-                        updateVideoCount();
-                        updateStatus("Videos merged successfully!");
-                        Toast.makeText(this, "Fast merge completed!", Toast.LENGTH_SHORT).show();
-                    } else {
-                        showErrorDialog("Merge Error", "Failed to merge videos.");
-                    }
-                });
-
-            } catch (Exception e) {
-                Log.e(TAG, "Fast merge error: " + e.getMessage(), e);
-                runOnUiThread(() -> {
-                    hideProgressSection();
-                    showErrorDialog("Processing Error", "Fast merge failed: " + e.getMessage());
-                });
+                handler.postDelayed(this, 1000);
             }
-        });
+        }, 1000);
     }
 
-    // ENHANCED DIALOG METHODS FOR EACH TOOL
-
-    private void showEnhancedFiltersDialog() {
-        if (currentEditingVideo.isEmpty()) {
-            showInfoDialog("Filters", "Please select a video from timeline first.");
-            return;
-        }
-        
-        String[] filters = {
-            "Brightness Boost (+30%)", "Brightness Reduce (-30%)", 
-            "High Contrast", "Vibrant Colors (+50%)", 
-            "Gaussian Blur", "Sharp Filter", 
-            "Vintage Sepia", "Black & White", 
-            "Cool Tone (Blue)", "Warm Tone (Orange)",
-            "Vintage Film", "Retro VHS"
-        };
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Apply Video Filter")
-            .setItems(filters, (dialog, which) -> {
-                applyFastFilter(which);
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void applyFastFilter(int filterIndex) {
-        showProgressSection(true);
-        tvProgressTitle.setText("Applying Filter...");
-        
-        String outputPath = tempDir + "/filtered_" + System.currentTimeMillis() + ".mp4";
-        String filterCmd = "";
-        
-        // Ultra-fast filter commands
-        switch (filterIndex) {
-            case 0: // Brightness +30%
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"eq=brightness=0.3\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 1: // Brightness -30%
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"eq=brightness=-0.3\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 2: // High Contrast
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"eq=contrast=1.8\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 3: // Vibrant Colors
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"eq=saturation=1.5\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 4: // Gaussian Blur
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"gblur=sigma=3\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 5: // Sharp
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"unsharp=5:5:1.0:5:5:0.0\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 6: // Vintage Sepia
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 7: // Black & White
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"hue=s=0\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 8: // Cool Tone
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"colorbalance=cs=.3\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 9: // Warm Tone
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"colorbalance=rs=.3:gs=.1\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 10: // Vintage Film
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"eq=contrast=1.2:brightness=0.1:saturation=0.8\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            case 11: // Retro VHS
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"noise=alls=10:allf=t,eq=contrast=1.3:saturation=1.2\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-                break;
-            default:
-                filterCmd = "-i \"" + currentEditingVideo + "\" -vf \"eq=brightness=0.1\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
-        }
-        
-        executeFastFFmpegCommand(filterCmd, outputPath, "Filter applied successfully!");
-    }
-
-    private void showEnhancedTextDialog() {
-        if (currentEditingVideo.isEmpty()) {
-            showInfoDialog("Add Text", "Please select a video from timeline first.");
-            return;
-        }
-        
-        // This would normally launch TextOverlayActivity but we'll use a comprehensive dialog
-        showAdvancedTextDialog();
-    }
-
-    private void showAdvancedTextDialog() {
-        String[] textOptions = {
-            "Simple Title (Top Center)", 
-            "Subtitle (Bottom Center)", 
-            "Watermark (Bottom Right)",
-            "Custom Styled Text",
-            "Animated Text Entry",
-            "Multiple Text Layers"
-        };
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Add Text Overlay")
-            .setItems(textOptions, (dialog, which) -> {
-                switch (which) {
-                    case 0:
-                        showSimpleTextInput("title");
-                        break;
-                    case 1:
-                        showSimpleTextInput("subtitle");
-                        break;
-                    case 2:
-                        showSimpleTextInput("watermark");
-                        break;
-                    case 3:
-                        showCustomTextDialog();
-                        break;
-                    case 4:
-                        showAnimatedTextDialog();
-                        break;
-                    case 5:
-                        showMultiTextDialog();
-                        break;
-                }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void showSimpleTextInput(String type) {
-        android.widget.EditText editText = new android.widget.EditText(this);
-        editText.setHint("Enter your " + type + " text...");
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Add " + type.toUpperCase())
-            .setView(editText)
-            .setPositiveButton("Add", (dialog, which) -> {
-                String text = editText.getText().toString();
-                if (!text.isEmpty()) {
-                    applySimpleText(text, type);
-                }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void applySimpleText(String text, String type) {
-        showProgressSection(true);
-        tvProgressTitle.setText("Adding " + type + "...");
-        
-        String outputPath = tempDir + "/text_" + System.currentTimeMillis() + ".mp4";
-        String position = "";
-        String style = "fontcolor=white:fontsize=40:box=1:boxcolor=black@0.5:boxborderw=5";
-        
-        switch (type) {
-            case "title":
-                position = ":x=(w-text_w)/2:y=50";
-                style = "fontcolor=white:fontsize=48:box=1:boxcolor=blue@0.7:boxborderw=8";
-                break;
-            case "subtitle":
-                position = ":x=(w-text_w)/2:y=h-text_h-80";
-                style = "fontcolor=yellow:fontsize=32:box=1:boxcolor=black@0.8:boxborderw=5";
-                break;
-            case "watermark":
-                position = ":x=w-text_w-50:y=h-text_h-50";
-                style = "fontcolor=white:fontsize=24:alpha=0.7";
-                break;
-        }
-        
-        String textCmd = "-i \"" + currentEditingVideo + "\" -vf \"drawtext=text='" + text + "':" + 
-                        style + position + "\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-        
-        executeFastFFmpegCommand(textCmd, outputPath, type.toUpperCase() + " added successfully!");
-    }
-
-    private void showCustomTextDialog() {
-        // Advanced custom text dialog would be implemented here
-        Toast.makeText(this, "Custom text dialog - Advanced feature", Toast.LENGTH_LONG).show();
-        // For now, fall back to simple text
-        showSimpleTextInput("custom");
-    }
-
-    private void showAnimatedTextDialog() {
-        String[] animations = {
-            "Fade In", "Slide In Left", "Slide In Right", 
-            "Zoom In", "Typewriter Effect", "Bounce In"
-        };
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Animated Text Style")
-            .setItems(animations, (dialog, which) -> {
-                Toast.makeText(this, "Animation " + animations[which] + " - Coming soon!", Toast.LENGTH_SHORT).show();
-                // For now, fall back to simple animated text
-                showSimpleTextInput("animated");
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void showMultiTextDialog() {
-        Toast.makeText(this, "Multiple text layers - Advanced feature coming soon!", Toast.LENGTH_LONG).show();
-        showSimpleTextInput("multi");
-    }
-
-    private void showEnhancedSpeedDialog() {
-        if (currentEditingVideo.isEmpty()) {
-            showInfoDialog("Speed Control", "Please select a video from timeline first.");
-            return;
-        }
-        
-        String[] speedOptions = {
-            "0.25x (Ultra Slow)", "0.5x (Slow Motion)", "0.75x (Slightly Slow)",
-            "1x (Normal Speed)", "1.25x (Slightly Fast)", "1.5x (Fast)", 
-            "2x (Double Speed)", "3x (Triple Speed)", "4x (Ultra Fast)"
-        };
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Speed Control")
-            .setItems(speedOptions, (dialog, which) -> {
-                applyFastSpeedChange(which);
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void applyFastSpeedChange(int speedIndex) {
-        showProgressSection(true);
-        tvProgressTitle.setText("Changing Speed...");
-        
-        double[] speeds = {0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0};
-        double speed = speeds[speedIndex];
-        
-        String outputPath = tempDir + "/speed_" + System.currentTimeMillis() + ".mp4";
-        
-        // Fast speed change with audio sync
-        String speedCmd;
-        if (speed == 1.0) {
-            // No change needed
-            Toast.makeText(this, "Speed is already normal", Toast.LENGTH_SHORT).show();
-            hideProgressSection();
-            return;
-        } else if (speed <= 2.0) {
-            // Use atempo for audio (works up to 2x)
-            speedCmd = "-i \"" + currentEditingVideo + "\" -vf \"setpts=" + (1/speed) + 
-                      "*PTS\" -af \"atempo=" + speed + "\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
+    private void togglePlayPause() {
+        if (mediaPlayer == null) return;
+        if (mediaPlayer.isPlaying()) {
+            mediaPlayer.pause();
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
         } else {
-            // For higher speeds, chain atempo filters
-            double remainingSpeed = speed;
-            StringBuilder atempoFilters = new StringBuilder();
-            
-            while (remainingSpeed > 2.0) {
-                atempoFilters.append("atempo=2.0,");
-                remainingSpeed /= 2.0;
-            }
-            if (remainingSpeed > 1.0) {
-                atempoFilters.append("atempo=").append(remainingSpeed);
-            } else {
-                atempoFilters.setLength(atempoFilters.length() - 1); // Remove last comma
-            }
-            
-            speedCmd = "-i \"" + currentEditingVideo + "\" -vf \"setpts=" + (1/speed) + 
-                      "*PTS\" -af \"" + atempoFilters.toString() + "\" -preset ultrafast -threads 0 \"" + outputPath + "\"";
+            mediaPlayer.start();
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
         }
-        
-        executeFastFFmpegCommand(speedCmd, outputPath, "Speed changed to " + speed + "x successfully!");
     }
 
-    private void showEnhancedRotateDialog() {
-        if (currentEditingVideo.isEmpty()) {
-            showInfoDialog("Rotate/Flip", "Please select a video from timeline first.");
-            return;
+    private void playPreviousVideo() {
+        if (currentVideoIndex > 0) {
+            currentVideoIndex--;
+            currentEditingVideo = selectedVideos.get(currentVideoIndex);
+            updatePreview();
         }
-        
-        String[] rotateOptions = {
-            "Rotate 90° Clockwise", "Rotate 180°", "Rotate 270° Clockwise",
-            "Flip Horizontal", "Flip Vertical", "Flip Both Ways"
-        };
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Rotate & Flip Video")
-            .setItems(rotateOptions, (dialog, which) -> {
-                applyFastRotateFlip(which);
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
     }
 
-    private void applyFastRotateFlip(int optionIndex) {
-        showProgressSection(true);
-        tvProgressTitle.setText("Rotating/Flipping...");
-        
-        String outputPath = tempDir + "/rotated_" + System.currentTimeMillis() + ".mp4";
-        String rotateCmd = "";
-        
-        switch (optionIndex) {
-            case 0: // Rotate 90° CW
-                rotateCmd = "-i \"" + currentEditingVideo + "\" -vf \"transpose=1\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-                break;
-            case 1: // Rotate 180°
-                rotateCmd = "-i \"" + currentEditingVideo + "\" -vf \"transpose=2,transpose=2\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-                break;
-            case 2: // Rotate 270° CW
-                rotateCmd = "-i \"" + currentEditingVideo + "\" -vf \"transpose=2\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-                break;
-            case 3: // Flip Horizontal
-                rotateCmd = "-i \"" + currentEditingVideo + "\" -vf \"hflip\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-                break;
-            case 4: // Flip Vertical
-                rotateCmd = "-i \"" + currentEditingVideo + "\" -vf \"vflip\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-                break;
-            case 5: // Flip Both
-                rotateCmd = "-i \"" + currentEditingVideo + "\" -vf \"hflip,vflip\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-                break;
+    private void playNextVideo() {
+        if (currentVideoIndex < selectedVideos.size() - 1) {
+            currentVideoIndex++;
+            currentEditingVideo = selectedVideos.get(currentVideoIndex);
+            updatePreview();
         }
-        
-        executeFastFFmpegCommand(rotateCmd, outputPath, "Rotation/Flip applied successfully!");
     }
 
-    private void showEnhancedTrimCropDialog() {
-        if (currentEditingVideo.isEmpty()) {
-            showInfoDialog("Trim/Crop", "Please select a video from timeline first.");
-            return;
-        }
-        
-        String[] options = {
-            "Trim Video Only", "Crop Video Only", "Smart Crop (Auto-detect)", 
-            "Trim & Crop Combined", "Advanced Trim/Crop"
-        };
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Trim & Crop Options")
-            .setItems(options, (dialog, which) -> {
-                switch (which) {
-                    case 0:
-                        showAdvancedTrimDialog();
-                        break;
-                    case 1:
-                        showAdvancedCropDialog();
-                        break;
-                    case 2:
-                        applySmartCrop();
-                        break;
-                    case 3:
-                        showTrimCropCombinedDialog();
-                        break;
-                    case 4:
-                        showAdvancedTrimCropDialog();
-                        break;
-                }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void showAdvancedTrimDialog() {
-        android.widget.LinearLayout layout = new android.widget.LinearLayout(this);
-        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
-        layout.setPadding(50, 50, 50, 50);
-        
-        android.widget.EditText startTime = new android.widget.EditText(this);
-        android.widget.EditText endTime = new android.widget.EditText(this);
-        startTime.setHint("Start time (00:00:00 or seconds)");
-        endTime.setHint("End time (00:00:00 or seconds)");
-        
-        layout.addView(startTime);
-        layout.addView(endTime);
-        
-        // Add preset buttons
-        android.widget.LinearLayout presetLayout = new android.widget.LinearLayout(this);
-        presetLayout.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        
-        android.widget.Button btn15sec = new android.widget.Button(this);
-        btn15sec.setText("First 15s");
-        btn15sec.setOnClickListener(v -> {
-            startTime.setText("0");
-            endTime.setText("15");
+    private void updatePreview() {
+        if (currentEditingVideo.isEmpty()) return;
+        videoPreview.setVideoPath(currentEditingVideo);
+        videoPreview.setOnPreparedListener(mp -> {
+            mediaPlayer = mp;
+            seekBarVideo.setMax(mp.getDuration());
+            tvTotalTime.setText("/ " + formatDuration(mp.getDuration()));
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
+            ivVideoPreview.setVisibility(View.GONE);
+            videoPreview.setVisibility(View.VISIBLE);
         });
-        
-        android.widget.Button btn30sec = new android.widget.Button(this);
-        btn30sec.setText("First 30s");
-        btn30sec.setOnClickListener(v -> {
-            startTime.setText("0");
-            endTime.setText("30");
+        videoPreview.setOnCompletionListener(mp -> {
+            btnPlayPause.setImageResource(android.R.drawable.ic_media_play);
+            mediaPlayer.seekTo(0);
+            seekBarVideo.setProgress(0);
         });
-        
-        presetLayout.addView(btn15sec);
-        presetLayout.addView(btn30sec);
-        layout.addView(presetLayout);
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Advanced Trim")
-            .setView(layout)
-            .setPositiveButton("Trim", (dialog, which) -> {
-                String start = startTime.getText().toString();
-                String end = endTime.getText().toString();
-                if (!start.isEmpty() && !end.isEmpty()) {
-                    applyFastTrim(start, end);
-                } else {
-                    Toast.makeText(this, "Please enter start and end times", Toast.LENGTH_SHORT).show();
-                }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void showAdvancedCropDialog() {
-        String[] cropOptions = {
-            "9:16 (Mobile/TikTok)", "16:9 (YouTube/Landscape)", 
-            "1:1 (Instagram Square)", "4:3 (Classic TV)", 
-            "21:9 (Cinematic)", "Custom Dimensions"
-        };
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Advanced Crop")
-            .setItems(cropOptions, (dialog, which) -> {
-                if (which == 5) {
-                    showCustomCropDialog();
-                } else {
-                    applyFastCrop(which);
-                }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void applySmartCrop() {
-        showProgressSection(true);
-        tvProgressTitle.setText("Smart Cropping...");
-        
-        // Auto-detect and crop to 16:9 with smart centering
-        String outputPath = tempDir + "/smart_crop_" + System.currentTimeMillis() + ".mp4";
-        String cropCmd = "-i \"" + currentEditingVideo + "\" -vf \"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-        
-        executeFastFFmpegCommand(cropCmd, outputPath, "Smart crop applied successfully!");
-    }
-
-    private void applyFastTrim(String startTime, String endTime) {
-        showProgressSection(true);
-        tvProgressTitle.setText("Trimming Video...");
-        
-        String outputPath = tempDir + "/trimmed_" + System.currentTimeMillis() + ".mp4";
-        // Use stream copy for ultra-fast trimming
-        String trimCmd = "-ss " + startTime + " -i \"" + currentEditingVideo + "\" -t " + 
-                        (Double.parseDouble(endTime) - Double.parseDouble(startTime)) + 
-                        " -c copy -avoid_negative_ts make_zero \"" + outputPath + "\"";
-        
-        executeFastFFmpegCommand(trimCmd, outputPath, "Video trimmed successfully!");
-    }
-
-    private void applyFastCrop(int cropIndex) {
-        showProgressSection(true);
-        tvProgressTitle.setText("Cropping Video...");
-        
-        String[] cropFilters = {
-            "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280", // 9:16 Mobile
-            "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080", // 16:9 Landscape
-            "scale=1080:1080:force_original_aspect_ratio=increase,crop=1080:1080", // 1:1 Square
-            "scale=1024:768:force_original_aspect_ratio=increase,crop=1024:768", // 4:3 Classic
-            "scale=2560:1080:force_original_aspect_ratio=increase,crop=2560:1080" // 21:9 Cinematic
-        };
-        
-        String outputPath = tempDir + "/cropped_" + System.currentTimeMillis() + ".mp4";
-        String cropCmd = "-i \"" + currentEditingVideo + "\" -vf \"" + cropFilters[cropIndex] + 
-                        "\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-        
-        executeFastFFmpegCommand(cropCmd, outputPath, "Video cropped successfully!");
-    }
-
-    private void showCustomCropDialog() {
-        android.widget.LinearLayout layout = new android.widget.LinearLayout(this);
-        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
-        layout.setPadding(50, 50, 50, 50);
-        
-        android.widget.EditText widthEdit = new android.widget.EditText(this);
-        android.widget.EditText heightEdit = new android.widget.EditText(this);
-        widthEdit.setHint("Width (pixels)");
-        heightEdit.setHint("Height (pixels)");
-        
-        layout.addView(widthEdit);
-        layout.addView(heightEdit);
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Custom Crop Dimensions")
-            .setView(layout)
-            .setPositiveButton("Apply", (dialog, which) -> {
-                String w = widthEdit.getText().toString();
-                String h = heightEdit.getText().toString();
-                
-                if (!w.isEmpty() && !h.isEmpty()) {
-                    applyCustomCrop(w, h);
-                } else {
-                    Toast.makeText(this, "Please enter width and height", Toast.LENGTH_SHORT).show();
-                }
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
-    }
-
-    private void applyCustomCrop(String width, String height) {
-        showProgressSection(true);
-        tvProgressTitle.setText("Custom Cropping...");
-        
-        String outputPath = tempDir + "/custom_crop_" + System.currentTimeMillis() + ".mp4";
-        String cropCmd = "-i \"" + currentEditingVideo + "\" -vf \"scale=" + width + ":" + height + 
-                        ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + 
-                        "\" -preset ultrafast -threads 0 -c:a copy \"" + outputPath + "\"";
-        
-        executeFastFFmpegCommand(cropCmd, outputPath, "Custom crop applied successfully!");
-    }
-
-    private void showTrimCropCombinedDialog() {
-        Toast.makeText(this, "Advanced Trim & Crop combination - Feature in development", Toast.LENGTH_LONG).show();
-        // For now, show trim dialog first
-        showAdvancedTrimDialog();
-    }
-
-    private void showAdvancedTrimCropDialog() {
-        Toast.makeText(this, "Advanced Trim/Crop editor - Premium feature", Toast.LENGTH_LONG).show();
-    }
-
-    // OPTIMIZED FFMPEG EXECUTION
-    private void executeFastFFmpegCommand(String command, String outputPath, String successMessage) {
-        Executors.newSingleThreadExecutor().execute(() -> {
-            // Add maximum optimization flags
-            String optimizedCommand = command.replace("\"" + outputPath + "\"", 
-                "-y \"" + outputPath + "\""); // Always overwrite output
-            
-            FFmpegSession session = FFmpegKit.execute(optimizedCommand);
-            
-            runOnUiThread(() -> {
-                hideProgressSection();
-                if (ReturnCode.isSuccess(session.getReturnCode())) {
-                    // Replace current video with edited version
-                    selectedVideos.set(currentVideoIndex, outputPath);
-                    currentEditingVideo = outputPath;
-                    videoAdapter.notifyDataSetChanged();
-                    
-                    // Reload preview
-                    loadVideoInPreview(currentEditingVideo);
-                    
-                    Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show();
-                    updateStatus(successMessage);
-                } else {
-                    String error = session.getFailStackTrace();
-                    Log.e(TAG, "FFmpeg error: " + error);
-                    Toast.makeText(this, "Operation failed - Check video format", Toast.LENGTH_SHORT).show();
-                    showErrorDialog("Processing Error", "Failed to process video. The video format might not be supported.");
-                }
-            });
-        });
-    }
-
-    // REMAINING METHODS (Preview, Share, Export, etc.)
-
-    private void togglePreviewPlayback() {
-        if (currentEditingVideo.isEmpty()) {
-            Toast.makeText(this, "No video selected", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        
-        try {
-            if (videoPreview.isPlaying()) {
-                videoPreview.pause();
-                btnPlayPreview.setVisibility(View.VISIBLE);
-                Toast.makeText(this, "Preview paused", Toast.LENGTH_SHORT).show();
-            } else {
-                videoPreview.start();
-                btnPlayPreview.setVisibility(View.GONE);
-                Toast.makeText(this, "Preview playing", Toast.LENGTH_SHORT).show();
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Preview playback error: " + e.getMessage());
-            Toast.makeText(this, "Preview playback failed", Toast.LENGTH_SHORT).show();
-        }
+        videoAdapter.notifyDataSetChanged();
     }
 
     private void selectVideos() {
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-        intent.setType("video/*");
+        Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         startActivityForResult(intent, PICK_VIDEOS_REQUEST);
-        
-        Toast.makeText(this, "Select videos to edit", Toast.LENGTH_SHORT).show();
     }
 
     private void selectAudio() {
-        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-        intent.setType("audio/*");
+        Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Audio.Media.EXTERNAL_CONTENT_URI);
         startActivityForResult(intent, PICK_AUDIO_REQUEST);
-        
-        Toast.makeText(this, "Select background music", Toast.LENGTH_SHORT).show();
     }
 
-    private void addVoiceOver() {
-        if (currentEditingVideo.isEmpty()) {
-            showInfoDialog("Voice-Over", "Please select a video from timeline first.");
-            return;
-        }
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Voice Over Options")
-            .setMessage("Add voice narration to your video")
-            .setPositiveButton("Record Voice", (dialog, which) -> {
-                Toast.makeText(this, "Voice recording feature - Coming in next update!", Toast.LENGTH_SHORT).show();
-            })
-            .setNegativeButton("Select Audio File", (dialog, which) -> {
-                selectAudio();
-            })
-            .setNeutralButton("Cancel", null)
-            .show();
-    }
-
-    private void previewCurrentVideo() {
-        if (currentEditingVideo.isEmpty() && !selectedVideos.isEmpty()) {
-            currentEditingVideo = selectedVideos.get(0);
-            currentVideoIndex = 0;
-        }
-        
-        if (!currentEditingVideo.isEmpty()) {
-            loadVideoInPreview(currentEditingVideo);
-            Toast.makeText(this, "Loading video preview...", Toast.LENGTH_SHORT).show();
-        } else {
-            showInfoDialog("Preview", "Please select videos first.");
-        }
-    }
-
-    private void shareVideo() {
-        String shareVideo = currentEditingVideo.isEmpty() && !selectedVideos.isEmpty() ? 
-                           selectedVideos.get(0) : currentEditingVideo;
-                           
-        if (shareVideo.isEmpty()) {
-            showInfoDialog("Share", "No video selected to share.");
-            return;
-        }
-        
-        try {
-            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".provider", new File(shareVideo));
-            Intent share = new Intent(Intent.ACTION_SEND);
-            share.setType("video/*");
-            share.putExtra(Intent.EXTRA_STREAM, uri);
-            share.putExtra(Intent.EXTRA_TEXT, "Created with Panchatantra Video Editor");
-            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            
-            startActivity(Intent.createChooser(share, "Share Video"));
-            Toast.makeText(this, "Sharing video...", Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            Log.e(TAG, "Share error: " + e.getMessage());
-            showErrorDialog("Share Error", "Failed to share video.");
-        }
-    }
-
-    private void showExportOptions() {
+    private void startMergeActivity() {
         if (selectedVideos.isEmpty()) {
-            showInfoDialog("Export Options", "No videos to export.");
+            Toast.makeText(this, "Please select videos first", Toast.LENGTH_SHORT).show();
             return;
         }
-        
-        String[] exportOptions = {
-            "Mobile Quality (720p) - Fast", "HD Quality (1080p) - Medium", 
-            "4K Quality (2160p) - Slow", "Email Size (480p) - Smallest", 
-            "Audio Only (MP3)", "GIF Animation"
-        };
-        
-        new AlertDialog.Builder(this)
-            .setTitle("Export Quality & Format")
-            .setItems(exportOptions, (dialog, which) -> {
-                startFastExportWithQuality(which);
-            })
-            .setNegativeButton("Cancel", null)
-            .show();
+        Intent intent = new Intent(this, MergeActivity.class);
+        intent.putStringArrayListExtra("video_paths", new ArrayList<>(selectedVideos));
+        intent.putExtra("temp_dir", tempDir);
+        startActivityForResult(intent, REQUEST_MERGE);
     }
 
-    private void startFastExportWithQuality(int qualityIndex) {
-        String exportVideo = currentEditingVideo.isEmpty() && !selectedVideos.isEmpty() ? 
-                           selectedVideos.get(0) : currentEditingVideo;
-                           
-        if (exportVideo.isEmpty()) {
-            Toast.makeText(this, "No video to export", Toast.LENGTH_SHORT).show();
+    private void startTrimCropActivity() {
+        if (currentEditingVideo.isEmpty()) {
+            Toast.makeText(this, "Please select a video to edit", Toast.LENGTH_SHORT).show();
             return;
         }
+        Intent intent = new Intent(this, CropActivity.class);
+        intent.putExtra("video_path", currentEditingVideo);
+        intent.putExtra("temp_dir", tempDir);
+        startActivityForResult(intent, REQUEST_CROP);
+    }
 
-        showProgressSection(true);
-        tvProgressTitle.setText("Exporting Video...");
-        
-        String exportPath = tempDir + "/export_" + System.currentTimeMillis();
-        String exportCmd = "";
-        
-        switch (qualityIndex) {
-            case 0: // Mobile 720p
-                exportPath += ".mp4";
-                exportCmd = "-i \"" + exportVideo + "\" -vf scale=1280:720 -b:v 2M -c:a aac -preset fast -threads 0 \"" + exportPath + "\"";
-                tvProgressDetail.setText("Creating Mobile quality (720p)...");
-                break;
-            case 1: // HD 1080p
-                exportPath += ".mp4";
-                exportCmd = "-i \"" + exportVideo + "\" -vf scale=1920:1080 -b:v 5M -c:a aac -preset medium -threads 0 \"" + exportPath + "\"";
-                tvProgressDetail.setText("Creating HD quality (1080p)...");
-                break;
-            case 2: // 4K
-                exportPath += ".mp4";
-                exportCmd = "-i \"" + exportVideo + "\" -vf scale=3840:2160 -b:v 15M -c:a aac -preset slow -threads 0 \"" + exportPath + "\"";
-                tvProgressDetail.setText("Creating 4K quality...");
-                break;
-            case 3: // Email size
-                exportPath += ".mp4";
-                exportCmd = "-i \"" + exportVideo + "\" -vf scale=854:480 -b:v 1M -c:a aac -preset fast -threads 0 \"" + exportPath + "\"";
-                tvProgressDetail.setText("Creating Email size...");
-                break;
-            case 4: // Audio only
-                exportPath += ".mp3";
-                exportCmd = "-i \"" + exportVideo + "\" -vn -acodec mp3 -ab 128k \"" + exportPath + "\"";
-                tvProgressDetail.setText("Extracting audio...");
-                break;
-            case 5: // GIF
-                exportPath += ".gif";
-                exportCmd = "-i \"" + exportVideo + "\" -vf \"fps=10,scale=480:-1:flags=lanczos,palettegen\" -y " + exportPath + "_palette.png && " +
-                          "-i \"" + exportVideo + "\" -i " + exportPath + "_palette.png -lavfi \"fps=10,scale=480:-1:flags=lanczos[x];[x][1:v]paletteuse\" \"" + exportPath + "\"";
-                tvProgressDetail.setText("Creating GIF animation...");
-                break;
+    private void startFilterActivity() {
+        if (currentEditingVideo.isEmpty()) {
+            Toast.makeText(this, "Please select a video to edit", Toast.LENGTH_SHORT).show();
+            return;
         }
-        
-        final String finalExportCmd = exportCmd;
-        final String finalExportPath = exportPath;
-        
+        Intent intent = new Intent(this, FilterActivity.class);
+        intent.putExtra("video_path", currentEditingVideo);
+        intent.putExtra("temp_dir", tempDir);
+        startActivityForResult(intent, REQUEST_FILTER);
+    }
+
+    private void startTextOverlayActivity() {
+        if (currentEditingVideo.isEmpty()) {
+            Toast.makeText(this, "Please select a video to edit", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(this, TextOverlayActivity.class);
+        intent.putExtra("video_path", currentEditingVideo);
+        intent.putExtra("temp_dir", tempDir);
+        startActivityForResult(intent, REQUEST_TEXT_OVERLAY);
+    }
+
+    private void startSpeedControlActivity() {
+        if (currentEditingVideo.isEmpty()) {
+            Toast.makeText(this, "Please select a video to edit", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(this, SpeedControlActivity.class);
+        intent.putExtra("video_path", currentEditingVideo);
+        intent.putExtra("temp_dir", tempDir);
+        startActivityForResult(intent, REQUEST_SPEED);
+    }
+
+    private void startRotateActivity() {
+        if (currentEditingVideo.isEmpty()) {
+            Toast.makeText(this, "Please select a video to edit", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(this, RotateActivity.class);
+        intent.putExtra("video_path", currentEditingVideo);
+        intent.putExtra("temp_dir", tempDir);
+        startActivityForResult(intent, REQUEST_ROTATE);
+    }
+
+    private void startVoiceOverActivity() {
+        if (currentEditingVideo.isEmpty()) {
+            Toast.makeText(this, "Please select a video to edit", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(this, VoiceOverActivity.class);
+        intent.putExtra("video_path", currentEditingVideo);
+        intent.putExtra("temp_dir", tempDir);
+        startActivityForResult(intent, REQUEST_VOICE_OVER);
+    }
+
+    private void exportVideo() {
+        if (selectedVideos.isEmpty()) {
+            Toast.makeText(this, "No videos to export", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String outputPath = outputDir + "Panchatantra_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Exporting Video", "Processing...");
         Executors.newSingleThreadExecutor().execute(() -> {
-            FFmpegSession exportSession = FFmpegKit.execute(finalExportCmd);
-            
+            boolean success = mergeVideosForExport(outputPath);
             runOnUiThread(() -> {
-                hideProgressSection();
-                if (ReturnCode.isSuccess(exportSession.getReturnCode())) {
-                    addToGallery(finalExportPath);
-                    Toast.makeText(this, "Export completed! Saved to gallery.", Toast.LENGTH_LONG).show();
-                    updateStatus("Video exported successfully!");
+                hideProgress();
+                if (success) {
+                    updateGallery(outputPath);
+                    Toast.makeText(this, "Video exported to " + outputPath, Toast.LENGTH_LONG).show();
                 } else {
                     Toast.makeText(this, "Export failed", Toast.LENGTH_SHORT).show();
-                    showErrorDialog("Export Error", "Failed to export video. Check available storage space.");
                 }
             });
         });
     }
 
-    private void saveProject() {
-        if (selectedVideos.isEmpty()) {
-            showInfoDialog("Save Project", "No videos to save.");
-            return;
+    private boolean mergeVideosForExport(String outputPath) {
+        try {
+            StringBuilder command = new StringBuilder();
+            command.append("-y ");
+            for (String video : selectedVideos) {
+                command.append("-i \"").append(video).append("\" ");
+            }
+            command.append("-filter_complex \"");
+            for (int i = 0; i < selectedVideos.size(); i++) {
+                command.append("[").append(i).append(":v:0][").append(i).append(":a:0]");
+            }
+            command.append("concat=n=").append(selectedVideos.size()).append(":v=1:a=1[v][a]\" ");
+            command.append("-map \"[v]\" -map \"[a]\" -c:v libx264 -c:a aac -b:a 192k \"").append(outputPath).append("\"");
+
+            FFmpegSession session = FFmpegKit.execute(command.toString());
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Export failed: " + e.getMessage());
+            return false;
         }
-        
-        Toast.makeText(this, "Project saved successfully!", Toast.LENGTH_SHORT).show();
-        updateStatus("Project saved with " + selectedVideos.size() + " video(s)");
-        Log.d(TAG, "Project saved with " + selectedVideos.size() + " videos");
     }
 
-    // UTILITY METHODS
-    
-    private void addToGallery(String filePath) {
-        try {
-            ContentValues values = new ContentValues();
-            values.put(MediaStore.Video.Media.DATA, filePath);
-            values.put(MediaStore.Video.Media.TITLE, "Panchatantra_" + System.currentTimeMillis());
-            values.put(MediaStore.Video.Media.MIME_TYPE, filePath.endsWith(".mp3") ? "audio/mpeg" : 
-                      filePath.endsWith(".gif") ? "image/gif" : "video/mp4");
-            
-            if (filePath.endsWith(".mp3")) {
-                getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
-            } else if (filePath.endsWith(".gif")) {
-                getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-            } else {
-                getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to add to gallery: " + e.getMessage());
+    private void updateGallery(String filePath) {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DATA, filePath);
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, new File(filePath).getName());
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+        values.put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000);
+        values.put(MediaStore.MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/PanchatantraEditor");
         }
+        getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
+
+        Intent mediaScanIntent = new Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE);
+        mediaScanIntent.setData(Uri.fromFile(new File(filePath)));
+        sendBroadcast(mediaScanIntent);
+    }
+
+    private void saveProject() {
+        Toast.makeText(this, "Project saving not implemented", Toast.LENGTH_SHORT).show();
+    }
+
+    private void playPreview() {
+        if (currentEditingVideo.isEmpty()) {
+            Toast.makeText(this, "Please select a video", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        videoPreview.start();
+        btnPlayPause.setImageResource(android.R.drawable.ic_media_pause);
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-
-        if (resultCode == RESULT_OK && data != null) {
-            switch (requestCode) {
-                case PICK_VIDEOS_REQUEST:
-                    handleVideoSelection(data);
-                    break;
-                case PICK_AUDIO_REQUEST:
-                    handleAudioSelection(data);
-                    break;
-                case REQUEST_TEXT_OVERLAY:
-                    handleTextOverlayResult(data);
-                    break;
-                case REQUEST_CROP:
-                    handleCropResult(data);
-                    break;
-            }
-        }
-    }
-
-    private void handleVideoSelection(Intent data) {
-        List<String> newVideos = new ArrayList<>();
-
-        try {
-            if (data.getClipData() != null) {
-                for (int i = 0; i < data.getClipData().getItemCount(); i++) {
-                    Uri videoUri = data.getClipData().getItemAt(i).getUri();
-                    String videoPath = getRealPathFromUri(videoUri);
-                    if (videoPath != null && new File(videoPath).exists()) {
-                        newVideos.add(videoPath);
+        if (resultCode == RESULT_OK) {
+            if (requestCode == PICK_VIDEOS_REQUEST && data != null) {
+                selectedVideos.clear();
+                if (data.getClipData() != null) {
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                        Uri uri = data.getClipData().getItemAt(i).getUri();
+                        String path = getRealPathFromUri(uri);
+                        if (path != null) selectedVideos.add(path);
                     }
+                } else if (data.getData() != null) {
+                    String path = getRealPathFromUri(data.getData());
+                    if (path != null) selectedVideos.add(path);
                 }
-            } else if (data.getData() != null) {
-                Uri videoUri = data.getData();
-                String videoPath = getRealPathFromUri(videoUri);
-                if (videoPath != null && new File(videoPath).exists()) {
-                    newVideos.add(videoPath);
+                videoAdapter.notifyDataSetChanged();
+                updateVideoCount();
+                if (!selectedVideos.isEmpty()) {
+                    currentVideoIndex = 0;
+                    currentEditingVideo = selectedVideos.get(0);
+                    updatePreview();
                 }
+            } else if (requestCode == PICK_AUDIO_REQUEST && data != null) {
+                selectedAudio = getRealPathFromUri(data.getData());
+                Toast.makeText(this, "Audio selected", Toast.LENGTH_SHORT).show();
+            } else if (requestCode == REQUEST_TEXT_OVERLAY && data != null) {
+                applyTextOverlay(data);
+            } else if (requestCode == REQUEST_CROP && data != null) {
+                applyCrop(data);
+            } else if (requestCode == REQUEST_MERGE && data != null) {
+                applyMerge(data);
+            } else if (requestCode == REQUEST_TRIM && data != null) {
+                applyTrim(data);
+            } else if (requestCode == REQUEST_FILTER && data != null) {
+                applyFilter(data);
+            } else if (requestCode == REQUEST_SPEED && data != null) {
+                applySpeed(data);
+            } else if (requestCode == REQUEST_ROTATE && data != null) {
+                applyRotate(data);
+            } else if (requestCode == REQUEST_VOICE_OVER && data != null) {
+                applyVoiceOver(data);
             }
-
-            selectedVideos.addAll(newVideos);
-            videoAdapter.notifyDataSetChanged();
-            updateVideoCount();
-            updateButtonStates();
-            
-            if (currentEditingVideo.isEmpty() && !selectedVideos.isEmpty()) {
-                selectVideoForEditing(0);
-            }
-            
-            updateStatus("Added " + newVideos.size() + " video(s). Total: " + selectedVideos.size());
-
-        } catch (Exception e) {
-            Log.e(TAG, "Video selection error: " + e.getMessage(), e);
-            showErrorDialog("Video Selection Error", "Failed to select videos: " + e.getMessage());
         }
     }
 
-    private void handleAudioSelection(Intent data) {
-        try {
-            Uri audioUri = data.getData();
-            selectedAudio = getRealPathFromUri(audioUri);
-            
-            if (selectedAudio != null && new File(selectedAudio).exists()) {
-                String audioName = new File(selectedAudio).getName();
-                updateStatus("Background audio: " + audioName);
-                Toast.makeText(this, "Audio selected: " + audioName, Toast.LENGTH_LONG).show();
-            } else {
-                selectedAudio = "";
-                showErrorDialog("Audio Selection", "Cannot access selected audio file.");
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Audio selection error: " + e.getMessage(), e);
-            selectedAudio = "";
-            showErrorDialog("Audio Selection Error", "Failed to select audio: " + e.getMessage());
-        }
-    }
-
-    private void handleTextOverlayResult(Intent data) {
-        // Handle text overlay activity result
+    private void applyTextOverlay(Intent data) {
         String text = data.getStringExtra("text");
         int size = data.getIntExtra("size", 30);
-        // Apply text with received parameters
-        Toast.makeText(this, "Text overlay: " + text, Toast.LENGTH_SHORT).show();
+        int color = data.getIntExtra("color", Color.WHITE);
+        boolean bold = data.getBooleanExtra("bold", false);
+        boolean italic = data.getBooleanExtra("italic", false);
+        String font = data.getStringExtra("font");
+        float xPosition = data.getFloatExtra("x_position", 0.5f);
+        float yPosition = data.getFloatExtra("y_position", 0.5f);
+
+        String outputPath = tempDir + "text_overlay_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Text Overlay", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applyTextOverlayFFmpeg(currentEditingVideo, outputPath, text, size, color, bold, italic, font, xPosition, yPosition);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Text overlay applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Text overlay failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
     }
 
-    private void handleCropResult(Intent data) {
-        // Handle crop activity result
+    private boolean applyTextOverlayFFmpeg(String inputPath, String outputPath, String text, int size, int color, boolean bold, boolean italic, String font, float xPos, float yPos) {
+        try {
+            String fontStyle = bold && italic ? "BoldItalic" : bold ? "Bold" : italic ? "Italic" : "Regular";
+            String fontFile = font.equals("default") ? "sans-serif" : font;
+            String hexColor = String.format("#%06X", (0xFFFFFF & color));
+            String command = String.format("-i \"%s\" -vf \"drawtext=fontfile=/system/fonts/%s.ttf:font=%s:fontsize=%d:fontcolor=%s:text='%s':x=(w-text_w)*%f:y=(h-text_h)*%f\" -c:v libx264 -c:a copy -y \"%s\"",
+                    inputPath, fontFile, fontStyle, size, hexColor, text.replace("'", "\\'"), xPos, yPos, outputPath);
+
+            FFmpegSession session = FFmpegKit.execute(command);
+            return ReturnCode.isSuccess(session.getReturnCode());
+        } catch (Exception e) {
+            Log.e(TAG, "Text overlay failed: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void applyCrop(Intent data) {
         String cropType = data.getStringExtra("crop_type");
-        Toast.makeText(this, "Crop applied: " + cropType, Toast.LENGTH_SHORT).show();
-    }
-
-    private void updateVideoCount() {
-        tvVideoCount.setText(String.valueOf(selectedVideos.size()));
-        tvVideoCount.setBackgroundColor(selectedVideos.isEmpty() ? 
-                                       Color.parseColor("#FF4444") : 
-                                       Color.parseColor("#4CAF50"));
-    }
-
-    private void updateStatus(String message) {
-        tvStatus.setText(message);
-        Log.d(TAG, "Status: " + message);
-    }
-
-    private void showProgressSection(boolean show) {
-        progressSection.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (show) {
-            progressBar.setProgress(0);
-            tvProgress.setText("0%");
-            if (!progressDialog.isShowing()) {
-                progressDialog.show();
+        String outputPath = tempDir + "crop_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Crop", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = false;
+            if ("preset".equals(cropType)) {
+                String presetName = data.getStringExtra("preset_name");
+                success = applyCropPreset(currentEditingVideo, outputPath, presetName);
+            } else {
+                String width = data.getStringExtra("width");
+                String height = data.getStringExtra("height");
+                String x = data.getStringExtra("x");
+                String y = data.getStringExtra("y");
+                success = applyCropCustom(currentEditingVideo, outputPath, width, height, x, y);
             }
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Crop applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Crop failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applyCropPreset(String inputPath, String outputPath, String presetName) {
+        String cropFilter;
+        switch (presetName) {
+            case "16:9":
+                cropFilter = "crop=iw:iw*9/16";
+                break;
+            case "4:3":
+                cropFilter = "crop=iw:iw*3/4";
+                break;
+            case "1:1":
+                cropFilter = "crop=iw:iw";
+                break;
+            default:
+                return false;
+        }
+        String command = String.format("-i \"%s\" -vf \"%s\" -c:v libx264 -c:a copy -y \"%s\"", inputPath, cropFilter, outputPath);
+        FFmpegSession session = FFmpegKit.execute(command);
+        return ReturnCode.isSuccess(session.getReturnCode());
+    }
+
+    private boolean applyCropCustom(String inputPath, String outputPath, String width, String height, String x, String y) {
+        String command = String.format("-i \"%s\" -vf \"crop=%s:%s:%s:%s\" -c:v libx264 -c:a copy -y \"%s\"",
+                inputPath, width, height, x, y, outputPath);
+        FFmpegSession session = FFmpegKit.execute(command);
+        return ReturnCode.isSuccess(session.getReturnCode());
+    }
+
+    private void applyMerge(Intent data) {
+        String outputPath = data.getStringExtra("output_path");
+        if (outputPath != null) {
+            selectedVideos.clear();
+            selectedVideos.add(outputPath);
+            videoAdapter.notifyDataSetChanged();
+            currentVideoIndex = 0;
+            currentEditingVideo = outputPath;
+            updatePreview();
+            Toast.makeText(this, "Videos merged", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void hideProgressSection() {
-        progressSection.setVisibility(View.GONE);
-        if (progressDialog.isShowing()) {
-            progressDialog.dismiss();
+    private void applyTrim(Intent data) {
+        String startTime = data.getStringExtra("start_time");
+        String endTime = data.getStringExtra("end_time");
+        String outputPath = tempDir + "trim_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Trim", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applyTrimFFmpeg(currentEditingVideo, outputPath, startTime, endTime);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Trim applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Trim failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applyTrimFFmpeg(String inputPath, String outputPath, String startTime, String endTime) {
+        String command = String.format("-i \"%s\" -ss %s -to %s -c:v libx264 -c:a copy -y \"%s\"",
+                inputPath, startTime, endTime, outputPath);
+        FFmpegSession session = FFmpegKit.execute(command);
+        return ReturnCode.isSuccess(session.getReturnCode());
+    }
+
+    private void applyFilter(Intent data) {
+        String filter = data.getStringExtra("filter");
+        String outputPath = tempDir + "filter_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Filter", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applyFilterFFmpeg(currentEditingVideo, outputPath, filter);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Filter applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Filter failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applyFilterFFmpeg(String inputPath, String outputPath, String filter) {
+        String command = String.format("-i \"%s\" -vf \"%s\" -c:v libx264 -c:a copy -y \"%s\"",
+                inputPath, filter, outputPath);
+        FFmpegSession session = FFmpegKit.execute(command);
+        return ReturnCode.isSuccess(session.getReturnCode());
+    }
+
+    private void applySpeed(Intent data) {
+        float speed = data.getFloatExtra("speed", 1.0f);
+        String outputPath = tempDir + "speed_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Speed", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applySpeedFFmpeg(currentEditingVideo, outputPath, speed);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Speed applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Speed change failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applySpeedFFmpeg(String inputPath, String outputPath, float speed) {
+        float videoSpeed = 1.0f / speed;
+        float audioSpeed = speed;
+        String command = String.format("-i \"%s\" -filter_complex \"[0:v]setpts=%f*PTS[v];[0:a]atempo=%f[a]\" -map \"[v]\" -map \"[a]\" -c:v libx264 -c:a aac -y \"%s\"",
+                inputPath, videoSpeed, audioSpeed, outputPath);
+        FFmpegSession session = FFmpegKit.execute(command);
+        return ReturnCode.isSuccess(session.getReturnCode());
+    }
+
+    private void applyRotate(Intent data) {
+        String rotation = data.getStringExtra("rotation");
+        String outputPath = tempDir + "rotate_" + System.currentTimeMillis() + ".mp4";
+        showProgress("Applying Rotation", "Processing...");
+        Executors.newSingleThreadExecutor().execute(() -> {
+            boolean success = applyRotateFFmpeg(currentEditingVideo, outputPath, rotation);
+            runOnUiThread(() -> {
+                hideProgress();
+                if (success) {
+                    selectedVideos.set(currentVideoIndex, outputPath);
+                    videoAdapter.notifyItemChanged(currentVideoIndex);
+                    updatePreview();
+                    Toast.makeText(this, "Rotation applied", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(this, "Rotation failed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private boolean applyRotateFFmpeg(String inputPath, String outputPath, String rotation) {
+        String rotateFilter;
+        switch (rotation) {
+            case "90":
+                rotateFilter = "rotate=90*PI/180";
+                break;
+            case "180":
+                rotateFilter = "rotate=180*PI/180";
+                break;
+            case "270":
+                rotateFilter = "rotate=270*PI/180";
+                break;
+            case "flip_horizontal":
+                rotateFilter = "hflip";
+                break;
+            case "flip_vertical":
+                rotateFilter = "vflip";
+                break;
+            default:
+                return false;
         }
+        String command = String.format("-i \"%s\" -vf \"%s\" -c:v libx264 -c:a copy -y \"%s\"",
+                inputPath, rotateFilter, outputPath);
+        FFmpegSession session = FFmpegKit.execute(command);
+        return ReturnCode.isSuccess(session.getReturnCode());
+    }
+
+    private void applyVoiceOver(Intent data) {
+        String voiceOverPath = data.getStringExtra("voice_over_path");
+        if (voiceOverPath != null) {
+            String outputPath = tempDir + "voice_over_" + System.currentTimeMillis() + ".mp4";
+            showProgress("Applying Voice Over", "Processing...");
+            Executors.newSingleThreadExecutor().execute(() -> {
+                boolean success = applyVoiceOverFFmpeg(currentEditingVideo, voiceOverPath, outputPath);
+                runOnUiThread(() -> {
+                    hideProgress();
+                    if (success) {
+                        selectedVideos.set(currentVideoIndex, outputPath);
+                        videoAdapter.notifyItemChanged(currentVideoIndex);
+                        updatePreview();
+                        Toast.makeText(this, "Voice over applied", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "Voice over failed", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            });
+        }
+    }
+
+    private boolean applyVoiceOverFFmpeg(String inputPath, String voiceOverPath, String outputPath) {
+        String command = String.format("-i \"%s\" -i \"%s\" -filter_complex \"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=3\" -c:v copy -c:a aac -b:a 192k -y \"%s\"",
+                inputPath, voiceOverPath, outputPath);
+        FFmpegSession session = FFmpegKit.execute(command);
+        return ReturnCode.isSuccess(session.getReturnCode());
+    }
+
+    private void showProgress(String title, String detail) {
+        progressSection.setVisibility(View.VISIBLE);
+        tvProgressTitle.setText(title);
+        tvProgressDetail.setText(detail);
+        progressBar.setProgress(0);
+        tvProgress.setText("0%");
+    }
+
+    private void hideProgress() {
+        progressSection.setVisibility(View.GONE);
     }
 
     private String formatDuration(long milliseconds) {
@@ -1254,22 +735,6 @@ public class VideoEditorActivity extends AppCompatActivity {
         long minutes = seconds / 60;
         seconds = seconds % 60;
         return String.format("%02d:%02d", minutes, seconds);
-    }
-
-    private void showInfoDialog(String title, String message) {
-        new AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .show();
-    }
-
-    private void showErrorDialog(String title, String message) {
-        new AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton("OK", null)
-            .show();
     }
 
     private String getRealPathFromUri(Uri uri) {
@@ -1295,7 +760,6 @@ public class VideoEditorActivity extends AppCompatActivity {
 
     private String copyUriToTempFile(Uri uri) throws IOException {
         String fileName = "temp_" + System.currentTimeMillis();
-        
         String mimeType = getContentResolver().getType(uri);
         if (mimeType != null) {
             if (mimeType.startsWith("video/")) {
@@ -1306,18 +770,14 @@ public class VideoEditorActivity extends AppCompatActivity {
         } else {
             fileName += ".mp4";
         }
-        
         File tempFile = new File(tempDir, fileName);
-        
         try (FileOutputStream fos = new FileOutputStream(tempFile);
              FileInputStream fis = (FileInputStream) getContentResolver().openInputStream(uri)) {
-            
             byte[] buffer = new byte[1024];
             int len;
             while ((len = fis.read(buffer)) != -1) {
                 fos.write(buffer, 0, len);
             }
-            
             return tempFile.getAbsolutePath();
         }
     }
@@ -1327,16 +787,34 @@ public class VideoEditorActivity extends AppCompatActivity {
         super.onResume();
         updateButtonStates();
         updateVideoCount();
-        
         if (!selectedVideos.isEmpty()) {
             updateStatus(selectedVideos.size() + " video(s) loaded. Click any video to edit.");
         }
     }
 
+    private void updateButtonStates() {
+        boolean hasVideos = !selectedVideos.isEmpty();
+        btnMergeVideos.setEnabled(hasVideos);
+        btnTrimCrop.setEnabled(hasVideos);
+        btnAddFilters.setEnabled(hasVideos);
+        btnAddText.setEnabled(hasVideos);
+        btnSpeedControl.setEnabled(hasVideos);
+        btnRotateFlip.setEnabled(hasVideos);
+        btnAddVoiceOver.setEnabled(hasVideos);
+        btnExportOptions.setEnabled(hasVideos);
+    }
+
+    private void updateVideoCount() {
+        tvVideoCount.setText("(" + selectedVideos.size() + " videos)");
+    }
+
+    private void updateStatus(String message) {
+        tvStatus.setText(message);
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        
         if (retriever != null) {
             try {
                 retriever.release();
@@ -1344,7 +822,9 @@ public class VideoEditorActivity extends AppCompatActivity {
                 Log.e(TAG, "Error releasing MediaMetadataRetriever: " + e.getMessage());
             }
         }
-        
+        if (mediaPlayer != null) {
+            mediaPlayer.release();
+        }
         handler.removeCallbacksAndMessages(null);
         cleanupTempFiles();
     }

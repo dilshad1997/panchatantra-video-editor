@@ -50,6 +50,14 @@
             android:screenOrientation="portrait" />
             
             
+        <activity android:name=".MergeActivity" />
+<activity android:name=".TrimActivity" />
+<activity android:name=".FilterActivity" />
+<activity android:name=".SpeedControlActivity" />
+<activity android:name=".RotateActivity" />    
+            
+            
+            
         <!-- Add inside <application> tag -->
 <provider
     android:name="androidx.core.content.FileProvider"
