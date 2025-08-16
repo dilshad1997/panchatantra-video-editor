@@ -11,48 +11,6 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Top Navigation Bar -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:background="@android:color/black"
-            android:gravity="center_vertical"
-            android:paddingHorizontal="16dp"
-            android:elevation="8dp">
-
-            <ImageView
-                android:id="@+id/btnBack"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:src="@android:drawable/ic_menu_revert"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:padding="10dp"
-                android:tint="#FFFFFF"
-                android:contentDescription="Back" />
-
-            <TextView
-                android:id="@+id/tvProjectName"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="🎬 Panchatantra Video Editor"
-                android:textColor="#FFFFFF"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:gravity="center" />
-
-            <ImageView
-                android:id="@+id/btnSettings"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:src="@android:drawable/ic_menu_preferences"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:padding="10dp"
-                android:tint="#FFFFFF"
-                android:contentDescription="Settings" />
-
-        </LinearLayout>
-
         <!-- Video Preview Section -->
         <FrameLayout
             android:layout_width="match_parent"
@@ -83,7 +41,8 @@
                 android:src="@android:drawable/ic_media_play"
                 android:visibility="gone"
                 android:tint="#FFFFFF"
-                android:padding="20dp" />
+                android:padding="20dp"
+                android:contentDescription="Play Preview" />
 
             <!-- Duration Badge -->
             <LinearLayout
@@ -115,7 +74,7 @@
                     android:id="@+id/tvTotalTime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="01:00"
+                    android:text="00:00"
                     android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -130,7 +89,7 @@
                 android:layout_gravity="top|end"
                 android:layout_margin="12dp"
                 android:background="#80ff4444"
-                android:text="0/4"
+                android:text="0"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp"
                 android:textStyle="bold"
@@ -173,7 +132,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🎞️ Project Timeline"
+                    android:text="🎞️ Project Timeline (Click video to edit)"
                     android:textColor="#FFFFFF"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -327,7 +286,7 @@
 
             </LinearLayout>
 
-            <!-- Row 2: Advanced Features -->
+            <!-- Row 2: Editing Tools -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -335,15 +294,15 @@
                 android:layout_marginBottom="12dp">
 
                 <Button
-                    android:id="@+id/btnAddVoiceOver"
+                    android:id="@+id/btnTrimCrop"
                     android:layout_width="0dp"
                     android:layout_height="60dp"
                     android:layout_weight="1"
-                    android:text="🎤 VOICE\nOVER"
+                    android:text="✂️ TRIM &\nCROP"
                     android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold"
-                    android:background="#9C27B0"
+                    android:background="#E91E63"
                     android:layout_marginEnd="6dp"
                     android:elevation="4dp"
                     android:gravity="center" />
@@ -404,7 +363,7 @@
                     android:layout_width="0dp"
                     android:layout_height="60dp"
                     android:layout_weight="1"
-                    android:text="🔄 ROTATE\nand FLIP"
+                    android:text="🔄 ROTATE\n&amp; FLIP"
                     android:textColor="#FFFFFF"
                     android:textSize="12sp"
                     android:textStyle="bold"
@@ -412,6 +371,29 @@
                     android:layout_marginHorizontal="3dp"
                     android:elevation="4dp"
                     android:gravity="center" />
+
+                <Button
+                    android:id="@+id/btnAddVoiceOver"
+                    android:layout_width="0dp"
+                    android:layout_height="60dp"
+                    android:layout_weight="1"
+                    android:text="🎤 VOICE\nOVER"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="#673AB7"
+                    android:layout_marginStart="6dp"
+                    android:elevation="4dp"
+                    android:gravity="center" />
+
+            </LinearLayout>
+
+            <!-- Row 4: Preview and Export -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="12dp">
 
                 <Button
                     android:id="@+id/btnPreviewVideo"
@@ -423,18 +405,9 @@
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:background="#2196F3"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="6dp"
                     android:elevation="4dp"
                     android:gravity="center" />
-
-            </LinearLayout>
-
-            <!-- Row 4: Export and Share -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp">
 
                 <Button
                     android:id="@+id/btnExportOptions"
@@ -446,20 +419,6 @@
                     android:textSize="12sp"
                     android:textStyle="bold"
                     android:background="#FF9800"
-                    android:layout_marginEnd="6dp"
-                    android:elevation="4dp"
-                    android:gravity="center" />
-
-                <Button
-                    android:id="@+id/btnSaveProject"
-                    android:layout_width="0dp"
-                    android:layout_height="60dp"
-                    android:layout_weight="1"
-                    android:text="💾 SAVE\nPROJECT"
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="#607D8B"
                     android:layout_marginHorizontal="3dp"
                     android:elevation="4dp"
                     android:gravity="center" />
@@ -477,6 +436,35 @@
                     android:layout_marginStart="6dp"
                     android:elevation="4dp"
                     android:gravity="center" />
+
+            </LinearLayout>
+
+            <!-- Row 5: Project Management -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSaveProject"
+                    android:layout_width="0dp"
+                    android:layout_height="60dp"
+                    android:layout_weight="1"
+                    android:text="💾 SAVE\nPROJECT"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:background="#607D8B"
+                    android:layout_marginEnd="6dp"
+                    android:elevation="4dp"
+                    android:gravity="center" />
+
+                <!-- Placeholder buttons for symmetry -->
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="60dp"
+                    android:layout_weight="2"
+                    android:layout_marginStart="6dp" />
 
             </LinearLayout>
 
@@ -510,7 +498,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="🎬 Select 4 videos (15 seconds each) to start editing"
+                    android:text="📹 Select videos to start editing"
                     android:textColor="#333333"
                     android:textSize="14sp"
                     android:lineSpacingExtra="2dp" />
@@ -529,7 +517,7 @@
                 android:id="@+id/tvStatusInfo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Tips: Use landscape videos for better quality. Background audio is optional."
+                android:text="Tips: Click any video in timeline to edit it. No restrictions on video count or duration."
                 android:textColor="#666666"
                 android:textSize="12sp"
                 android:layout_marginTop="8dp"
