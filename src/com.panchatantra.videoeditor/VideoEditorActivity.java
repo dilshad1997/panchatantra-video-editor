@@ -924,24 +924,24 @@ public class VideoEditorActivity extends AppCompatActivity {
                 break;
         }
         
-        final String finalExportPath = exportPath;
-        Executors.newSingleThreadExecutor().execute(() -> {
-            FFmpegSession exportSession = FFmpegKit.execute(exportCmd);
-            
-            runOnUiThread(() -> {
-                hideProgressSection();
-                if (ReturnCode.isSuccess(exportSession.getReturnCode())) {
-                    // Add exported file to gallery
-                    addToGallery(finalExportPath);
-                    Toast.makeText(this, "✅ Export completed! Saved to gallery.", Toast.LENGTH_LONG).show();
-                    updateStatus("✅ Video exported successfully!");
-                } else {
-                    Toast.makeText(this, "❌ Export failed", Toast.LENGTH_SHORT).show();
-                    showErrorDialog("Export Error", "Failed to export video.");
-                }
-            });
-        });
-    }
+        final String finalExportCmd = exportCmd;
+final String finalExportPath = exportPath;
+Executors.newSingleThreadExecutor().execute(() -> {
+    FFmpegSession exportSession = FFmpegKit.execute(finalExportCmd);
+    
+    runOnUiThread(() -> {
+        hideProgressSection();
+        if (ReturnCode.isSuccess(exportSession.getReturnCode())) {
+            // Add exported file to gallery
+            addToGallery(finalExportPath);
+            Toast.makeText(this, "✅ Export completed! Saved to gallery.", Toast.LENGTH_LONG).show();
+            updateStatus("✅ Video exported successfully!");
+        } else {
+            Toast.makeText(this, "❌ Export failed", Toast.LENGTH_SHORT).show();
+            showErrorDialog("Export Error", "Failed to export video.");
+        }
+    });
+});
 
     private void addToGallery(String filePath) {
         try {
