@@ -38,7 +38,7 @@ import com.arthenica.ffmpegkit.ReturnCode;
 import com.arthenica.ffmpegkit.FFmpegSessionCompleteCallback;
 import com.arthenica.ffmpegkit.Statistics;
 import com.arthenica.ffmpegkit.StatisticsCallback;
-import com.arthenica.ffmpegkit.Config;
+import com.arthenica.ffmpegkit.FFmpegKitConfig;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.File;
@@ -49,7 +49,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executors;
 
 public class VideoEditorActivity extends AppCompatActivity {
@@ -100,7 +102,10 @@ public class VideoEditorActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_video_editor);
 
-        // Check permissions first
+        // Setup directories first
+        setupDirectories();
+        
+        // Check permissions
         checkPermissions();
         
         // Setup font configuration - Critical for text overlay
@@ -108,7 +113,6 @@ public class VideoEditorActivity extends AppCompatActivity {
 
         initViews();
         setupRecyclerView();
-        setupDirectories();
         setupVideoPlayerControls();
         updateButtonStates();
     }
@@ -148,12 +152,35 @@ public class VideoEditorActivity extends AppCompatActivity {
             
             if (systemFont.exists()) {
                 fontPath = systemFontPath;
-                Config.setFontDirectory(this, "/system/fonts/", 
-                    Collections.singletonMap("Roboto", "Roboto-Regular.ttf"));
+                // Register system fonts directory
+                Map<String, String> fontMap = new HashMap<>();
+                fontMap.put("Roboto-Regular.ttf", "Roboto");
+                FFmpegKitConfig.setFontDirectory(this, "/system/fonts/", fontMap);
                 Log.d(TAG, "Using system font: " + systemFontPath);
             } else {
-                // Copy font from assets if available
-                copyFontFromAssets();
+                // Try alternative system fonts
+                String[] systemFonts = {
+                    "/system/fonts/DroidSans.ttf",
+                    "/system/fonts/NotoSans-Regular.ttf",
+                    "/system/fonts/Roboto-Light.ttf"
+                };
+                
+                for (String fontFile : systemFonts) {
+                    File font = new File(fontFile);
+                    if (font.exists()) {
+                        fontPath = fontFile;
+                        Map<String, String> fontMap = new HashMap<>();
+                        fontMap.put(font.getName(), "DefaultFont");
+                        FFmpegKitConfig.setFontDirectory(this, "/system/fonts/", fontMap);
+                        Log.d(TAG, "Using system font: " + fontFile);
+                        break;
+                    }
+                }
+                
+                // If no system font found, copy from assets
+                if (fontPath == null) {
+                    copyFontFromAssets();
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Font setup failed: " + e.getMessage());
@@ -182,8 +209,9 @@ public class VideoEditorActivity extends AppCompatActivity {
                 is.close();
                 
                 fontPath = fontFile.getAbsolutePath();
-                Config.setFontDirectory(this, tempDir + "fonts/", 
-                    Collections.singletonMap("font", fontFileName));
+                Map<String, String> fontMap = new HashMap<>();
+                fontMap.put(fontFileName, "CustomFont");
+                FFmpegKitConfig.setFontDirectory(this, tempDir + "fonts/", fontMap);
                 Log.d(TAG, "Font copied from assets: " + fontPath);
             } else {
                 // Create a simple font fallback
@@ -197,12 +225,26 @@ public class VideoEditorActivity extends AppCompatActivity {
 
     private void createFallbackFont() {
         // Use built-in Android font
-        fontPath = "/system/fonts/DroidSans.ttf";
-        File fallbackFont = new File(fontPath);
-        if (!fallbackFont.exists()) {
-            fontPath = "/system/fonts/Roboto-Regular.ttf";
+        String[] fallbackFonts = {
+            "/system/fonts/DroidSans.ttf",
+            "/system/fonts/Roboto-Regular.ttf",
+            "/system/fonts/NotoSans-Regular.ttf"
+        };
+        
+        for (String fallback : fallbackFonts) {
+            File fallbackFont = new File(fallback);
+            if (fallbackFont.exists()) {
+                fontPath = fallback;
+                Log.d(TAG, "Using fallback font: " + fontPath);
+                break;
+            }
         }
-        Log.d(TAG, "Using fallback font: " + fontPath);
+        
+        // Last resort
+        if (fontPath == null) {
+            fontPath = "/system/fonts/DroidSans.ttf";
+            Log.d(TAG, "Using default fallback font: " + fontPath);
+        }
     }
 
     private void initViews() {
