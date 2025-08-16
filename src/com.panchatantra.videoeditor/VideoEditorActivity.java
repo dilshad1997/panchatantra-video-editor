@@ -540,34 +540,37 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
 
     private void applyCrop(Intent data) {
-        String cropType = data.getStringExtra("crop_type");
-        String outputPath = tempDir + "crop_" + System.currentTimeMillis() + ".mp4";
-        showProgress("Applying Crop", "Processing...");
-        Executors.newSingleThreadExecutor().execute(() -> {
-            boolean success = false;
-            if ("preset".equals(cropType)) {
-                String presetName = data.getStringExtra("preset_name");
-                success = applyCropPreset(currentEditingVideo, outputPath, presetName);
+    String cropType = data.getStringExtra("crop_type");
+    String outputPath = tempDir + "crop_" + System.currentTimeMillis() + ".mp4";
+    showProgress("Applying Crop", "Processing...");
+
+    Executors.newSingleThreadExecutor().execute(() -> {
+        final boolean[] success = {false};  // ✅ wrapper banaya
+
+        if ("preset".equals(cropType)) {
+            String presetName = data.getStringExtra("preset_name");
+            success[0] = applyCropPreset(currentEditingVideo, outputPath, presetName);
+        } else {
+            String width = data.getStringExtra("width");
+            String height = data.getStringExtra("height");
+            String x = data.getStringExtra("x");
+            String y = data.getStringExtra("y");
+            success[0] = applyCropCustom(currentEditingVideo, outputPath, width, height, x, y);
+        }
+
+        runOnUiThread(() -> {
+            hideProgress();
+            if (success[0]) {   // ✅ array ke andar se value li
+                selectedVideos.set(currentVideoIndex, outputPath);
+                videoAdapter.notifyItemChanged(currentVideoIndex);
+                updatePreview();
+                Toast.makeText(this, "Crop applied", Toast.LENGTH_SHORT).show();
             } else {
-                String width = data.getStringExtra("width");
-                String height = data.getStringExtra("height");
-                String x = data.getStringExtra("x");
-                String y = data.getStringExtra("y");
-                success = applyCropCustom(currentEditingVideo, outputPath, width, height, x, y);
+                Toast.makeText(this, "Crop failed", Toast.LENGTH_SHORT).show();
             }
-            runOnUiThread(() -> {
-                hideProgress();
-                if (success) {
-                    selectedVideos.set(currentVideoIndex, outputPath);
-                    videoAdapter.notifyItemChanged(currentVideoIndex);
-                    updatePreview();
-                    Toast.makeText(this, "Crop applied", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(this, "Crop failed", Toast.LENGTH_SHORT).show();
-                }
-            });
         });
-    }
+    });
+}
 
     private boolean applyCropPreset(String inputPath, String outputPath, String presetName) {
         String cropFilter;
