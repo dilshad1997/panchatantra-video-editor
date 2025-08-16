@@ -1,11 +1,4 @@
-
 package com.panchatantra.videoeditor;
-
-
-
-
-import com.arthenica.ffmpegkit.FFmpegSessionCompleteCallback;
-
 
 import android.content.Intent;
 import android.os.Bundle;
@@ -14,11 +7,14 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Spinner;
 import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
 import android.widget.ArrayAdapter;
+
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
+
 import java.util.ArrayList;
 import java.util.concurrent.Executors;
 
@@ -62,7 +58,7 @@ public class MergeActivity extends AppCompatActivity {
     }
 
     private void applyMerge() {
-        if (videoPaths.size() < 2) {
+        if (videoPaths == null || videoPaths.size() < 2) {
             Toast.makeText(this, "Select at least two videos to merge", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -74,13 +70,19 @@ public class MergeActivity extends AppCompatActivity {
             return;
         }
         String transitionEffect = spinnerTransitionEffect.getSelectedItem().toString();
-        String outputPath = tempDir + "merge_" + System.currentTimeMillis() + ".mp4";
+        String outputPath = tempDir + "/merge_" + System.currentTimeMillis() + ".mp4";
+
+        // Make variables final for use in thread
+        final float finalTransitionDuration = transitionDuration;
+        final String finalTransitionEffect = transitionEffect;
+        final String finalOutputPath = outputPath;
+
         Executors.newSingleThreadExecutor().execute(() -> {
-            boolean success = mergeVideos(outputPath, transitionDuration, transitionEffect);
+            boolean success = mergeVideos(finalOutputPath, finalTransitionDuration, finalTransitionEffect);
             runOnUiThread(() -> {
                 if (success) {
                     Intent result = new Intent();
-                    result.putExtra("output_path", outputPath);
+                    result.putExtra("output_path", finalOutputPath);
                     setResult(RESULT_OK, result);
                     finish();
                 } else {
@@ -92,43 +94,42 @@ public class MergeActivity extends AppCompatActivity {
 
     private boolean mergeVideos(String outputPath, float transitionDuration, String transitionEffect) {
         try {
-            StringBuilder command = new StringBuilder();
-            command.append("-y ");
-            for (int i = 0; i < videoPaths.size(); i++) {
-                command.append("-i \"").append(videoPaths.get(i)).append("\" ");
+            if (videoPaths == null || videoPaths.isEmpty()) {
+                Log.e(TAG, "No videos to merge");
+                return false;
             }
-            command.append("-filter_complex \"");
-            for (int i = 0; i < videoPaths.size(); i++) {
-                command.append("[").append(i).append(":v:0][").append(i).append(":a:0]");
-            }
-            command.append("concat=n=").append(videoPaths.size()).append(":v=1:a=1[v][a]");
-            if (transitionDuration > 0) {
-                command.append(";[v]xfade=transition=").append(transitionEffect.toLowerCase())
-                        .append(":duration=").append(transitionDuration).append(":offset=0");
-                for (int i = 1; i < videoPaths.size(); i++) {
-                    command.append(",xfade=transition=").append(transitionEffect.toLowerCase())
-                            .append(":duration=").append(transitionDuration).append(":offset=")
-                            .append(i * (videoPaths.get(i).length() / 1000));
-                }
-                command.append("[vout][aout]\" -map \"[vout]\" -map \"[aout]\"");
-            } else {
-                command.append("[vout][aout]\" -map \"[vout]\" -map \"[aout]\"");
-            }
-            command.append(" -c:v libx264 -c:a aac -b:a 192k \"").append(outputPath).append("\"");
 
-            FFmpegSession session = FFmpegKit.executeAsync(command.toString(),
-                    new FFmpegSessionCompleteCallback() {
-                        @Override
-                        public void apply(FFmpegSession session) {
-                            runOnUiThread(() -> {
-                                if (!session.getReturnCode().isValueSuccess()) {
-                                    Log.e(TAG, "Merge failed: " + session.getFailStackTrace());
-                                }
-                            });
-                        }
-                    },
-                    null);
-            return ReturnCode.isSuccess(session.getReturnCode());
+            // Build FFmpeg command (simple concat)
+            StringBuilder inputCmd = new StringBuilder();
+            for (String video : videoPaths) {
+                inputCmd.append("-i \"").append(video).append("\" ");
+            }
+
+            StringBuilder filterComplex = new StringBuilder();
+            int count = videoPaths.size();
+
+            // Simple concat filter (for files with same codecs and streams)
+            filterComplex.append("\"");
+            for (int i = 0; i < count; i++) {
+                filterComplex.append("[").append(i).append(":v:0][").append(i).append(":a:0]");
+            }
+            filterComplex.append("concat=n=").append(count).append(":v=1:a=1[v][a]\"");
+
+            String cmd = String.format(
+                    "-y %s-filter_complex %s -map \"[v]\" -map \"[a]\" -c:v libx264 -c:a aac -b:a 192k \"%s\"",
+                    inputCmd.toString(),
+                    filterComplex.toString(),
+                    outputPath
+            );
+
+            FFmpegSession session = FFmpegKit.execute(cmd);
+
+            if (ReturnCode.isSuccess(session.getReturnCode())) {
+                return true;
+            } else {
+                Log.e(TAG, "Merge failed: " + session.getFailStackTrace());
+                return false;
+            }
         } catch (Exception e) {
             Log.e(TAG, "Merge failed: " + e.getMessage());
             return false;
