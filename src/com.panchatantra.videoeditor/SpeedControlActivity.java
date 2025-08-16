@@ -38,18 +38,18 @@ public class SpeedControlActivity extends AppCompatActivity {
         tvSpeedValue.setText("Speed: 1.0x");
 
         seekBarSpeed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                speed = 0.25f + (progress / 100.0f) * (4.0f - 0.25f);
-                tvSpeedValue.setText(String.format("Speed: %.2fx", speed));
-            }
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
+    @Override
+    public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+        speed = 0.25f + (progress / 100.0f) * (4.0f - 0.25f);
+        tvSpeedValue.setText(String.format("Speed: %.2fx", speed));
+    }
+
+    @Override
+    public void onStartTrackingTouch(SeekBar seekBar) {}
+
+    @Override
+    public void onStopTrackingTouch(SeekBar seekBar) {}
+});
 
         btnApply.setOnClickListener(v -> applySpeed());
         btnCancel.setOnClickListener(v -> {
