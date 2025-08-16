@@ -1,5 +1,8 @@
 package com.panchatantra.videoeditor;
 
+
+import android.graphics.Color;
+import android.widget.LinearLayout;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
