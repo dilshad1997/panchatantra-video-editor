@@ -126,7 +126,7 @@
                     "name": {
                         "_id_": 220,
                         "_type": "String",
-                        "value_": "com.github.JakeWharton:RangeSeekBar:0.1.3"
+                        "value_": "com.github.Mirkoddd:Range-SeekBar:1.0.9"
                     }
                 }
             ]
