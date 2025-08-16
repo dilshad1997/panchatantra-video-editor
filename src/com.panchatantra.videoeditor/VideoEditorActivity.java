@@ -3,7 +3,7 @@ package com.panchatantra.videoeditor;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.database.Cursor;
-import android.graphics.Color; // Added import
+import android.graphics.Color;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
 import android.net.Uri;
@@ -17,7 +17,7 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
-import android.widget.LinearLayout; // Added import
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -31,9 +31,14 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
+import com.arthenica.ffmpegkit.Statistics;
+import com.arthenica.ffmpegkit.StatisticsCallback;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -104,6 +109,7 @@ public class VideoEditorActivity extends AppCompatActivity {
         tvCurrentTime = findViewById(R.id.tvCurrentTime);
         tvTotalTime = findViewById(R.id.tvTotalTime);
         tvVideoCount = findViewById(R.id.tvVideoCount);
+        tvStatus = findViewById(R.id.tvStatus);
 
         // Timeline
         recyclerViewVideos = findViewById(R.id.recyclerViewVideos);
@@ -140,9 +146,6 @@ public class VideoEditorActivity extends AppCompatActivity {
         btnExportOptions.setOnClickListener(v -> exportVideo());
         btnSaveProject.setOnClickListener(v -> saveProject());
         btnPlayPreview.setOnClickListener(v -> playPreview());
-
-        // Initialize status TextView
-        tvStatus = findViewById(R.id.tvStatus); // Ensure this ID exists in activity_video_editor.xml
     }
 
     private void setupRecyclerView() {
@@ -364,7 +367,15 @@ public class VideoEditorActivity extends AppCompatActivity {
             command.append("concat=n=").append(selectedVideos.size()).append(":v=1:a=1[v][a]\" ");
             command.append("-map \"[v]\" -map \"[a]\" -c:v libx264 -c:a aac -b:a 192k \"").append(outputPath).append("\"");
 
-            FFmpegSession session = FFmpegKit.execute(command.toString());
+            FFmpegSession session = FFmpegKit.executeAsync(command.toString(), null, null, statistics -> {
+                runOnUiThread(() -> {
+                    if (statistics != null && statistics.getTime() > 0) {
+                        int progress = (int) (statistics.getTime() / 1000.0 * 10); // Rough estimate
+                        progressBar.setProgress(Math.min(progress, 100));
+                        tvProgress.setText(Math.min(progress, 100) + "%");
+                    }
+                });
+            });
             return ReturnCode.isSuccess(session.getReturnCode());
         } catch (Exception e) {
             Log.e(TAG, "Export failed: " + e.getMessage());
@@ -390,7 +401,35 @@ public class VideoEditorActivity extends AppCompatActivity {
     }
 
     private void saveProject() {
-        Toast.makeText(this, "Project saving not implemented", Toast.LENGTH_SHORT).show();
+        if (selectedVideos.isEmpty()) {
+            Toast.makeText(this, "No videos to save", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        try {
+            JSONObject project = new JSONObject();
+            JSONArray videosArray = new JSONArray();
+            for (String videoPath : selectedVideos) {
+                JSONObject video = new JSONObject();
+                video.put("path", videoPath);
+                videosArray.put(video);
+            }
+            project.put("videos", videosArray);
+            project.put("audio", selectedAudio);
+
+            File projectDir = new File(getFilesDir(), "Projects");
+            if (!projectDir.exists()) projectDir.mkdirs();
+            File projectFile = new File(projectDir, "project_" + System.currentTimeMillis() + ".json");
+
+            try (FileWriter writer = new FileWriter(projectFile)) {
+                writer.write(project.toString(2));
+            }
+
+            Toast.makeText(this, "Project saved to " + projectFile.getAbsolutePath(), Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Log.e(TAG, "Error saving project: " + e.getMessage());
+            Toast.makeText(this, "Failed to save project", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void playPreview() {
@@ -484,7 +523,15 @@ public class VideoEditorActivity extends AppCompatActivity {
             String command = String.format("-i \"%s\" -vf \"drawtext=fontfile=/system/fonts/%s.ttf:font=%s:fontsize=%d:fontcolor=%s:text='%s':x=(w-text_w)*%f:y=(h-text_h)*%f\" -c:v libx264 -c:a copy -y \"%s\"",
                     inputPath, fontFile, fontStyle, size, hexColor, text.replace("'", "\\'"), xPos, yPos, outputPath);
 
-            FFmpegSession session = FFmpegKit.execute(command);
+            FFmpegSession session = FFmpegKit.executeAsync(command, null, null, statistics -> {
+                runOnUiThread(() -> {
+                    if (statistics != null && statistics.getTime() > 0) {
+                        int progress = (int) (statistics.getTime() / 1000.0 * 10); // Rough estimate
+                        progressBar.setProgress(Math.min(progress, 100));
+                        tvProgress.setText(Math.min(progress, 100) + "%");
+                    }
+                });
+            });
             return ReturnCode.isSuccess(session.getReturnCode());
         } catch (Exception e) {
             Log.e(TAG, "Text overlay failed: " + e.getMessage());
@@ -538,14 +585,30 @@ public class VideoEditorActivity extends AppCompatActivity {
                 return false;
         }
         String command = String.format("-i \"%s\" -vf \"%s\" -c:v libx264 -c:a copy -y \"%s\"", inputPath, cropFilter, outputPath);
-        FFmpegSession session = FFmpegKit.execute(command);
+        FFmpegSession session = FFmpegKit.executeAsync(command, null, null, statistics -> {
+            runOnUiThread(() -> {
+                if (statistics != null && statistics.getTime() > 0) {
+                    int progress = (int) (statistics.getTime() / 1000.0 * 10);
+                    progressBar.setProgress(Math.min(progress, 100));
+                    tvProgress.setText(Math.min(progress, 100) + "%");
+                }
+            });
+        });
         return ReturnCode.isSuccess(session.getReturnCode());
     }
 
     private boolean applyCropCustom(String inputPath, String outputPath, String width, String height, String x, String y) {
         String command = String.format("-i \"%s\" -vf \"crop=%s:%s:%s:%s\" -c:v libx264 -c:a copy -y \"%s\"",
                 inputPath, width, height, x, y, outputPath);
-        FFmpegSession session = FFmpegKit.execute(command);
+        FFmpegSession session = FFmpegKit.executeAsync(command, null, null, statistics -> {
+            runOnUiThread(() -> {
+                if (statistics != null && statistics.getTime() > 0) {
+                    int progress = (int) (statistics.getTime() / 1000.0 * 10);
+                    progressBar.setProgress(Math.min(progress, 100));
+                    tvProgress.setText(Math.min(progress, 100) + "%");
+                }
+            });
+        });
         return ReturnCode.isSuccess(session.getReturnCode());
     }
 
@@ -586,7 +649,15 @@ public class VideoEditorActivity extends AppCompatActivity {
     private boolean applyTrimFFmpeg(String inputPath, String outputPath, String startTime, String endTime) {
         String command = String.format("-i \"%s\" -ss %s -to %s -c:v libx264 -c:a copy -y \"%s\"",
                 inputPath, startTime, endTime, outputPath);
-        FFmpegSession session = FFmpegKit.execute(command);
+        FFmpegSession session = FFmpegKit.executeAsync(command, null, null, statistics -> {
+            runOnUiThread(() -> {
+                if (statistics != null && statistics.getTime() > 0) {
+                    int progress = (int) (statistics.getTime() / 1000.0 * 10);
+                    progressBar.setProgress(Math.min(progress, 100));
+                    tvProgress.setText(Math.min(progress, 100) + "%");
+                }
+            });
+        });
         return ReturnCode.isSuccess(session.getReturnCode());
     }
 
@@ -613,7 +684,15 @@ public class VideoEditorActivity extends AppCompatActivity {
     private boolean applyFilterFFmpeg(String inputPath, String outputPath, String filter) {
         String command = String.format("-i \"%s\" -vf \"%s\" -c:v libx264 -c:a copy -y \"%s\"",
                 inputPath, filter, outputPath);
-        FFmpegSession session = FFmpegKit.execute(command);
+        FFmpegSession session = FFmpegKit.executeAsync(command, null, null, statistics -> {
+            runOnUiThread(() -> {
+                if (statistics != null && statistics.getTime() > 0) {
+                    int progress = (int) (statistics.getTime() / 1000.0 * 10);
+                    progressBar.setProgress(Math.min(progress, 100));
+                    tvProgress.setText(Math.min(progress, 100) + "%");
+                }
+            });
+        });
         return ReturnCode.isSuccess(session.getReturnCode());
     }
 
@@ -642,7 +721,15 @@ public class VideoEditorActivity extends AppCompatActivity {
         float audioSpeed = speed;
         String command = String.format("-i \"%s\" -filter_complex \"[0:v]setpts=%f*PTS[v];[0:a]atempo=%f[a]\" -map \"[v]\" -map \"[a]\" -c:v libx264 -c:a aac -y \"%s\"",
                 inputPath, videoSpeed, audioSpeed, outputPath);
-        FFmpegSession session = FFmpegKit.execute(command);
+        FFmpegSession session = FFmpegKit.executeAsync(command, null, null, statistics -> {
+            runOnUiThread(() -> {
+                if (statistics != null && statistics.getTime() > 0) {
+                    int progress = (int) (statistics.getTime() / 1000.0 * 10);
+                    progressBar.setProgress(Math.min(progress, 100));
+                    tvProgress.setText(Math.min(progress, 100) + "%");
+                }
+            });
+        });
         return ReturnCode.isSuccess(session.getReturnCode());
     }
 
@@ -689,7 +776,15 @@ public class VideoEditorActivity extends AppCompatActivity {
         }
         String command = String.format("-i \"%s\" -vf \"%s\" -c:v libx264 -c:a copy -y \"%s\"",
                 inputPath, rotateFilter, outputPath);
-        FFmpegSession session = FFmpegKit.execute(command);
+        FFmpegSession session = FFmpegKit.executeAsync(command, null, null, statistics -> {
+            runOnUiThread(() -> {
+                if (statistics != null && statistics.getTime() > 0) {
+                    int progress = (int) (statistics.getTime() / 1000.0 * 10);
+                    progressBar.setProgress(Math.min(progress, 100));
+                    tvProgress.setText(Math.min(progress, 100) + "%");
+                }
+            });
+        });
         return ReturnCode.isSuccess(session.getReturnCode());
     }
 
@@ -718,7 +813,15 @@ public class VideoEditorActivity extends AppCompatActivity {
     private boolean applyVoiceOverFFmpeg(String inputPath, String voiceOverPath, String outputPath) {
         String command = String.format("-i \"%s\" -i \"%s\" -filter_complex \"[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=3\" -c:v copy -c:a aac -b:a 192k -y \"%s\"",
                 inputPath, voiceOverPath, outputPath);
-        FFmpegSession session = FFmpegKit.execute(command);
+        FFmpegSession session = FFmpegKit.executeAsync(command, null, null, statistics -> {
+            runOnUiThread(() -> {
+                if (statistics != null && statistics.getTime() > 0) {
+                    int progress = (int) (statistics.getTime() / 1000.0 * 10);
+                    progressBar.setProgress(Math.min(progress, 100));
+                    tvProgress.setText(Math.min(progress, 100) + "%");
+                }
+            });
+        });
         return ReturnCode.isSuccess(session.getReturnCode());
     }
 
