@@ -178,57 +178,56 @@ public class CropActivity extends BaseEditActivity {
     }
 
     private void drawCropOverlay(Canvas canvas) {
-        if (originalWidth == 0 || originalHeight == 0) return;
-        
-        Paint overlayPaint = new Paint();
-        overlayPaint.setColor(Color.parseColor("#80000000")); // Semi-transparent black
-        overlayPaint.setStyle(Paint.Style.FILL);
-        
-        Paint borderPaint = new Paint();
-        borderPaint.setColor(Color.parseColor("#FF6B35")); // Orange border
-        borderPaint.setStyle(Paint.Style.STROKE);
-        borderPaint.setStrokeWidth(4f);
-        
-        Paint gridPaint = new Paint();
-        gridPaint.setColor(Color.parseColor("#AAFFFFFF")); // Semi-transparent white
-        gridPaint.setStyle(Paint.Style.STROKE);
-        gridPaint.setStrokeWidth(1f);
-        
-        int viewWidth = getWidth();
-        int viewHeight = getHeight();
-        
-        // Calculate crop area
-        int leftCrop = (cropLeft * viewWidth) / 100;
-        int rightCrop = (cropRight * viewWidth) / 100;
-        int topCrop = (cropTop * viewHeight) / 100;
-        int bottomCrop = (cropBottom * viewHeight) / 100;
-        
-        // Draw overlay areas
-        canvas.drawRect(0, 0, viewWidth, topCrop, overlayPaint); // Top
-        canvas.drawRect(0, viewHeight - bottomCrop, viewWidth, viewHeight, overlayPaint); // Bottom
-        canvas.drawRect(0, topCrop, leftCrop, viewHeight - bottomCrop, overlayPaint); // Left
-        canvas.drawRect(viewWidth - rightCrop, topCrop, viewWidth, viewHeight - bottomCrop, overlayPaint); // Right
-        
-        // Draw crop area border
-        Rect cropRect = new Rect(leftCrop, topCrop, viewWidth - rightCrop, viewHeight - bottomCrop);
-        canvas.drawRect(cropRect, borderPaint);
-        
-        // Draw grid lines (rule of thirds)
-        int cropWidth = cropRect.width();
-        int cropHeight = cropRect.height();
-        
-        // Vertical grid lines
-        canvas.drawLine(cropRect.left + cropWidth / 3, cropRect.top, 
-                       cropRect.left + cropWidth / 3, cropRect.bottom, gridPaint);
-        canvas.drawLine(cropRect.left + 2 * cropWidth / 3, cropRect.top, 
-                       cropRect.left + 2 * cropWidth / 3, cropRect.bottom, gridPaint);
-        
-        // Horizontal grid lines
-        canvas.drawLine(cropRect.left, cropRect.top + cropHeight / 3, 
-                       cropRect.right, cropRect.top + cropHeight / 3, gridPaint);
-        canvas.drawLine(cropRect.left, cropRect.top + 2 * cropHeight / 3, 
-                       cropRect.right, cropRect.top + 2 * cropHeight / 3, gridPaint);
-    }
+    if (originalWidth == 0 || originalHeight == 0) return;
+    
+    Paint overlayPaint = new Paint();
+    overlayPaint.setColor(Color.parseColor("#80000000"));
+    overlayPaint.setStyle(Paint.Style.FILL);
+    
+    Paint borderPaint = new Paint();
+    borderPaint.setColor(Color.parseColor("#FF6B35"));
+    borderPaint.setStyle(Paint.Style.STROKE);
+    borderPaint.setStrokeWidth(4f);
+    
+    Paint gridPaint = new Paint();
+    gridPaint.setColor(Color.parseColor("#AAFFFFFF"));
+    gridPaint.setStyle(Paint.Style.STROKE);
+    gridPaint.setStrokeWidth(1f);
+    
+    // Get canvas dimensions instead
+    int viewWidth = canvas.getWidth();
+    int viewHeight = canvas.getHeight();
+    
+    // Rest of your code remains the same...
+    int leftCrop = (cropLeft * viewWidth) / 100;
+    int rightCrop = (cropRight * viewWidth) / 100;
+    int topCrop = (cropTop * viewHeight) / 100;
+    int bottomCrop = (cropBottom * viewHeight) / 100;
+    
+    // Draw overlay areas
+    canvas.drawRect(0, 0, viewWidth, topCrop, overlayPaint);
+    canvas.drawRect(0, viewHeight - bottomCrop, viewWidth, viewHeight, overlayPaint);
+    canvas.drawRect(0, topCrop, leftCrop, viewHeight - bottomCrop, overlayPaint);
+    canvas.drawRect(viewWidth - rightCrop, topCrop, viewWidth, viewHeight - bottomCrop, overlayPaint);
+    
+    // Draw crop area border
+    Rect cropRect = new Rect(leftCrop, topCrop, viewWidth - rightCrop, viewHeight - bottomCrop);
+    canvas.drawRect(cropRect, borderPaint);
+    
+    // Draw grid lines
+    int cropWidth = cropRect.width();
+    int cropHeight = cropRect.height();
+    
+    canvas.drawLine(cropRect.left + cropWidth / 3, cropRect.top, 
+                   cropRect.left + cropWidth / 3, cropRect.bottom, gridPaint);
+    canvas.drawLine(cropRect.left + 2 * cropWidth / 3, cropRect.top, 
+                   cropRect.left + 2 * cropWidth / 3, cropRect.bottom, gridPaint);
+    
+    canvas.drawLine(cropRect.left, cropRect.top + cropHeight / 3, 
+                   cropRect.right, cropRect.top + cropHeight / 3, gridPaint);
+    canvas.drawLine(cropRect.left, cropRect.top + 2 * cropHeight / 3, 
+                   cropRect.right, cropRect.top + 2 * cropHeight / 3, gridPaint);
+}
 
     private void updateCropValues() {
         cropTop = cropTopSeekBar.getProgress();
