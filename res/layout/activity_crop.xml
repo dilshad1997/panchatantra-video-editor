@@ -29,16 +29,27 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="CROP VIDEO"
-            android:textColor="#FFFFFF"
+            android:text="CROP VIDEO - PREMIUM"
+            android:textColor="#FF6B35"
             android:textSize="18sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="PRO"
+            android:textColor="#FFD700"
+            android:textSize="10sp"
+            android:background="@drawable/pro_badge_bg"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="2dp" />
     </LinearLayout>
 
-    <!-- Video Player -->
+    <!-- Video Player with Crop Overlay -->
     <RelativeLayout
+        android:id="@+id/videoPlayerContainer"
         android:layout_width="match_parent"
-        android:layout_height="200dp"
+        android:layout_height="220dp"
         android:layout_margin="15dp"
         android:background="#2A2A2A">
 
@@ -55,27 +66,123 @@
             android:background="@drawable/play_button_bg"
             android:src="@drawable/ic_play_arrow"
             android:tint="#FFFFFF" />
+
+        <!-- Crop overlay will be added programmatically -->
     </RelativeLayout>
 
-    <!-- Crop Info -->
-    <TextView
-        android:id="@+id/tvCropInfo"
+    <!-- Crop Info Panel -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Crop: T:0 B:0 L:0 R:0"
+        android:orientation="vertical"
+        android:layout_margin="15dp"
+        android:background="@drawable/info_panel_bg"
+        android:padding="15dp">
+
+        <TextView
+            android:id="@+id/tvCropInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Crop: T:0% B:0% L:0% R:0%"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:gravity="center" />
+
+        <TextView
+            android:id="@+id/tvAspectRatio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Aspect Ratio: 16:9"
+            android:textColor="#FF6B35"
+            android:textSize="14sp"
+            android:gravity="center"
+            android:layout_marginTop="5dp" />
+
+        <TextView
+            android:id="@+id/tvResolution"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Resolution: 1920x1080 → 1920x1080"
+            android:textColor="#CCCCCC"
+            android:textSize="12sp"
+            android:gravity="center"
+            android:layout_marginTop="3dp" />
+    </LinearLayout>
+
+    <!-- Preset Ratios -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="QUICK PRESETS"
         android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:layout_margin="20dp"
-        android:padding="15dp"
-        android:background="@drawable/edit_button_bg"
-        android:gravity="center" />
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="10dp" />
+
+    <LinearLayout
+        android:id="@+id/presetContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_margin="15dp">
+
+        <Button
+            android:id="@+id/btnPresetSquare"
+            android:layout_width="0dp"
+            android:layout_height="45dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/preset_button_bg"
+            android:text="1:1\nSquare"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:gravity="center" />
+
+        <Button
+            android:id="@+id/btnPreset169"
+            android:layout_width="0dp"
+            android:layout_height="45dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/preset_button_bg"
+            android:text="16:9\nWide"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:gravity="center" />
+
+        <Button
+            android:id="@+id/btnPreset43"
+            android:layout_width="0dp"
+            android:layout_height="45dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/preset_button_bg"
+            android:text="4:3\nStandard"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:gravity="center" />
+
+        <Button
+            android:id="@+id/btnPresetPortrait"
+            android:layout_width="0dp"
+            android:layout_height="45dp"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/preset_button_bg"
+            android:text="9:16\nPortrait"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:gravity="center" />
+    </LinearLayout>
 
     <!-- Crop Controls -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:padding="20dp">
+        android:padding="15dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -83,68 +190,167 @@
             android:orientation="vertical">
 
             <!-- Top Crop -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Crop Top"
-                android:textColor="#FFFFFF"
-                android:layout_marginBottom="5dp" />
-
-            <SeekBar
-                android:id="@+id/cropTopSeekBar"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
-                android:max="100"
-                android:progressTint="#FF6B35" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="15dp">
+
+                <TextView
+                    android:layout_width="80dp"
+                    android:layout_height="wrap_content"
+                    android:text="Top"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold" />
+
+                <SeekBar
+                    android:id="@+id/cropTopSeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="10dp"
+                    android:max="40"
+                    android:progressTint="#FF6B35"
+                    android:thumbTint="#FF6B35" />
+
+                <TextView
+                    android:layout_width="40dp"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="#FF6B35"
+                    android:textSize="12sp"
+                    android:gravity="center" />
+            </LinearLayout>
 
             <!-- Bottom Crop -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Crop Bottom"
-                android:textColor="#FFFFFF"
-                android:layout_marginBottom="5dp" />
-
-            <SeekBar
-                android:id="@+id/cropBottomSeekBar"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
-                android:max="100"
-                android:progressTint="#FF6B35" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="15dp">
+
+                <TextView
+                    android:layout_width="80dp"
+                    android:layout_height="wrap_content"
+                    android:text="Bottom"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold" />
+
+                <SeekBar
+                    android:id="@+id/cropBottomSeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="10dp"
+                    android:max="40"
+                    android:progressTint="#FF6B35"
+                    android:thumbTint="#FF6B35" />
+
+                <TextView
+                    android:layout_width="40dp"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="#FF6B35"
+                    android:textSize="12sp"
+                    android:gravity="center" />
+            </LinearLayout>
 
             <!-- Left Crop -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Crop Left"
-                android:textColor="#FFFFFF"
-                android:layout_marginBottom="5dp" />
-
-            <SeekBar
-                android:id="@+id/cropLeftSeekBar"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
-                android:max="100"
-                android:progressTint="#FF6B35" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="15dp">
+
+                <TextView
+                    android:layout_width="80dp"
+                    android:layout_height="wrap_content"
+                    android:text="Left"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold" />
+
+                <SeekBar
+                    android:id="@+id/cropLeftSeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="10dp"
+                    android:max="40"
+                    android:progressTint="#FF6B35"
+                    android:thumbTint="#FF6B35" />
+
+                <TextView
+                    android:layout_width="40dp"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="#FF6B35"
+                    android:textSize="12sp"
+                    android:gravity="center" />
+            </LinearLayout>
 
             <!-- Right Crop -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="20dp">
+
+                <TextView
+                    android:layout_width="80dp"
+                    android:layout_height="wrap_content"
+                    android:text="Right"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold" />
+
+                <SeekBar
+                    android:id="@+id/cropRightSeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginHorizontal="10dp"
+                    android:max="40"
+                    android:progressTint="#FF6B35"
+                    android:thumbTint="#FF6B35" />
+
+                <TextView
+                    android:layout_width="40dp"
+                    android:layout_height="wrap_content"
+                    android:text="0%"
+                    android:textColor="#FF6B35"
+                    android:textSize="12sp"
+                    android:gravity="center" />
+            </LinearLayout>
+
+            <!-- Advanced Settings -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Crop Right"
+                android:text="ADVANCED SETTINGS"
                 android:textColor="#FFFFFF"
-                android:layout_marginBottom="5dp" />
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="10dp" />
 
-            <SeekBar
-                android:id="@+id/cropRightSeekBar"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="20dp"
-                android:max="100"
-                android:progressTint="#FF6B35" />
+                android:orientation="horizontal"
+                android:layout_marginBottom="10dp">
+
+                <Switch
+                    android:id="@+id/switchPreview"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Real-time Preview"
+                    android:textColor="#FFFFFF"
+                    android:checked="true"
+                    android:thumbTint="#FF6B35"
+                    android:trackTint="#666666" />
+            </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
@@ -159,22 +365,30 @@
         <Button
             android:id="@+id/btnReset"
             android:layout_width="0dp"
-            android:layout_height="50dp"
+            android:layout_height="55dp"
             android:layout_weight="1"
             android:layout_marginRight="10dp"
-            android:background="@drawable/edit_button_bg"
+            android:background="@drawable/reset_button_bg"
             android:text="RESET"
-            android:textColor="#FFFFFF" />
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:drawableTop="@drawable/ic_refresh"
+            android:drawableTint="#FFFFFF"
+            android:gravity="center" />
 
         <Button
             android:id="@+id/btnApply"
             android:layout_width="0dp"
-            android:layout_height="50dp"
-            android:layout_weight="1"
+            android:layout_height="55dp"
+            android:layout_weight="2"
             android:layout_marginLeft="10dp"
-            android:background="@drawable/save_button_bg"
+            android:background="@drawable/apply_button_bg"
             android:text="APPLY CROP"
-            android:textColor="#FFFFFF" />
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:drawableTop="@drawable/ic_check"
+            android:drawableTint="#FFFFFF"
+            android:gravity="center" />
     </LinearLayout>
 
 </LinearLayout>

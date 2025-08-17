@@ -11,11 +11,10 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="60dp"
-        android:background="#1E1E1E"
+        android:background="@drawable/gradient_top_bar"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingLeft="16dp"
-        android:paddingRight="16dp">
+        android:paddingHorizontal="16dp">
 
         <ImageButton
             android:id="@+id/btnBack"
@@ -30,70 +29,122 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="ADD TEXT"
+            android:text="TEXT OVERLAY STUDIO"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:shadowColor="#000000"
+            android:shadowDx="1"
+            android:shadowDy="1"
+            android:shadowRadius="2" />
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="PRO+"
+            android:textColor="#FFD700"
+            android:textSize="10sp"
+            android:background="@drawable/premium_badge_bg"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="2dp" />
     </LinearLayout>
 
-    <!-- Video Player -->
+    <!-- Video Player with Text Preview -->
     <RelativeLayout
+        android:id="@+id/textPreviewContainer"
         android:layout_width="match_parent"
-        android:layout_height="180dp"
+        android:layout_height="200dp"
         android:layout_margin="15dp"
-        android:background="#2A2A2A">
+        android:background="@drawable/video_container_bg">
 
         <VideoView
             android:id="@+id/videoView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:layout_centerInParent="true" />
 
         <ImageButton
             android:id="@+id/btnPlayPause"
             android:layout_width="50dp"
             android:layout_height="50dp"
             android:layout_centerInParent="true"
-            android:background="@drawable/play_button_bg"
+            android:background="@drawable/play_button_premium_bg"
             android:src="@drawable/ic_play_arrow"
-            android:tint="#FFFFFF" />
+            android:tint="#FFFFFF"
+            android:elevation="8dp" />
 
         <!-- Text Preview Overlay -->
         <TextView
             android:id="@+id/tvPreview"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_centerHorizontal="true"
-            android:layout_alignParentBottom="true"
-            android:layout_marginBottom="20dp"
+            android:layout_centerInParent="true"
             android:text="Sample Text"
             android:textColor="#FFFFFF"
-            android:textSize="24sp"
+            android:textSize="32sp"
             android:textStyle="bold"
             android:background="#80000000"
-            android:padding="5dp" />
+            android:padding="8dp"
+            android:elevation="4dp" />
 
+        <!-- Preview Controls Overlay -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentRight="true"
+            android:layout_margin="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnPreview"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:background="@drawable/mini_button_bg"
+                android:text="PREVIEW"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:paddingHorizontal="8dp" />
+        </LinearLayout>
     </RelativeLayout>
 
     <!-- Text Input -->
-    <EditText
-        android:id="@+id/etTextInput"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="20dp"
-        android:background="@drawable/edit_button_bg"
-        android:hint="Enter text here..."
-        android:textColor="#FFFFFF"
-        android:textColorHint="#CCCCCC"
-        android:padding="15dp"
-        android:textSize="16sp" />
+        android:orientation="horizontal"
+        android:layout_margin="15dp"
+        android:background="@drawable/input_container_bg"
+        android:padding="5dp">
+
+        <EditText
+            android:id="@+id/etTextInput"
+            android:layout_width="0dp"
+            android:layout_height="50dp"
+            android:layout_weight="1"
+            android:background="@drawable/text_input_bg"
+            android:hint="Enter your text here..."
+            android:textColor="#FFFFFF"
+            android:textColorHint="#CCCCCC"
+            android:padding="15dp"
+            android:textSize="16sp"
+            android:maxLines="2" />
+
+        <ImageButton
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:background="@drawable/voice_input_bg"
+            android:src="@drawable/ic_mic"
+            android:tint="#FF6B35"
+            android:layout_marginLeft="5dp" />
+    </LinearLayout>
 
     <!-- Text Controls -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="#0F0F0F">
+        android:background="@drawable/controls_container_bg">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -101,14 +152,69 @@
             android:orientation="vertical"
             android:padding="20dp">
 
+            <!-- Quick Style Switches -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="QUICK STYLES"
+                android:textColor="#FF6B35"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="10dp" />
+
+            <LinearLayout
+                android:id="@+id/styleContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="20dp">
+
+                <Switch
+                    android:id="@+id/switchBold"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Bold"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:thumbTint="#FF6B35"
+                    android:trackTint="#666666" />
+
+                <Switch
+                    android:id="@+id/switchItalic"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Italic"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:thumbTint="#FF6B35"
+                    android:trackTint="#666666" />
+
+                <Switch
+                    android:id="@+id/switchUnderline"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Under"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:thumbTint="#FF6B35"
+                    android:trackTint="#666666" />
+            </LinearLayout>
+
             <!-- Text Size -->
             <TextView
                 android:id="@+id/tvTextSize"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Text Size: 24px"
+                android:text="Size: 32px"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
+                android:textStyle="bold"
+                android:drawableLeft="@drawable/ic_format_size"
+                android:drawableTint="#FF6B35"
+                android:drawablePadding="8dp"
                 android:layout_marginBottom="5dp" />
 
             <SeekBar
@@ -116,8 +222,186 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="20dp"
+                android:max="72"
+                android:progress="32"
+                android:progressTint="#FF6B35"
+                android:thumbTint="#FF6B35"
+                android:secondaryProgressTint="#333333" />
+
+            <!-- Text Opacity -->
+            <TextView
+                android:id="@+id/tvTextOpacity"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Opacity: 100%"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:drawableLeft="@drawable/ic_opacity"
+                android:drawableTint="#FF6B35"
+                android:drawablePadding="8dp"
+                android:layout_marginBottom="5dp" />
+
+            <SeekBar
+                android:id="@+id/seekBarOpacity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:max="100"
+                android:progress="100"
                 android:progressTint="#FF6B35"
                 android:thumbTint="#FF6B35" />
+
+            <!-- Text Rotation -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Rotation: 0°"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:drawableLeft="@drawable/ic_rotate_right"
+                android:drawableTint="#FF6B35"
+                android:drawablePadding="8dp"
+                android:layout_marginBottom="5dp" />
+
+            <SeekBar
+                android:id="@+id/seekBarRotation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:max="360"
+                android:progress="180"
+                android:progressTint="#FF6B35"
+                android:thumbTint="#FF6B35" />
+
+            <!-- Advanced Effects -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="ADVANCED EFFECTS"
+                android:textColor="#FF6B35"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="10dp" />
+
+            <!-- Shadow Controls -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="10dp">
+
+                <Switch
+                    android:id="@+id/switchShadow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Shadow"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:thumbTint="#FF6B35"
+                    android:trackTint="#666666" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/shadowControls"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                android:layout_marginBottom="15dp">
+
+                <TextView
+                    android:id="@+id/tvTextShadow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Shadow: 0px"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="5dp" />
+
+                <SeekBar
+                    android:id="@+id/seekBarShadow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="20"
+                    android:progressTint="#FF6B35"
+                    android:thumbTint="#FF6B35" />
+            </LinearLayout>
+
+            <!-- Stroke Controls -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="10dp">
+
+                <Switch
+                    android:id="@+id/switchStroke"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Outline"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:thumbTint="#FF6B35"
+                    android:trackTint="#666666" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/strokeControls"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                android:layout_marginBottom="15dp">
+
+                <TextView
+                    android:id="@+id/tvTextStroke"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Stroke: 0px"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="5dp" />
+
+                <SeekBar
+                    android:id="@+id/seekBarStroke"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="10"
+                    android:progressTint="#FF6B35"
+                    android:thumbTint="#FF6B35" />
+            </LinearLayout>
+
+            <!-- Animation -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="20dp">
+
+                <Switch
+                    android:id="@+id/switchAnimation"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Animation"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14sp"
+                    android:thumbTint="#FF6B35"
+                    android:trackTint="#666666" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Fade In/Out Effect"
+                    android:textColor="#CCCCCC"
+                    android:textSize="12sp"
+                    android:gravity="end" />
+            </LinearLayout>
 
             <!-- Text Color -->
             <TextView
@@ -127,6 +411,10 @@
                 android:text="Color: White"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
+                android:textStyle="bold"
+                android:drawableLeft="@drawable/ic_color_lens"
+                android:drawableTint="#FF6B35"
+                android:drawablePadding="8dp"
                 android:layout_marginBottom="10dp" />
 
             <HorizontalScrollView
@@ -138,11 +426,62 @@
                     android:id="@+id/colorContainer"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:padding="5dp">
                     <!-- Color buttons added programmatically -->
                 </LinearLayout>
-
             </HorizontalScrollView>
+
+            <!-- Background Color -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Background:"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:drawableLeft="@drawable/ic_format_color_fill"
+                android:drawableTint="#FF6B35"
+                android:drawablePadding="8dp"
+                android:layout_marginBottom="10dp" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp">
+
+                <LinearLayout
+                    android:id="@+id/bgColorContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:padding="5dp">
+                    <!-- Background color buttons added programmatically -->
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <!-- Font Family -->
+            <TextView
+                android:id="@+id/tvTextFont"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Font: Default"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:drawableLeft="@drawable/ic_text_fields"
+                android:drawableTint="#FF6B35"
+                android:drawablePadding="8dp"
+                android:layout_marginBottom="10dp" />
+
+            <LinearLayout
+                android:id="@+id/fontContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="20dp">
+                <!-- Font buttons added programmatically -->
+            </LinearLayout>
 
             <!-- Text Position -->
             <TextView
@@ -151,18 +490,22 @@
                 android:text="Position:"
                 android:textColor="#FFFFFF"
                 android:textSize="14sp"
+                android:textStyle="bold"
+                android:drawableLeft="@drawable/ic_center_focus_strong"
+                android:drawableTint="#FF6B35"
+                android:drawablePadding="8dp"
                 android:layout_marginBottom="10dp" />
 
             <LinearLayout
                 android:id="@+id/positionContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="vertical"
+                android:layout_marginBottom="20dp">
                 <!-- Position buttons added programmatically -->
             </LinearLayout>
 
         </LinearLayout>
-
     </ScrollView>
 
     <!-- Action Buttons -->
@@ -170,30 +513,37 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:layout_margin="20dp">
+        android:layout_margin="20dp"
+        android:background="@drawable/action_buttons_bg"
+        android:padding="5dp">
 
         <Button
             android:id="@+id/btnReset"
             android:layout_width="0dp"
-            android:layout_height="50dp"
+            android:layout_height="55dp"
             android:layout_weight="1"
-            android:layout_marginRight="10dp"
-            android:background="@drawable/edit_button_bg"
+            android:layout_margin="5dp"
+            android:background="@drawable/reset_button_premium_bg"
             android:text="RESET"
             android:textColor="#FFFFFF"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            android:drawableTop="@drawable/ic_refresh"
+            android:drawableTint="#FFFFFF"
+            android:gravity="center" />
 
         <Button
             android:id="@+id/btnApply"
             android:layout_width="0dp"
-            android:layout_height="50dp"
-            android:layout_weight="1"
-            android:layout_marginLeft="10dp"
-            android:background="@drawable/save_button_bg"
+            android:layout_height="55dp"
+            android:layout_weight="2"
+            android:layout_margin="5dp"
+            android:background="@drawable/apply_text_button_bg"
             android:text="APPLY TEXT"
             android:textColor="#FFFFFF"
-            android:textStyle="bold" />
-
+            android:textStyle="bold"
+            android:drawableTop="@drawable/ic_text_fields"
+            android:drawableTint="#FFFFFF"
+            android:gravity="center" />
     </LinearLayout>
 
 </LinearLayout>
