@@ -61,12 +61,45 @@
         android:textColor="#FFFFFF"
         android:textSize="14sp" />
 
+    <!-- Video Info Section -->
+    <LinearLayout
+        android:id="@+id/videoInfoSection"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/btnPickVideo"
+        android:layout_marginTop="5dp"
+        android:layout_marginLeft="20dp"
+        android:layout_marginRight="20dp"
+        android:orientation="vertical"
+        android:gravity="center">
+
+        <TextView
+            android:id="@+id/tvVideoInfo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="No video selected"
+            android:textColor="#CCCCCC"
+            android:textSize="12sp"
+            android:gravity="center" />
+
+        <TextView
+            android:id="@+id/tvEditingStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Ready to edit"
+            android:textColor="#888888"
+            android:textSize="10sp"
+            android:gravity="center" />
+
+    </LinearLayout>
+
     <!-- Video Player Area -->
     <RelativeLayout
         android:id="@+id/videoPlayerContainer"
         android:layout_width="match_parent"
         android:layout_height="300dp"
-        android:layout_below="@id/btnPickVideo"
+        android:layout_below="@id/videoInfoSection"
         android:layout_marginTop="10dp"
         android:layout_marginLeft="20dp"
         android:layout_marginRight="20dp"
@@ -77,6 +110,14 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_centerInParent="true" />
+
+        <ProgressBar
+            android:id="@+id/progressBar"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:layout_centerInParent="true"
+            android:indeterminateTint="#FFFFFF"
+            android:visibility="gone" />
 
         <ImageView
             android:id="@+id/playIcon"
@@ -134,7 +175,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginLeft="20dp"
-            android:text="[ ]"
+            android:text="[ Select Video ]"
             android:textColor="#FFFFFF"
             android:textSize="14sp" />
 
