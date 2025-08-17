@@ -8,10 +8,8 @@ import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.VideoView;
 import android.widget.Toast;
-
-import androidx.appcompat.app.AppCompatActivity;
+import android.widget.VideoView;
 
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
@@ -50,6 +48,7 @@ public class TrimActivity extends BaseEditActivity {
         btnPlayPause = findViewById(R.id.btnPlayPause);
 
         setupSeekBars();
+        initViews(); // Call original initViews to ensure no functionality is lost
     }
 
     @Override
@@ -91,8 +90,8 @@ public class TrimActivity extends BaseEditActivity {
         }
     }
 
-    private void setupVideo() {
-        // Original method retained
+    protected void setupVideo() {
+        // Original method retained with improvements
         if (videoPath != null) {
             Uri videoUri = Uri.parse(videoPath);
             videoView.setVideoURI(videoUri);
@@ -154,7 +153,7 @@ public class TrimActivity extends BaseEditActivity {
         btnApply.setOnClickListener(v -> applyTrim());
     }
 
-    private void togglePlayPause() {
+    protected void togglePlayPause() {
         // Original method retained
         if (isPlaying) {
             videoView.pause();
