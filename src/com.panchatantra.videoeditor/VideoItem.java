@@ -21,6 +21,7 @@ public class VideoItem {
     public long getId() { return id; }
     public String getName() { return name; }
     public String getUri() { return uri; }
+    public String getContentUri() { return uri; } // Added for compatibility with VideoSelectionActivity
     public String getPath() { return path; }
     public long getDuration() { return duration; }
     public long getSize() { return size; }
