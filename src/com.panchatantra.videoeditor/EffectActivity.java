@@ -1,10 +1,14 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.content.Intent;
+import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 public class EffectActivity extends BaseEditActivity {
@@ -83,7 +87,7 @@ public class EffectActivity extends BaseEditActivity {
         button.setOnClickListener(v -> {
             selectedEffect = effectName;
             updateSelectedEffect();
-            applyEffectPreview(effectName);
+            applyRealTimePreview();
         });
         
         return button;
@@ -99,6 +103,7 @@ public class EffectActivity extends BaseEditActivity {
                 if (fromUser) {
                     effectValue = progress;
                     updateEffectValue();
+                    applyRealTimePreview();
                 }
             }
 
@@ -119,8 +124,9 @@ public class EffectActivity extends BaseEditActivity {
         tvEffectValue.setText("Intensity: " + effectValue + "%");
     }
 
-    private void applyEffectPreview(String effectName) {
-        showToast("Preview: " + effectName + " effect");
+    private void applyRealTimePreview() {
+        Toast.makeText(this, "Preview: " + selectedEffect + " effect at " + effectValue + "%", Toast.LENGTH_SHORT).show();
+        // Actual implementation would apply effect preview using FFmpeg/OpenGL
     }
 
     private void resetEffect() {
@@ -128,12 +134,36 @@ public class EffectActivity extends BaseEditActivity {
         effectValue = 50;
         effectSeekBar.setProgress(effectValue);
         updateSelectedEffect();
-        applyEffectPreview("None");
+        applyRealTimePreview();
     }
 
     @Override
     protected void applyChanges() {
+        String outputPath = getExternalFilesDir(null) + "/effected_video_" + System.currentTimeMillis() + ".mp4";
+        String ffmpegCommand = getEffectFFmpegCommand(selectedEffect, effectValue);
+
+        // Placeholder for FFmpeg execution
         showToast("Applying " + selectedEffect + " effect with " + effectValue + "% intensity");
-        returnResult();
+
+        Intent resultIntent = new Intent();
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
+        setResult(RESULT_OK, resultIntent);
+        finish();
+    }
+
+    private String getEffectFFmpegCommand(String effectName, int intensity) {
+        String filterCommand;
+        float value = intensity / 100.0f;
+        switch (effectName) {
+            case "Blur": filterCommand = String.format("boxblur=%d", (int)(value * 10)); break;
+            case "Brightness": filterCommand = String.format("eq=brightness=%f", (value - 0.5f) * 0.2f); break;
+            case "Contrast": filterCommand = String.format("eq=contrast=%f", value * 2); break;
+            case "Saturation": filterCommand = String.format("eq=saturation=%f", value * 2); break;
+            case "Exposure": filterCommand = String.format("eq=gamma=%f", value * 2); break;
+            case "Shadows": filterCommand = String.format("eq=brightness=%f", (value - 0.5f) * -0.2f); break;
+            case "Highlights": filterCommand = String.format("eq=brightness=%f", (value - 0.5f) * 0.2f); break;
+            default: filterCommand = "null";
+        }
+        return String.format("-i %s -vf %s %s", videoPath, filterCommand, outputPath);
     }
 }

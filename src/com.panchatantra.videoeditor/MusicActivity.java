@@ -7,15 +7,11 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.VideoView;
 import android.widget.Toast;
-import android.widget.LinearLayout;
-
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.LinearLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import android.widget.VideoView;
 
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
@@ -23,7 +19,7 @@ import com.panchatantra.videoeditor.R;
 import java.util.ArrayList;
 import java.util.List;
 
-public class MusicActivity extends AppCompatActivity {
+public class MusicActivity extends BaseEditActivity {
 
     private VideoView videoView;
     private SeekBar volumeSeekBar;
@@ -38,23 +34,15 @@ public class MusicActivity extends AppCompatActivity {
     private boolean isPlaying = false;
     private int currentVolume = 50;
     
-    // Sample music list
     private List<MusicItem> musicList;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_music);
-        
-        initViews();
-        getVideoPath();
-        setupVideo();
-        setupMusicList();
-        setupSeekBar();
-        setupClickListeners();
+    protected int getLayoutResId() {
+        return R.layout.activity_music;
     }
 
-    private void initViews() {
+    @Override
+    protected void initSpecificViews() {
         videoView = findViewById(R.id.videoView);
         volumeSeekBar = findViewById(R.id.volumeSeekBar);
         tvSelectedMusic = findViewById(R.id.tvSelectedMusic);
@@ -65,31 +53,24 @@ public class MusicActivity extends AppCompatActivity {
         btnBack = findViewById(R.id.btnBack);
         btnPlayPause = findViewById(R.id.btnPlayPause);
         musicListContainer = findViewById(R.id.musicListContainer);
+        
+        setupMusicList();
+        setupSeekBar();
     }
 
-    private void getVideoPath() {
+    @Override
+    protected void setupSpecificListeners() {
+        setupClickListeners();
+    }
+
+    @Override
+    protected void getVideoPath() {
         Intent intent = getIntent();
         videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
         
         if (videoPath == null) {
             Toast.makeText(this, "No video selected", Toast.LENGTH_SHORT).show();
             finish();
-        }
-    }
-
-    private void setupVideo() {
-        if (videoPath != null) {
-            Uri videoUri = Uri.parse(videoPath);
-            videoView.setVideoURI(videoUri);
-            
-            videoView.setOnPreparedListener(mp -> {
-                // Video is ready
-            });
-            
-            videoView.setOnCompletionListener(mp -> {
-                isPlaying = false;
-                btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
-            });
         }
     }
 
@@ -136,11 +117,11 @@ public class MusicActivity extends AppCompatActivity {
                 if (fromUser) {
                     currentVolume = progress;
                     tvVolume.setText("Volume: " + currentVolume + "%");
-                    
                     if (musicPlayer != null) {
                         float volume = currentVolume / 100.0f;
                         musicPlayer.setVolume(volume, volume);
                     }
+                    applyRealTimePreview();
                 }
             }
 
@@ -154,17 +135,10 @@ public class MusicActivity extends AppCompatActivity {
 
     private void setupClickListeners() {
         btnBack.setOnClickListener(v -> onBackPressed());
-        
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
-        
-        btnSelectMusic.setOnClickListener(v -> {
-            // Open file picker for custom music selection
-            Toast.makeText(this, "Open file picker for custom music", Toast.LENGTH_SHORT).show();
-        });
-        
+        btnSelectMusic.setOnClickListener(v -> selectCustomMusic());
         btnRemoveMusic.setOnClickListener(v -> removeMusic());
-        
-        btnApply.setOnClickListener(v -> applyMusic());
+        btnApply.setOnClickListener(v -> applyChanges());
     }
 
     private void previewMusic(MusicItem music) {
@@ -172,67 +146,70 @@ public class MusicActivity extends AppCompatActivity {
             if (musicPlayer != null) {
                 musicPlayer.release();
             }
-            
-            // In a real app, you would load the actual music file
-            // For demo purposes, we'll just show a toast
+            // Placeholder: Actual music file path needed
             Toast.makeText(this, "Previewing: " + music.getName(), Toast.LENGTH_SHORT).show();
-            
-            // musicPlayer = MediaPlayer.create(this, Uri.parse(music.getPath()));
-            // musicPlayer.start();
-            
+            applyRealTimePreview();
         } catch (Exception e) {
-            Toast.makeText(this, "Error playing music", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Error playing music: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
     private void selectMusic(MusicItem music) {
         selectedMusicPath = music.getPath();
         tvSelectedMusic.setText("Selected: " + music.getName());
-        Toast.makeText(this, "Music selected: " + music.getName(), Toast.LENGTH_SHORT).show();
+        applyRealTimePreview();
+    }
+
+    private void selectCustomMusic() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("audio/*");
+        startActivityForResult(intent, 200);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 200 && resultCode == RESULT_OK && data != null) {
+            selectedMusicPath = data.getData().toString();
+            tvSelectedMusic.setText("Selected: Custom Music");
+            applyRealTimePreview();
+        }
     }
 
     private void removeMusic() {
         selectedMusicPath = null;
         tvSelectedMusic.setText("No music selected");
-        
         if (musicPlayer != null) {
             musicPlayer.release();
             musicPlayer = null;
         }
-        
-        Toast.makeText(this, "Music removed", Toast.LENGTH_SHORT).show();
+        applyRealTimePreview();
     }
 
-    private void togglePlayPause() {
-        if (isPlaying) {
-            videoView.pause();
-            if (musicPlayer != null) {
-                musicPlayer.pause();
-            }
-            btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
-        } else {
-            videoView.start();
-            if (musicPlayer != null) {
-                musicPlayer.start();
-            }
-            btnPlayPause.setImageResource(R.drawable.ic_pause);
-        }
-        isPlaying = !isPlaying;
+    private void applyRealTimePreview() {
+        String status = selectedMusicPath == null ? "No music" : "Selected music";
+        Toast.makeText(this, "Preview: " + status + ", Volume: " + currentVolume + "%", Toast.LENGTH_SHORT).show();
+        // Actual implementation would mix audio with video for preview using FFmpeg/OpenGL
     }
 
-    private void applyMusic() {
+    @Override
+    protected void applyChanges() {
         if (selectedMusicPath == null) {
-            Toast.makeText(this, "Please select music first", Toast.LENGTH_SHORT).show();
+            showToast("Please select music first");
             return;
         }
         
-        // Here you would implement actual music mixing with video
-        Toast.makeText(this, "Applying music with volume: " + currentVolume + "%", 
-                      Toast.LENGTH_LONG).show();
-        
-        // Return the result to MainActivity
+        String outputPath = getExternalFilesDir(null) + "/music_video_" + System.currentTimeMillis() + ".mp4";
+        String ffmpegCommand = String.format(
+            "-i %s -i %s -filter_complex [1:a]volume=%f[a];[0:a][a]amix=inputs=2:duration=first -c:v copy %s",
+            videoPath, selectedMusicPath, currentVolume / 100.0f, outputPath
+        );
+
+        // Placeholder for FFmpeg execution
+        showToast("Adding music with volume: " + currentVolume + "%");
+
         Intent resultIntent = new Intent();
-        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
         resultIntent.putExtra("music_path", selectedMusicPath);
         resultIntent.putExtra("music_volume", currentVolume);
         setResult(RESULT_OK, resultIntent);
@@ -247,7 +224,6 @@ public class MusicActivity extends AppCompatActivity {
         }
     }
 
-    // Music item class
     private static class MusicItem {
         private String name;
         private String path;

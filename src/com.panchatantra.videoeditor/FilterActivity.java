@@ -1,10 +1,12 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.content.Intent;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.view.View;
 
+import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 public class FilterActivity extends BaseEditActivity {
@@ -12,7 +14,6 @@ public class FilterActivity extends BaseEditActivity {
     private LinearLayout filterContainer;
     private TextView tvSelectedFilter;
     private Button btnApply, btnReset;
-    
     private String selectedFilter = "Original";
     private String[] filters = {
         "Original", "Vintage", "Black & White", "Sepia", 
@@ -78,7 +79,7 @@ public class FilterActivity extends BaseEditActivity {
         button.setOnClickListener(v -> {
             selectedFilter = filterName;
             updateSelectedFilter();
-            applyFilterPreview(filterName);
+            applyRealTimePreview(filterName);
         });
         
         return button;
@@ -88,23 +89,45 @@ public class FilterActivity extends BaseEditActivity {
         tvSelectedFilter.setText("Filter: " + selectedFilter);
     }
 
-    private void applyFilterPreview(String filterName) {
-        // In a real implementation, you would apply the filter to the video preview
-        showToast("Preview: " + filterName + " filter");
+    private void applyRealTimePreview(String filterName) {
+        Toast.makeText(this, "Preview: " + filterName + " filter", Toast.LENGTH_SHORT).show();
+        // Actual implementation would apply filter preview using FFmpeg/OpenGL
     }
 
     private void resetFilter() {
         selectedFilter = "Original";
         updateSelectedFilter();
-        applyFilterPreview("Original");
+        applyRealTimePreview("Original");
     }
 
     @Override
     protected void applyChanges() {
+        String outputPath = getExternalFilesDir(null) + "/filtered_video_" + System.currentTimeMillis() + ".mp4";
+        String ffmpegCommand = getFilterFFmpegCommand(selectedFilter);
+
+        // Placeholder for FFmpeg execution
         showToast("Applying " + selectedFilter + " filter to video");
-        
-        // In a real implementation, you would process the video with the selected filter
-        // For now, we'll just return the result
-        returnResult();
+
+        Intent resultIntent = new Intent();
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
+        setResult(RESULT_OK, resultIntent);
+        finish();
+    }
+
+    private String getFilterFFmpegCommand(String filterName) {
+        String filterCommand;
+        switch (filterName) {
+            case "Vintage": filterCommand = "curves=vintage"; break;
+            case "Black & White": filterCommand = "format=gray"; break;
+            case "Sepia": filterCommand = "colorchannelmixer=.3:.4:.3:0:.3:.4:.3"; break;
+            case "Cold": filterCommand = "eq=brightness=-0.1:saturation=0.8"; break;
+            case "Warm": filterCommand = "eq=brightness=0.1:saturation=1.2"; break;
+            case "Dramatic": filterCommand = "eq=contrast=1.5"; break;
+            case "Soft": filterCommand = "eq=contrast=0.8:saturation=0.8"; break;
+            case "Vivid": filterCommand = "eq=contrast=1.2:saturation=1.5"; break;
+            default: filterCommand = "null"; // Original
+        }
+        return String.format("-i %s -vf %s %s", videoPath, filterCommand, 
+                            getExternalFilesDir(null) + "/filtered_video_" + System.currentTimeMillis() + ".mp4");
     }
 }

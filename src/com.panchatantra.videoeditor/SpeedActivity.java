@@ -1,10 +1,14 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.content.Intent;
+import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 public class SpeedActivity extends BaseEditActivity {
@@ -49,16 +53,15 @@ public class SpeedActivity extends BaseEditActivity {
 
     @Override
     protected void onVideoPrepared() {
-        super.onVideoPrepared();
         videoDuration = videoView.getDuration();
         updateDurationDisplay();
+        applyRealTimePreview();
     }
 
     private void setupSpeedSeekBar() {
-        // SeekBar range: 25 to 300 (representing 0.25x to 3.0x)
         speedSeekBar.setMin(25);
         speedSeekBar.setMax(300);
-        speedSeekBar.setProgress(100); // 1.0x speed
+        speedSeekBar.setProgress(100);
         
         speedSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -67,6 +70,7 @@ public class SpeedActivity extends BaseEditActivity {
                     speedMultiplier = progress / 100.0f;
                     updateSpeedDisplay();
                     updateDurationDisplay();
+                    applyRealTimePreview();
                 }
             }
 
@@ -117,6 +121,7 @@ public class SpeedActivity extends BaseEditActivity {
             speedSeekBar.setProgress((int)(speed * 100));
             updateSpeedDisplay();
             updateDurationDisplay();
+            applyRealTimePreview();
         });
         
         return button;
@@ -136,7 +141,6 @@ public class SpeedActivity extends BaseEditActivity {
 
     private void updateDurationDisplay() {
         tvOriginalDuration.setText("Original: " + formatTime(videoDuration));
-        
         int newDuration = (int)(videoDuration / speedMultiplier);
         tvNewDuration.setText("New Duration: " + formatTime(newDuration));
     }
@@ -153,15 +157,28 @@ public class SpeedActivity extends BaseEditActivity {
         speedSeekBar.setProgress(100);
         updateSpeedDisplay();
         updateDurationDisplay();
+        applyRealTimePreview();
+    }
+
+    private void applyRealTimePreview() {
+        Toast.makeText(this, "Preview: Speed " + String.format("%.2fx", speedMultiplier), Toast.LENGTH_SHORT).show();
+        // Actual implementation would adjust video playback speed using FFmpeg/OpenGL
     }
 
     @Override
     protected void applyChanges() {
-        if (speedMultiplier == 1.0f) {
-            showToast("No speed change applied");
-        } else {
-            showToast(String.format("Applying %.2fx speed to video", speedMultiplier));
-        }
-        returnResult();
+        String outputPath = getExternalFilesDir(null) + "/speed_video_" + System.currentTimeMillis() + ".mp4";
+        String ffmpegCommand = String.format(
+            "-i %s -vf setpts=%f*PTS -af atempo=%f %s",
+            videoPath, 1.0f / speedMultiplier, speedMultiplier, outputPath
+        );
+
+        // Placeholder for FFmpeg execution
+        showToast("Applying speed: " + String.format("%.2fx", speedMultiplier));
+
+        Intent resultIntent = new Intent();
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
+        setResult(RESULT_OK, resultIntent);
+        finish();
     }
 }

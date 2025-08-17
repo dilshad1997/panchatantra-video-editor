@@ -1,9 +1,13 @@
 
 package com.panchatantra.videoeditor.fragments;
 
+import android.content.Intent;
 import android.widget.Button;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 public class CropActivity extends BaseEditActivity {
@@ -37,7 +41,10 @@ public class CropActivity extends BaseEditActivity {
         SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) updateCropInfo();
+                if (fromUser) {
+                    updateCropInfo();
+                    applyRealTimePreview();
+                }
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
@@ -67,11 +74,32 @@ public class CropActivity extends BaseEditActivity {
         cropLeftSeekBar.setProgress(0);
         cropRightSeekBar.setProgress(0);
         updateCropInfo();
+        applyRealTimePreview();
+    }
+
+    private void applyRealTimePreview() {
+        Toast.makeText(this, "Preview: Crop T:" + cropTop + " B:" + cropBottom + 
+                      " L:" + cropLeft + " R:" + cropRight, Toast.LENGTH_SHORT).show();
+        // Actual implementation would use FFmpeg/OpenGL to show cropped video preview
     }
 
     @Override
     protected void applyChanges() {
+        String outputPath = getExternalFilesDir(null) + "/cropped_video_" + System.currentTimeMillis() + ".mp4";
+        String ffmpegCommand = String.format(
+            "-i %s -vf crop=%d:%d:%d:%d %s",
+            videoPath, 
+            videoView.getWidth() - cropLeft - cropRight,
+            videoView.getHeight() - cropTop - cropBottom,
+            cropLeft, cropTop, outputPath
+        );
+
+        // Placeholder for FFmpeg execution
         showToast("Applying crop settings to video");
-        returnResult();
+
+        Intent resultIntent = new Intent();
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
+        setResult(RESULT_OK, resultIntent);
+        finish();
     }
 }

@@ -1,12 +1,15 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 public class TextActivity extends BaseEditActivity {
@@ -65,6 +68,7 @@ public class TextActivity extends BaseEditActivity {
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 inputText = s.toString();
                 updatePreview();
+                applyRealTimePreview();
             }
 
             @Override
@@ -73,10 +77,6 @@ public class TextActivity extends BaseEditActivity {
     }
 
     private void setupTextSizeSeekBar() {
-        seekBarTextSize.setMin(12);
-        seekBarTextSize.setMax(72);
-        seekBarTextSize.setProgress(textSize);
-        
         seekBarTextSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -84,42 +84,34 @@ public class TextActivity extends BaseEditActivity {
                     textSize = progress;
                     updateTextSizeDisplay();
                     updatePreview();
+                    applyRealTimePreview();
                 }
             }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
-        
-        updateTextSizeDisplay();
     }
 
     private void setupColorPalette() {
         colorContainer.removeAllViews();
-        
         for (int color : colors) {
             Button colorButton = new Button(this);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(80, 80);
+            colorButton.setBackgroundColor(color);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(50, 50);
             params.setMargins(5, 5, 5, 5);
             colorButton.setLayoutParams(params);
-            colorButton.setBackgroundColor(color);
-            
             colorButton.setOnClickListener(v -> {
                 textColor = color;
                 updateTextColorDisplay();
                 updatePreview();
+                applyRealTimePreview();
             });
-            
             colorContainer.addView(colorButton);
         }
     }
 
     private void setupPositionButtons() {
         positionContainer.removeAllViews();
-        
         for (String position : positions) {
             Button positionButton = new Button(this);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -134,7 +126,7 @@ public class TextActivity extends BaseEditActivity {
             positionButton.setOnClickListener(v -> {
                 textPosition = position;
                 updatePreview();
-                showToast("Text position: " + position);
+                applyRealTimePreview();
             });
             
             positionContainer.addView(positionButton);
@@ -180,6 +172,13 @@ public class TextActivity extends BaseEditActivity {
         updateTextSizeDisplay();
         updateTextColorDisplay();
         updatePreview();
+        applyRealTimePreview();
+    }
+
+    private void applyRealTimePreview() {
+        String previewText = inputText.isEmpty() ? "Sample Text" : inputText;
+        Toast.makeText(this, "Preview: Text '" + previewText + "' at " + textPosition, Toast.LENGTH_SHORT).show();
+        // Actual implementation would overlay text on video using FFmpeg/OpenGL
     }
 
     @Override
@@ -189,7 +188,19 @@ public class TextActivity extends BaseEditActivity {
             return;
         }
         
+        String outputPath = getExternalFilesDir(null) + "/texted_video_" + System.currentTimeMillis() + ".mp4";
+        String yPosition = textPosition.equals("Top") ? "10" : textPosition.equals("Center") ? "(h-th)/2" : "h-th-10";
+        String ffmpegCommand = String.format(
+            "-i %s -vf drawtext=text='%s':fontcolor=%s:fontsize=%d:x=(w-tw)/2:y=%s %s",
+            videoPath, inputText, String.format("#%06X", (0xFFFFFF & textColor)), textSize, yPosition, outputPath
+        );
+
+        // Placeholder for FFmpeg execution
         showToast("Adding text: '" + inputText + "' at " + textPosition);
-        returnResult();
+
+        Intent resultIntent = new Intent();
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
+        setResult(RESULT_OK, resultIntent);
+        finish();
     }
 }
