@@ -59,7 +59,7 @@ public class RotateActivity extends BaseEditActivity {
         tvRotation.setText("Rotation: " + rotation + "°");
     }
 
-    private void applyRealTimePreview() {
+    protected void applyRealTimePreview() {
         Toast.makeText(this, "Preview: Rotate " + rotation + "°", Toast.LENGTH_SHORT).show();
         // Actual implementation would rotate video preview using FFmpeg/OpenGL
     }
