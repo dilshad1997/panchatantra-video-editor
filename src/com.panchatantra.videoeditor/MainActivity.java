@@ -45,7 +45,7 @@ public class MainActivity extends AppCompatActivity {
     
     // Control buttons
     private ImageButton btnBack;
-    private Button btnSave;  // Changed from ImageButton to Button
+    private Button btnSave;
     private ImageButton btnRewind, btnPlayPause, btnFastForward;
     private ImageButton btnHome, btnExport, btnShare;
     
@@ -59,7 +59,14 @@ public class MainActivity extends AppCompatActivity {
         
         initViews();
         setupClickListeners();
-        loadDefaultVideo();
+        
+        // Get video path from intent
+        String videoPath = getIntent().getStringExtra(EXTRA_VIDEO_PATH);
+        if (videoPath != null) {
+            loadVideo(videoPath);
+        } else {
+            loadDefaultVideo();
+        }
     }
 
     private void initViews() {
@@ -71,7 +78,7 @@ public class MainActivity extends AppCompatActivity {
         
         // Top bar buttons
         btnBack = findViewById(R.id.btnBack);
-        btnSave = findViewById(R.id.btnSave);  // Now correctly casting to Button
+        btnSave = findViewById(R.id.btnSave);
         
         // Video control buttons
         btnRewind = findViewById(R.id.btnRewind);
@@ -100,7 +107,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupClickListeners() {
         // Top bar
-        btnBack.setOnClickListener(v -> onBackPressed());
+        btnBack.setOnClickListener(v -> {
+            Intent intent = new Intent(this, VideoSelectionActivity.class);
+            startActivity(intent);
+            finish();
+        });
         btnSave.setOnClickListener(v -> saveVideo());
         
         // Video controls
@@ -155,9 +166,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadDefaultVideo() {
-        // Load a default video or prompt user to select one
-        // For now, we'll show a placeholder
+        // If no video is provided, show placeholder
         tvTimeStamp.setText("[ 00:00 / 00:00 ]");
+        Toast.makeText(this, "Please select a video to start editing", Toast.LENGTH_SHORT).show();
     }
 
     private void loadVideo(String videoPath) {
@@ -177,6 +188,11 @@ public class MainActivity extends AppCompatActivity {
                 isPlaying = false;
                 playIcon.setVisibility(View.VISIBLE);
                 btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+            });
+            
+            videoView.setOnErrorListener((mp, what, extra) -> {
+                Toast.makeText(this, "Error loading video", Toast.LENGTH_SHORT).show();
+                return false;
             });
         }
     }
@@ -200,14 +216,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void rewindVideo() {
-        if (videoView.isPlaying()) {
+        if (videoView != null && currentVideoPath != null) {
             int currentPos = videoView.getCurrentPosition();
             videoView.seekTo(Math.max(0, currentPos - 10000)); // Rewind 10 seconds
         }
     }
 
     private void fastForwardVideo() {
-        if (videoView.isPlaying()) {
+        if (videoView != null && currentVideoPath != null) {
             int currentPos = videoView.getCurrentPosition();
             int duration = videoView.getDuration();
             videoView.seekTo(Math.min(duration, currentPos + 10000)); // Forward 10 seconds
@@ -230,13 +246,13 @@ public class MainActivity extends AppCompatActivity {
                 retriever.release();
             } catch (Exception e) {
                 e.printStackTrace();
+                tvTimeStamp.setText("[ 00:00 / 00:00 ]");
             }
         }
     }
 
     private void generateThumbnails() {
         // Generate video thumbnails and add to thumbnailContainer
-        // This is a placeholder implementation
         thumbnailContainer.removeAllViews();
         
         for (int i = 0; i < 10; i++) {
@@ -266,8 +282,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void goToHome() {
-        // Navigate to home or video selection
-        Toast.makeText(this, "Going to home", Toast.LENGTH_SHORT).show();
+        // Navigate back to video selection
+        Intent intent = new Intent(this, VideoSelectionActivity.class);
+        startActivity(intent);
+        finish();
     }
 
     private void exportVideo() {
@@ -288,5 +306,12 @@ public class MainActivity extends AppCompatActivity {
         } else {
             Toast.makeText(this, "No video to share", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    @Override
+    public void onBackPressed() {
+        Intent intent = new Intent(this, VideoSelectionActivity.class);
+        startActivity(intent);
+        finish();
     }
 }
