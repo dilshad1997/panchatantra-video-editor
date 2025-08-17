@@ -49,6 +49,6 @@ public class RecordActivity extends BaseEditActivity {
     @Override
     protected void applyChanges() {
         showToast("Adding recorded audio to video");
-        returnResult();
+        returnResult("Success");
     }
 }
