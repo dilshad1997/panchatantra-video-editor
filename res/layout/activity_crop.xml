@@ -178,15 +178,3 @@
     </LinearLayout>
 
 </LinearLayout>
-
-        <Button
-            android:id="@+id/btnApply"
-            android:layout_width="0dp"
-            android:layout_height="50dp"
-            android:layout_weight="1"
-            android:layout_marginLeft="10dp"
-            android:background="@drawable/save_button_bg"
-            android:text="APPLY STICKER"
-            android:textColor="#FFFFFF" />
-    </LinearLayout>
-</LinearLayout>
