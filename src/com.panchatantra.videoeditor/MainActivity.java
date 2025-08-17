@@ -44,7 +44,8 @@ public class MainActivity extends AppCompatActivity {
     private Button btnRecord, btnRotate, btnFlip, btnCrop;
     
     // Control buttons
-    private ImageButton btnBack, btnSave;
+    private ImageButton btnBack;
+    private Button btnSave;  // Changed from ImageButton to Button
     private ImageButton btnRewind, btnPlayPause, btnFastForward;
     private ImageButton btnHome, btnExport, btnShare;
     
@@ -70,7 +71,7 @@ public class MainActivity extends AppCompatActivity {
         
         // Top bar buttons
         btnBack = findViewById(R.id.btnBack);
-        btnSave = findViewById(R.id.btnSave);
+        btnSave = findViewById(R.id.btnSave);  // Now correctly casting to Button
         
         // Video control buttons
         btnRewind = findViewById(R.id.btnRewind);
