@@ -3,47 +3,29 @@ package com.panchatantra.videoeditor.fragments;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.VideoView;
-import android.widget.Toast;
-
-import androidx.appcompat.app.AppCompatActivity;
 
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
-public class TrimActivity extends AppCompatActivity {
+public class TrimActivity extends BaseEditActivity {
 
-    private VideoView videoView;
     private SeekBar seekBarStart, seekBarEnd;
     private TextView tvStartTime, tvEndTime, tvDuration;
     private Button btnApply, btnReset;
-    private ImageButton btnBack, btnPlayPause;
-    
-    private String videoPath;
     private int videoDuration = 0;
     private int startTime = 0;
     private int endTime = 0;
-    private boolean isPlaying = false;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_trim);
-        
-        initViews();
-        getVideoPath();
-        setupVideo();
-        setupSeekBars();
-        setupClickListeners();
+    protected int getLayoutResId() {
+        return R.layout.activity_trim;
     }
 
-    private void initViews() {
-        videoView = findViewById(R.id.videoView);
+    @Override
+    protected void initSpecificViews() {
         seekBarStart = findViewById(R.id.seekBarStart);
         seekBarEnd = findViewById(R.id.seekBarEnd);
         tvStartTime = findViewById(R.id.tvStartTime);
@@ -51,65 +33,39 @@ public class TrimActivity extends AppCompatActivity {
         tvDuration = findViewById(R.id.tvDuration);
         btnApply = findViewById(R.id.btnApply);
         btnReset = findViewById(R.id.btnReset);
-        btnBack = findViewById(R.id.btnBack);
-        btnPlayPause = findViewById(R.id.btnPlayPause);
+
+        setupSeekBars();
     }
 
-    private void getVideoPath() {
-        Intent intent = getIntent();
-        videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
-        
-        if (videoPath == null) {
-            Toast.makeText(this, "No video selected", Toast.LENGTH_SHORT).show();
-            finish();
-        }
+    @Override
+    protected void onVideoPrepared() {
+        videoDuration = videoView.getDuration();
+        endTime = videoDuration;
+        seekBarStart.setMax(videoDuration);
+        seekBarEnd.setMax(videoDuration);
+        seekBarEnd.setProgress(videoDuration);
+        updateTimeLabels();
     }
 
-    private void setupVideo() {
-        if (videoPath != null) {
-            Uri videoUri = Uri.parse(videoPath);
-            videoView.setVideoURI(videoUri);
-            
-            videoView.setOnPreparedListener(mp -> {
-                videoDuration = videoView.getDuration();
-                endTime = videoDuration;
-                
-                tvDuration.setText("Duration: " + formatTime(videoDuration));
-                tvStartTime.setText("Start: " + formatTime(startTime));
-                tvEndTime.setText("End: " + formatTime(endTime));
-                
-                seekBarStart.setMax(videoDuration);
-                seekBarEnd.setMax(videoDuration);
-                seekBarEnd.setProgress(videoDuration);
-            });
-            
-            videoView.setOnCompletionListener(mp -> {
-                isPlaying = false;
-                btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
-            });
-        }
-    }
-
-    private void setupSeekBars() {
+    @Override
+    protected void setupSpecificListeners() {
         seekBarStart.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (fromUser) {
                     startTime = progress;
-                    if (startTime >= endTime) {
-                        startTime = Math.max(0, endTime - 1000);
-                        seekBarStart.setProgress(startTime);
-                    }
-                    tvStartTime.setText("Start: " + formatTime(startTime));
+                    updateTimeLabels();
                     videoView.seekTo(startTime);
                 }
             }
 
             @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
 
             @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
         });
 
         seekBarEnd.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -117,70 +73,59 @@ public class TrimActivity extends AppCompatActivity {
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (fromUser) {
                     endTime = progress;
-                    if (endTime <= startTime) {
-                        endTime = Math.min(videoDuration, startTime + 1000);
-                        seekBarEnd.setProgress(endTime);
-                    }
-                    tvEndTime.setText("End: " + formatTime(endTime));
+                    updateTimeLabels();
                 }
             }
 
             @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
 
             @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
         });
-    }
 
-    private void setupClickListeners() {
-        btnBack.setOnClickListener(v -> onBackPressed());
-        
-        btnPlayPause.setOnClickListener(v -> togglePlayPause());
-        
+        btnApply.setOnClickListener(v -> applyChanges());
         btnReset.setOnClickListener(v -> resetTrim());
-        
-        btnApply.setOnClickListener(v -> applyTrim());
     }
 
-    private void togglePlayPause() {
-        if (isPlaying) {
-            videoView.pause();
-            btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
-        } else {
-            videoView.start();
-            btnPlayPause.setImageResource(R.drawable.ic_pause);
+    private void setupSeekBars() {
+        // Set max values after video is prepared
+        if (videoDuration > 0) {
+            seekBarStart.setMax(videoDuration);
+            seekBarEnd.setMax(videoDuration);
+            seekBarEnd.setProgress(videoDuration);
         }
-        isPlaying = !isPlaying;
+        updateTimeLabels();
+    }
+
+    private void updateTimeLabels() {
+        tvStartTime.setText("Start: " + formatTime(startTime));
+        tvEndTime.setText("End: " + formatTime(endTime));
+        tvDuration.setText("Duration: " + formatTime(endTime - startTime));
     }
 
     private void resetTrim() {
         startTime = 0;
         endTime = videoDuration;
-        
-        seekBarStart.setProgress(startTime);
-        seekBarEnd.setProgress(endTime);
-        
-        tvStartTime.setText("Start: " + formatTime(startTime));
-        tvEndTime.setText("End: " + formatTime(endTime));
-        
-        videoView.seekTo(startTime);
+        seekBarStart.setProgress(0);
+        seekBarEnd.setProgress(videoDuration);
+        updateTimeLabels();
+        videoView.seekTo(0);
     }
 
-    private void applyTrim() {
+    @Override
+    protected void applyChanges() {
         if (startTime >= endTime) {
-            Toast.makeText(this, "Invalid trim range", Toast.LENGTH_SHORT).show();
+            showToast("Invalid trim range");
             return;
         }
-        
-        // Here you would implement actual video trimming
-        // For now, we'll simulate the process
-        Toast.makeText(this, "Trimming video from " + formatTime(startTime) + 
-                      " to " + formatTime(endTime), Toast.LENGTH_LONG).show();
-        
-        // Return the result to MainActivity
+
+        showToast("Trimming video from " + formatTime(startTime) + " to " + formatTime(endTime));
+
         Intent resultIntent = new Intent();
-        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath); // In real implementation, this would be the trimmed video path
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
         resultIntent.putExtra("start_time", startTime);
         resultIntent.putExtra("end_time", endTime);
         setResult(RESULT_OK, resultIntent);
