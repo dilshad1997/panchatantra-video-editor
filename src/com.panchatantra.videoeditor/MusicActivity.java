@@ -28,7 +28,6 @@ public class MusicActivity extends BaseEditActivity {
     private ImageButton btnBack, btnPlayPause;
     private LinearLayout musicListContainer;
     
-    private String videoPath;
     private String selectedMusicPath;
     private MediaPlayer musicPlayer;
     private boolean isPlaying = false;
@@ -63,8 +62,8 @@ public class MusicActivity extends BaseEditActivity {
         setupClickListeners();
     }
 
-    @Override
-    protected void getVideoPath() {
+    private void getVideoPath() {
+        // No @Override needed as it's already implemented in BaseEditActivity
         Intent intent = getIntent();
         videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
         
@@ -147,7 +146,7 @@ public class MusicActivity extends BaseEditActivity {
                 musicPlayer.release();
             }
             // Placeholder: Actual music file path needed
-            Toast.makeText(this, "Previewing: " + music.getName(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Previewing: " + music.getName() + " with volume: " + currentVolume + "%", Toast.LENGTH_SHORT).show();
             applyRealTimePreview();
         } catch (Exception e) {
             Toast.makeText(this, "Error playing music: " + e.getMessage(), Toast.LENGTH_LONG).show();
@@ -171,8 +170,13 @@ public class MusicActivity extends BaseEditActivity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == 200 && resultCode == RESULT_OK && data != null) {
             selectedMusicPath = data.getData().toString();
-            tvSelectedMusic.setText("Selected: Custom Music");
-            applyRealTimePreview();
+            try {
+                getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                tvSelectedMusic.setText("Selected: Custom Music");
+                applyRealTimePreview();
+            } catch (Exception e) {
+                Toast.makeText(this, "Error selecting music: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
         }
     }
 

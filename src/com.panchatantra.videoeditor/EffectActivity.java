@@ -140,7 +140,7 @@ public class EffectActivity extends BaseEditActivity {
     @Override
     protected void applyChanges() {
         String outputPath = getExternalFilesDir(null) + "/effected_video_" + System.currentTimeMillis() + ".mp4";
-        String ffmpegCommand = getEffectFFmpegCommand(selectedEffect, effectValue);
+        String ffmpegCommand = getEffectFFmpegCommand(selectedEffect, effectValue, outputPath);
 
         // Placeholder for FFmpeg execution
         showToast("Applying " + selectedEffect + " effect with " + effectValue + "% intensity");
@@ -151,7 +151,7 @@ public class EffectActivity extends BaseEditActivity {
         finish();
     }
 
-    private String getEffectFFmpegCommand(String effectName, int intensity) {
+    private String getEffectFFmpegCommand(String effectName, int intensity, String outputPath) {
         String filterCommand;
         float value = intensity / 100.0f;
         switch (effectName) {

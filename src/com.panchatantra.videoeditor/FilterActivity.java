@@ -1,9 +1,11 @@
 package com.panchatantra.videoeditor.fragments;
 
 import android.content.Intent;
+import android.os.Bundle;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.view.View;
 
 import com.panchatantra.videoeditor.MainActivity;
@@ -103,7 +105,7 @@ public class FilterActivity extends BaseEditActivity {
     @Override
     protected void applyChanges() {
         String outputPath = getExternalFilesDir(null) + "/filtered_video_" + System.currentTimeMillis() + ".mp4";
-        String ffmpegCommand = getFilterFFmpegCommand(selectedFilter);
+        String ffmpegCommand = getFilterFFmpegCommand(selectedFilter, outputPath);
 
         // Placeholder for FFmpeg execution
         showToast("Applying " + selectedFilter + " filter to video");
@@ -114,7 +116,7 @@ public class FilterActivity extends BaseEditActivity {
         finish();
     }
 
-    private String getFilterFFmpegCommand(String filterName) {
+    private String getFilterFFmpegCommand(String filterName, String outputPath) {
         String filterCommand;
         switch (filterName) {
             case "Vintage": filterCommand = "curves=vintage"; break;
@@ -127,7 +129,6 @@ public class FilterActivity extends BaseEditActivity {
             case "Vivid": filterCommand = "eq=contrast=1.2:saturation=1.5"; break;
             default: filterCommand = "null"; // Original
         }
-        return String.format("-i %s -vf %s %s", videoPath, filterCommand, 
-                            getExternalFilesDir(null) + "/filtered_video_" + System.currentTimeMillis() + ".mp4");
+        return String.format("-i %s -vf %s %s", videoPath, filterCommand, outputPath);
     }
 }
