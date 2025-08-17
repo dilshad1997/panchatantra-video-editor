@@ -120,8 +120,9 @@ public class EnhanceActivity extends BaseEditActivity {
 
     private void setupVideoPlayer() {
         // Initialize video player with the video URI
-        if (getVideoUri() != null) {
-            videoView.setVideoURI(getVideoUri());
+        if (getVideoPath() != null) {
+            android.net.Uri videoUri = android.net.Uri.parse(getVideoPath());
+            videoView.setVideoURI(videoUri);
             videoView.setOnPreparedListener(mediaPlayer -> {
                 mediaPlayer.setLooping(true);
                 // Auto-start video preview
@@ -135,7 +136,8 @@ public class EnhanceActivity extends BaseEditActivity {
         }
     }
 
-    private void togglePlayPause() {
+    @Override
+    protected void togglePlayPause() {
         if (videoView.isPlaying()) {
             videoView.pause();
             updatePlayPauseButton(false);
