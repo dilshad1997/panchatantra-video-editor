@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Internal storage -->
+    <files-path 
+        name="files" 
+        path="." />
+    
+    <!-- Cache directory -->
+    <cache-path 
+        name="cache" 
+        path="." />
+    
+    <!-- External storage -->
+    <external-path 
+        name="external" 
+        path="." />
+    
+    <!-- External files directory -->
+    <external-files-path 
+        name="external_files" 
+        path="." />
+    
+    <!-- External cache directory -->
+    <external-cache-path 
+        name="external_cache" 
+        path="." />
+    
+    <!-- Media directory for videos -->
+    <external-path 
+        name="media" 
+        path="." />
+        
+    <!-- Downloads directory -->
+    <external-path 
+        name="downloads" 
+        path="Download" />
+        
+    <!-- Movies directory -->
+    <external-path 
+        name="movies" 
+        path="Movies" />
+        
+    <!-- DCIM directory for camera videos -->
+    <external-path 
+        name="dcim" 
+        path="DCIM" />
+</paths>
