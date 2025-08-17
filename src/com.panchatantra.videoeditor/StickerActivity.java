@@ -57,7 +57,7 @@ public class StickerActivity extends BaseEditActivity {
         tvSelectedSticker.setText("Selected: " + selectedSticker);
     }
 
-    private void applyRealTimePreview() {
+    protected void applyRealTimePreview() {
         Toast.makeText(this, "Preview: Sticker " + selectedSticker, Toast.LENGTH_SHORT).show();
         // Actual implementation would overlay sticker on video using FFmpeg/OpenGL
     }

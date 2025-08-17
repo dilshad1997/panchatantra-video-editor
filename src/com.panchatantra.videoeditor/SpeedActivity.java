@@ -160,7 +160,7 @@ public class SpeedActivity extends BaseEditActivity {
         applyRealTimePreview();
     }
 
-    private void applyRealTimePreview() {
+    protected void applyRealTimePreview() {
         Toast.makeText(this, "Preview: Speed " + String.format("%.2fx", speedMultiplier), Toast.LENGTH_SHORT).show();
         // Actual implementation would adjust video playback speed using FFmpeg/OpenGL
     }

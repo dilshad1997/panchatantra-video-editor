@@ -55,7 +55,7 @@ public class FlipActivity extends BaseEditActivity {
         tvFlipStatus.setText(status);
     }
 
-    private void applyRealTimePreview() {
+    protected void applyRealTimePreview() {
         String status = horizontalFlip ? "Horizontal" : "";
         status += verticalFlip ? (status.isEmpty() ? "Vertical" : " + Vertical") : "";
         status = status.isEmpty() ? "None" : status;

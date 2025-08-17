@@ -165,7 +165,7 @@ public class TrimActivity extends BaseEditActivity {
         applyRealTimePreview();
     }
 
-    private void applyRealTimePreview() {
+    protected void applyRealTimePreview() {
         videoView.seekTo(startTime);
         Toast.makeText(this, "Preview: Trim from " + formatTime(startTime) + " to " + formatTime(endTime), Toast.LENGTH_SHORT).show();
         // Actual implementation would use FFmpeg or OpenGL for real-time preview

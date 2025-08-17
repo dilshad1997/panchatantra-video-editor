@@ -190,7 +190,7 @@ public class MusicActivity extends BaseEditActivity {
         applyRealTimePreview();
     }
 
-    private void applyRealTimePreview() {
+    protected void applyRealTimePreview() {
         String status = selectedMusicPath == null ? "No music" : "Selected music";
         Toast.makeText(this, "Preview: " + status + ", Volume: " + currentVolume + "%", Toast.LENGTH_SHORT).show();
         // Actual implementation would mix audio with video for preview using FFmpeg/OpenGL
