@@ -2,76 +2,75 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.panchatantra.videoeditor">
 
-    <!-- Audio Recording Permission (Always Required) -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    
-    <!-- Storage Permissions for Android 12 and below -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" 
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" 
-        android:maxSdkVersion="29" />
-    
-    <!-- New Media Permissions for Android 13+ -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    
-    <!-- Optional: For video recording -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.CAMERA" />
-    
-    <!-- Network Permissions -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/panchatantra_logo"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/AppTheme"
-        android:requestLegacyExternalStorage="true">
+        android:theme="@style/AppTheme">
         
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="portrait"
-            android:launchMode="singleTop">
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".fragments.TrimActivity"
+            android:screenOrientation="portrait" />
         
         <activity
-            android:name=".VideoEditorActivity"
+            android:name=".fragments.MusicActivity"
             android:screenOrientation="portrait" />
-            
+        
         <activity
-            android:name=".VoiceOverActivity"
+            android:name=".fragments.FilterActivity"
             android:screenOrientation="portrait" />
-            
-            
-        <activity android:name=".MergeActivity" />
-<activity android:name=".TrimActivity" />
-<activity android:name=".FilterActivity" />
-<activity android:name=".SpeedControlActivity" />
-<activity android:name=".RotateActivity" />  
-<activity android:name=".TextOverlayActivity" />
-<activity android:name=".CropActivity" />
-            
-            
-            
-            
-        <!-- Add inside <application> tag -->
-<provider
-    android:name="androidx.core.content.FileProvider"
-    android:authorities="${applicationId}.provider"
-    android:exported="false"
-    android:grantUriPermissions="true">
-    <meta-data
-        android:name="android.support.FILE_PROVIDER_PATHS"
-        android:resource="@xml/file_paths" />
-</provider>
-    
-            
+        
+        <activity
+            android:name=".fragments.EffectActivity"
+            android:screenOrientation="portrait" />
+        
+        <activity
+            android:name=".fragments.TextActivity"
+            android:screenOrientation="portrait" />
+        
+        <activity
+            android:name=".fragments.StickerActivity"
+            android:screenOrientation="portrait" />
+        
+        <activity
+            android:name=".fragments.SpeedActivity"
+            android:screenOrientation="portrait" />
+        
+        <activity
+            android:name=".fragments.EnhanceActivity"
+            android:screenOrientation="portrait" />
+        
+        <activity
+            android:name=".fragments.RecordActivity"
+            android:screenOrientation="portrait" />
+        
+        <activity
+            android:name=".fragments.RotateActivity"
+            android:screenOrientation="portrait" />
+        
+        <activity
+            android:name=".fragments.FlipActivity"
+            android:screenOrientation="portrait" />
+        
+        <activity
+            android:name=".fragments.CropActivity"
+            android:screenOrientation="portrait" />
+
     </application>
+
 </manifest>
