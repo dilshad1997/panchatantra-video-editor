@@ -1,5 +1,9 @@
 package com.panchatantra.videoeditor.fragments;
 
+
+
+
+import android.util.Log;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Intent;
