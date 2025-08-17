@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.Log;
 import android.widget.ImageButton;
 import android.widget.Toast;
@@ -29,6 +30,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     protected String videoPath;
     protected boolean isPlaying = false;
     private static final int REQUEST_STORAGE_PERMISSION = 100;
+    private static final int REQUEST_PERMISSION_SETTING = 101;
     private static final String TAG = "BaseEditActivity";
 
     @Override
@@ -63,7 +65,16 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         }
 
         if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
+            if (ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
+                showToast("Storage permission is required to access videos.");
+                ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
+            } else {
+                // User previously denied with "Don't ask again"
+                showToast("Please enable storage permission in app settings.");
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivityForResult(intent, REQUEST_PERMISSION_SETTING);
+            }
         } else {
             // Permission granted, proceed with video setup
             getVideoPath();
@@ -71,6 +82,14 @@ public abstract class BaseEditActivity extends AppCompatActivity {
             setupBaseClickListeners();
             initSpecificViews();
             setupSpecificListeners();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PERMISSION_SETTING) {
+            checkStoragePermission(); // Re-check permission after returning from settings
         }
     }
 
@@ -103,11 +122,14 @@ public abstract class BaseEditActivity extends AppCompatActivity {
             return;
         }
 
-        // Validate file existence and accessibility
-        File videoFile = new File(videoPath);
-        if (!videoFile.exists() || !videoFile.canRead()) {
-            Log.e(TAG, "Video file does not exist or is not readable: " + videoPath);
-            showToast("Cannot access video file");
+        // Validate Uri
+        try {
+            Uri videoUri = Uri.parse(videoPath);
+            // Take persistable URI permission if needed
+            getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Exception e) {
+            Log.e(TAG, "Invalid video URI: " + e.getMessage());
+            showToast("Invalid video path");
             finish();
         }
     }

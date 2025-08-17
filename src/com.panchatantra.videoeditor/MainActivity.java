@@ -1,19 +1,28 @@
 package com.panchatantra.videoeditor;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.VideoView;
 import android.widget.Toast;
+import android.widget.VideoView;
+import android.media.MediaPlayer;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 import com.panchatantra.videoeditor.fragments.TrimActivity;
 import com.panchatantra.videoeditor.fragments.MusicActivity;
@@ -32,6 +41,10 @@ public class MainActivity extends AppCompatActivity {
 
     public static final int REQUEST_EDIT_VIDEO = 100;
     public static final String EXTRA_VIDEO_PATH = "video_path";
+    private static final int VIDEO_PICK_REQUEST = 101;
+    private static final int REQUEST_STORAGE_PERMISSION = 100;
+    private static final int REQUEST_PERMISSION_SETTING = 101;
+    private static final String TAG = "MainActivity";
     
     private VideoView videoView;
     private ImageView playIcon;
@@ -48,6 +61,9 @@ public class MainActivity extends AppCompatActivity {
     private Button btnSave;
     private ImageButton btnRewind, btnPlayPause, btnFastForward;
     private ImageButton btnHome, btnExport, btnShare;
+    
+    // Added button for video selection
+    private Button btnPickVideo;
     
     private String currentVideoPath;
     private boolean isPlaying = false;
@@ -70,7 +86,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void initViews() {
-        // Video components
+        // Original initialization
         videoView = findViewById(R.id.videoView);
         playIcon = findViewById(R.id.playIcon);
         tvTimeStamp = findViewById(R.id.tvTimeStamp);
@@ -103,10 +119,13 @@ public class MainActivity extends AppCompatActivity {
         btnHome = findViewById(R.id.btnHome);
         btnExport = findViewById(R.id.btnExport);
         btnShare = findViewById(R.id.btnShare);
+        
+        // Added initialization
+        btnPickVideo = findViewById(R.id.btnPickVideo);
     }
 
     private void setupClickListeners() {
-        // Top bar
+        // Original click listeners
         btnBack.setOnClickListener(v -> {
             Intent intent = new Intent(this, VideoSelectionActivity.class);
             startActivity(intent);
@@ -138,6 +157,75 @@ public class MainActivity extends AppCompatActivity {
         btnHome.setOnClickListener(v -> goToHome());
         btnExport.setOnClickListener(v -> exportVideo());
         btnShare.setOnClickListener(v -> shareVideo());
+        
+        // Added click listener
+        btnPickVideo.setOnClickListener(v -> checkStoragePermission());
+    }
+
+    private void checkStoragePermission() {
+        String permission;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permission = Manifest.permission.READ_MEDIA_VIDEO;
+        } else {
+            permission = Manifest.permission.READ_EXTERNAL_STORAGE;
+        }
+
+        if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+            if (ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
+                Toast.makeText(this, "Storage permission is required to select videos.", Toast.LENGTH_SHORT).show();
+                ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
+            } else {
+                Toast.makeText(this, "Please enable storage permission in app settings.", Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivityForResult(intent, REQUEST_PERMISSION_SETTING);
+            }
+        } else {
+            pickVideo();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_STORAGE_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                pickVideo();
+            } else {
+                Toast.makeText(this, "Storage permission denied. Cannot select video.", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        
+        if (requestCode == REQUEST_EDIT_VIDEO && resultCode == RESULT_OK) {
+            if (data != null && data.hasExtra(EXTRA_VIDEO_PATH)) {
+                String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
+                loadVideo(editedVideoPath);
+                Toast.makeText(this, "Video edited successfully", Toast.LENGTH_SHORT).show();
+            }
+        } else if (requestCode == VIDEO_PICK_REQUEST && resultCode == RESULT_OK && data != null) {
+            Uri videoUri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                currentVideoPath = videoUri.toString();
+                loadVideo(currentVideoPath);
+            } catch (Exception e) {
+                Log.e(TAG, "Error handling video URI: " + e.getMessage());
+                Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        } else if (requestCode == REQUEST_PERMISSION_SETTING) {
+            checkStoragePermission();
+        }
+    }
+
+    private void pickVideo() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("video/*");
+        startActivityForResult(intent, VIDEO_PICK_REQUEST);
     }
 
     private void openEditingActivity(Class<?> activityClass, String toolName) {
@@ -152,21 +240,8 @@ public class MainActivity extends AppCompatActivity {
         startActivityForResult(intent, REQUEST_EDIT_VIDEO);
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        
-        if (requestCode == REQUEST_EDIT_VIDEO && resultCode == RESULT_OK) {
-            if (data != null && data.hasExtra(EXTRA_VIDEO_PATH)) {
-                String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
-                loadVideo(editedVideoPath);
-                Toast.makeText(this, "Video edited successfully", Toast.LENGTH_SHORT).show();
-            }
-        }
-    }
-
     private void loadDefaultVideo() {
-        // If no video is provided, show placeholder
+        // Original method
         tvTimeStamp.setText("[ 00:00 / 00:00 ]");
         Toast.makeText(this, "Please select a video to start editing", Toast.LENGTH_SHORT).show();
     }
@@ -175,29 +250,53 @@ public class MainActivity extends AppCompatActivity {
         currentVideoPath = videoPath;
         
         if (videoPath != null) {
-            Uri videoUri = Uri.parse(videoPath);
-            videoView.setVideoURI(videoUri);
-            
-            videoView.setOnPreparedListener(mp -> {
-                playIcon.setVisibility(View.VISIBLE);
-                updateVideoInfo();
-                generateThumbnails();
-            });
-            
-            videoView.setOnCompletionListener(mp -> {
-                isPlaying = false;
-                playIcon.setVisibility(View.VISIBLE);
-                btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
-            });
-            
-            videoView.setOnErrorListener((mp, what, extra) -> {
-                Toast.makeText(this, "Error loading video", Toast.LENGTH_SHORT).show();
-                return false;
-            });
+            try {
+                Uri videoUri = Uri.parse(videoPath);
+                videoView.setVideoURI(videoUri);
+                
+                videoView.setOnPreparedListener(mp -> {
+                    mp.setLooping(true); // Added for looping
+                    playIcon.setVisibility(View.VISIBLE);
+                    updateVideoInfo();
+                    generateThumbnails();
+                    // Auto-start video
+                    videoView.start();
+                    isPlaying = true;
+                    btnPlayPause.setImageResource(R.drawable.ic_pause);
+                    playIcon.setVisibility(View.GONE);
+                });
+                
+                videoView.setOnCompletionListener(mp -> {
+                    isPlaying = false;
+                    playIcon.setVisibility(View.VISIBLE);
+                    btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+                });
+                
+                videoView.setOnErrorListener((mp, what, extra) -> {
+                    String errorMessage;
+                    switch (what) {
+                        case MediaPlayer.MEDIA_ERROR_UNKNOWN:
+                            errorMessage = "Unknown error occurred while playing video";
+                            break;
+                        case MediaPlayer.MEDIA_ERROR_SERVER_DIED:
+                            errorMessage = "Media server died";
+                            break;
+                        default:
+                            errorMessage = "Cannot play this video. Error code: " + what + ", Extra: " + extra;
+                    }
+                    Log.e(TAG, "VideoView error: " + errorMessage);
+                    Toast.makeText(this, errorMessage, Toast.LENGTH_SHORT).show();
+                    return true;
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "Exception loading video: " + e.getMessage());
+                Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
     private void togglePlayPause() {
+        // Original method
         if (currentVideoPath == null) {
             Toast.makeText(this, "No video loaded", Toast.LENGTH_SHORT).show();
             return;
@@ -216,6 +315,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void rewindVideo() {
+        // Original method
         if (videoView != null && currentVideoPath != null) {
             int currentPos = videoView.getCurrentPosition();
             videoView.seekTo(Math.max(0, currentPos - 10000)); // Rewind 10 seconds
@@ -223,6 +323,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void fastForwardVideo() {
+        // Original method
         if (videoView != null && currentVideoPath != null) {
             int currentPos = videoView.getCurrentPosition();
             int duration = videoView.getDuration();
@@ -231,6 +332,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateVideoInfo() {
+        // Original method
         if (currentVideoPath != null) {
             try {
                 MediaMetadataRetriever retriever = new MediaMetadataRetriever();
@@ -252,7 +354,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void generateThumbnails() {
-        // Generate video thumbnails and add to thumbnailContainer
+        // Original method
         thumbnailContainer.removeAllViews();
         
         for (int i = 0; i < 10; i++) {
@@ -267,6 +369,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String formatTime(long milliseconds) {
+        // Original method
         int seconds = (int) (milliseconds / 1000);
         int minutes = seconds / 60;
         seconds = seconds % 60;
@@ -274,6 +377,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void saveVideo() {
+        // Original method
         if (currentVideoPath != null) {
             Toast.makeText(this, "Video saved successfully", Toast.LENGTH_SHORT).show();
         } else {
@@ -282,13 +386,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void goToHome() {
-        // Navigate back to video selection
+        // Original method
         Intent intent = new Intent(this, VideoSelectionActivity.class);
         startActivity(intent);
         finish();
     }
 
     private void exportVideo() {
+        // Original method
         if (currentVideoPath != null) {
             Toast.makeText(this, "Exporting video...", Toast.LENGTH_SHORT).show();
             // Implement video export functionality
@@ -298,6 +403,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void shareVideo() {
+        // Original method
         if (currentVideoPath != null) {
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType("video/*");
@@ -310,8 +416,28 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        // Original method
         Intent intent = new Intent(this, VideoSelectionActivity.class);
         startActivity(intent);
         finish();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (videoView != null && videoView.isPlaying()) {
+            videoView.pause();
+            isPlaying = false;
+            btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+            playIcon.setVisibility(View.VISIBLE);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (videoView != null && !isPlaying && currentVideoPath != null) {
+            videoView.seekTo(videoView.getCurrentPosition());
+        }
     }
 }

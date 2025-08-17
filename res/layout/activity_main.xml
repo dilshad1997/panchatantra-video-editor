@@ -48,13 +48,26 @@
 
     </LinearLayout>
 
+    <!-- Added Button for Video Selection -->
+    <Button
+        android:id="@+id/btnPickVideo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/topNavBar"
+        android:layout_centerHorizontal="true"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/edit_button_bg"
+        android:text="Select Video"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp" />
+
     <!-- Video Player Area -->
     <RelativeLayout
         android:id="@+id/videoPlayerContainer"
         android:layout_width="match_parent"
         android:layout_height="300dp"
-        android:layout_below="@id/topNavBar"
-        android:layout_marginTop="20dp"
+        android:layout_below="@id/btnPickVideo"
+        android:layout_marginTop="10dp"
         android:layout_marginLeft="20dp"
         android:layout_marginRight="20dp"
         android:background="#2A2A2A">
