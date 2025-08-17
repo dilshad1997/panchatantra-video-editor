@@ -1,13 +1,16 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.widget.VideoView;
 import android.media.MediaPlayer;
 
+import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 public class EnhanceActivity extends BaseEditActivity {
@@ -164,6 +167,7 @@ public class EnhanceActivity extends BaseEditActivity {
             outputPath
         );
 
+        // Placeholder for FFmpeg execution
         showToast("Enhancing video with custom settings");
 
         Intent resultIntent = new Intent();

@@ -93,7 +93,6 @@ public class VideoSelectionActivity extends AppCompatActivity {
             }
         } else {
             loadVideos();
-            // If triggered from btnGallery click, open gallery
             if (btnGallery.isPressed()) {
                 openGallery();
             }
