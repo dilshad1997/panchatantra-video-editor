@@ -67,6 +67,7 @@ public class MainActivity extends AppCompatActivity {
     
     private String currentVideoPath;
     private boolean isPlaying = false;
+    private boolean permissionRequested = false; // Added to track permission request state
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -171,11 +172,12 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
-            if (ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
-                Toast.makeText(this, "Storage permission is required to select videos.", Toast.LENGTH_SHORT).show();
+            if (!permissionRequested && ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
+                permissionRequested = true;
+                Toast.makeText(this, "Storage permission is required to select videos.", Toast.LENGTH_LONG).show();
                 ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
             } else {
-                Toast.makeText(this, "Please enable storage permission in app settings.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Please enable storage permission in app settings to select videos.", Toast.LENGTH_LONG).show();
                 Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                 intent.setData(Uri.parse("package:" + getPackageName()));
                 startActivityForResult(intent, REQUEST_PERMISSION_SETTING);
@@ -189,10 +191,11 @@ public class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_STORAGE_PERMISSION) {
+            permissionRequested = false;
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 pickVideo();
             } else {
-                Toast.makeText(this, "Storage permission denied. Cannot select video.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Storage permission denied. Cannot select video.", Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -215,9 +218,10 @@ public class MainActivity extends AppCompatActivity {
                 loadVideo(currentVideoPath);
             } catch (Exception e) {
                 Log.e(TAG, "Error handling video URI: " + e.getMessage());
-                Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         } else if (requestCode == REQUEST_PERMISSION_SETTING) {
+            permissionRequested = false;
             checkStoragePermission();
         }
     }
@@ -285,12 +289,12 @@ public class MainActivity extends AppCompatActivity {
                             errorMessage = "Cannot play this video. Error code: " + what + ", Extra: " + extra;
                     }
                     Log.e(TAG, "VideoView error: " + errorMessage);
-                    Toast.makeText(this, errorMessage, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
                     return true;
                 });
             } catch (Exception e) {
                 Log.e(TAG, "Exception loading video: " + e.getMessage());
-                Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         }
     }

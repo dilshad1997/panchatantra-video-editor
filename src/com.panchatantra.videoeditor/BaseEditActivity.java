@@ -21,8 +21,6 @@ import androidx.core.content.ContextCompat;
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
-import java.io.File;
-
 public abstract class BaseEditActivity extends AppCompatActivity {
 
     protected VideoView videoView;
@@ -32,6 +30,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     private static final int REQUEST_STORAGE_PERMISSION = 100;
     private static final int REQUEST_PERMISSION_SETTING = 101;
     private static final String TAG = "BaseEditActivity";
+    private boolean permissionRequested = false; // Added to track permission request state
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,12 +64,13 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         }
 
         if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
-            if (ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
-                showToast("Storage permission is required to access videos.");
+            if (!permissionRequested && ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
+                permissionRequested = true;
+                Toast.makeText(this, "Storage permission is required to access videos.", Toast.LENGTH_LONG).show();
                 ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
             } else {
-                // User previously denied with "Don't ask again"
-                showToast("Please enable storage permission in app settings.");
+                // User denied with "Don't ask again" or first-time denial
+                Toast.makeText(this, "Please enable storage permission in app settings to load videos.", Toast.LENGTH_LONG).show();
                 Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                 intent.setData(Uri.parse("package:" + getPackageName()));
                 startActivityForResult(intent, REQUEST_PERMISSION_SETTING);
@@ -89,6 +89,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_PERMISSION_SETTING) {
+            permissionRequested = false; // Reset flag
             checkStoragePermission(); // Re-check permission after returning from settings
         }
     }
@@ -98,6 +99,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_STORAGE_PERMISSION) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                permissionRequested = false;
                 // Permission granted, proceed with video setup
                 getVideoPath();
                 setupVideo();
@@ -105,7 +107,8 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                 initSpecificViews();
                 setupSpecificListeners();
             } else {
-                showToast("Storage permission denied. Cannot load video.");
+                permissionRequested = false;
+                Toast.makeText(this, "Storage permission denied. Cannot load video.", Toast.LENGTH_LONG).show();
                 finish();
             }
         }
@@ -117,7 +120,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
 
         if (videoPath == null) {
             Log.e(TAG, "Video path is null");
-            showToast("No video selected");
+            Toast.makeText(this, "No video selected", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -125,11 +128,10 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         // Validate Uri
         try {
             Uri videoUri = Uri.parse(videoPath);
-            // Take persistable URI permission if needed
             getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
         } catch (Exception e) {
             Log.e(TAG, "Invalid video URI: " + e.getMessage());
-            showToast("Invalid video path");
+            Toast.makeText(this, "Invalid video path", Toast.LENGTH_SHORT).show();
             finish();
         }
     }
@@ -143,7 +145,6 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                 videoView.setOnPreparedListener(mp -> {
                     mp.setLooping(true); // Enable looping for preview
                     onVideoPrepared();
-                    // Auto-start video for better user experience
                     videoView.start();
                     isPlaying = true;
                     btnPlayPause.setImageResource(R.drawable.ic_pause);
@@ -162,7 +163,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                             errorMessage = "Cannot play this video. Error code: " + what + ", Extra: " + extra;
                     }
                     Log.e(TAG, "VideoView error: " + errorMessage);
-                    showToast(errorMessage);
+                    Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
                     finish();
                     return true;
                 });
@@ -175,7 +176,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
 
             } catch (Exception e) {
                 Log.e(TAG, "Exception setting up VideoView: " + e.getMessage());
-                showToast("Failed to load video: " + e.getMessage());
+                Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 finish();
             }
         }
@@ -225,7 +226,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (videoView != null && !isPlaying) {
+        if (videoView != null && !isPlaying && videoPath != null) {
             videoView.seekTo(videoView.getCurrentPosition());
         }
     }
