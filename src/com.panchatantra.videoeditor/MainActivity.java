@@ -51,23 +51,20 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvTimeStamp;
     private LinearLayout thumbnailContainer;
     
-    // Editing buttons
     private Button btnTrim, btnMusic, btnFilter, btnEffect;
     private Button btnText, btnSticker, btnSpeed, btnEnhance;
     private Button btnRecord, btnRotate, btnFlip, btnCrop;
     
-    // Control buttons
     private ImageButton btnBack;
     private Button btnSave;
     private ImageButton btnRewind, btnPlayPause, btnFastForward;
     private ImageButton btnHome, btnExport, btnShare;
     
-    // Added button for video selection
     private Button btnPickVideo;
     
     private String currentVideoPath;
     private boolean isPlaying = false;
-    private boolean permissionRequested = false; // Added to track permission request state
+    private boolean permissionRequested = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,9 +74,9 @@ public class MainActivity extends AppCompatActivity {
         initViews();
         setupClickListeners();
         
-        // Get video path from intent
         String videoPath = getIntent().getStringExtra(EXTRA_VIDEO_PATH);
         if (videoPath != null) {
+            currentVideoPath = videoPath;
             loadVideo(videoPath);
         } else {
             loadDefaultVideo();
@@ -87,22 +84,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void initViews() {
-        // Original initialization
         videoView = findViewById(R.id.videoView);
         playIcon = findViewById(R.id.playIcon);
         tvTimeStamp = findViewById(R.id.tvTimeStamp);
         thumbnailContainer = findViewById(R.id.thumbnailContainer);
-        
-        // Top bar buttons
         btnBack = findViewById(R.id.btnBack);
         btnSave = findViewById(R.id.btnSave);
-        
-        // Video control buttons
         btnRewind = findViewById(R.id.btnRewind);
         btnPlayPause = findViewById(R.id.btnPlayPause);
         btnFastForward = findViewById(R.id.btnFastForward);
-        
-        // Editing buttons
         btnTrim = findViewById(R.id.btnTrim);
         btnMusic = findViewById(R.id.btnMusic);
         btnFilter = findViewById(R.id.btnFilter);
@@ -115,32 +105,24 @@ public class MainActivity extends AppCompatActivity {
         btnRotate = findViewById(R.id.btnRotate);
         btnFlip = findViewById(R.id.btnFlip);
         btnCrop = findViewById(R.id.btnCrop);
-        
-        // Bottom navigation buttons
         btnHome = findViewById(R.id.btnHome);
         btnExport = findViewById(R.id.btnExport);
         btnShare = findViewById(R.id.btnShare);
-        
-        // Added initialization
         btnPickVideo = findViewById(R.id.btnPickVideo);
     }
 
     private void setupClickListeners() {
-        // Original click listeners
         btnBack.setOnClickListener(v -> {
             Intent intent = new Intent(this, VideoSelectionActivity.class);
             startActivity(intent);
             finish();
         });
         btnSave.setOnClickListener(v -> saveVideo());
-        
-        // Video controls
         playIcon.setOnClickListener(v -> togglePlayPause());
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
         btnRewind.setOnClickListener(v -> rewindVideo());
         btnFastForward.setOnClickListener(v -> fastForwardVideo());
         
-        // Editing tools
         btnTrim.setOnClickListener(v -> openEditingActivity(TrimActivity.class, "TRIM"));
         btnMusic.setOnClickListener(v -> openEditingActivity(MusicActivity.class, "MUSIC"));
         btnFilter.setOnClickListener(v -> openEditingActivity(FilterActivity.class, "FILTER"));
@@ -154,22 +136,16 @@ public class MainActivity extends AppCompatActivity {
         btnFlip.setOnClickListener(v -> openEditingActivity(FlipActivity.class, "FLIP"));
         btnCrop.setOnClickListener(v -> openEditingActivity(CropActivity.class, "CROP"));
         
-        // Bottom navigation
         btnHome.setOnClickListener(v -> goToHome());
         btnExport.setOnClickListener(v -> exportVideo());
         btnShare.setOnClickListener(v -> shareVideo());
         
-        // Added click listener
         btnPickVideo.setOnClickListener(v -> checkStoragePermission());
     }
 
     private void checkStoragePermission() {
-        String permission;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permission = Manifest.permission.READ_MEDIA_VIDEO;
-        } else {
-            permission = Manifest.permission.READ_EXTERNAL_STORAGE;
-        }
+        String permission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ?
+                Manifest.permission.READ_MEDIA_VIDEO : Manifest.permission.READ_EXTERNAL_STORAGE;
 
         if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
             if (!permissionRequested && ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
@@ -195,7 +171,10 @@ public class MainActivity extends AppCompatActivity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 pickVideo();
             } else {
-                Toast.makeText(this, "Storage permission denied. Cannot select video.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Storage permission denied. Please enable it in app settings.", Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivityForResult(intent, REQUEST_PERMISSION_SETTING);
             }
         }
     }
@@ -207,6 +186,7 @@ public class MainActivity extends AppCompatActivity {
         if (requestCode == REQUEST_EDIT_VIDEO && resultCode == RESULT_OK) {
             if (data != null && data.hasExtra(EXTRA_VIDEO_PATH)) {
                 String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
+                currentVideoPath = editedVideoPath;
                 loadVideo(editedVideoPath);
                 Toast.makeText(this, "Video edited successfully", Toast.LENGTH_SHORT).show();
             }
@@ -245,7 +225,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadDefaultVideo() {
-        // Original method
         tvTimeStamp.setText("[ 00:00 / 00:00 ]");
         Toast.makeText(this, "Please select a video to start editing", Toast.LENGTH_SHORT).show();
     }
@@ -259,11 +238,10 @@ public class MainActivity extends AppCompatActivity {
                 videoView.setVideoURI(videoUri);
                 
                 videoView.setOnPreparedListener(mp -> {
-                    mp.setLooping(true); // Added for looping
+                    mp.setLooping(true);
                     playIcon.setVisibility(View.VISIBLE);
                     updateVideoInfo();
                     generateThumbnails();
-                    // Auto-start video
                     videoView.start();
                     isPlaying = true;
                     btnPlayPause.setImageResource(R.drawable.ic_pause);
@@ -300,7 +278,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void togglePlayPause() {
-        // Original method
         if (currentVideoPath == null) {
             Toast.makeText(this, "No video loaded", Toast.LENGTH_SHORT).show();
             return;
@@ -319,24 +296,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void rewindVideo() {
-        // Original method
         if (videoView != null && currentVideoPath != null) {
             int currentPos = videoView.getCurrentPosition();
-            videoView.seekTo(Math.max(0, currentPos - 10000)); // Rewind 10 seconds
+            videoView.seekTo(Math.max(0, currentPos - 10000));
         }
     }
 
     private void fastForwardVideo() {
-        // Original method
         if (videoView != null && currentVideoPath != null) {
             int currentPos = videoView.getCurrentPosition();
             int duration = videoView.getDuration();
-            videoView.seekTo(Math.min(duration, currentPos + 10000)); // Forward 10 seconds
+            videoView.seekTo(Math.min(duration, currentPos + 10000));
         }
     }
 
     private void updateVideoInfo() {
-        // Original method
         if (currentVideoPath != null) {
             try {
                 MediaMetadataRetriever retriever = new MediaMetadataRetriever();
@@ -358,7 +332,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void generateThumbnails() {
-        // Original method
         thumbnailContainer.removeAllViews();
         
         for (int i = 0; i < 10; i++) {
@@ -373,7 +346,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String formatTime(long milliseconds) {
-        // Original method
         int seconds = (int) (milliseconds / 1000);
         int minutes = seconds / 60;
         seconds = seconds % 60;
@@ -381,33 +353,36 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void saveVideo() {
-        // Original method
         if (currentVideoPath != null) {
+            String outputPath = getExternalFilesDir(null) + "/saved_video_" + System.currentTimeMillis() + ".mp4";
+            String ffmpegCommand = String.format("-i %s -c copy %s", currentVideoPath, outputPath);
+            // Execute FFmpeg command (placeholder)
             Toast.makeText(this, "Video saved successfully", Toast.LENGTH_SHORT).show();
+            currentVideoPath = outputPath;
         } else {
             Toast.makeText(this, "No video to save", Toast.LENGTH_SHORT).show();
         }
     }
 
     private void goToHome() {
-        // Original method
         Intent intent = new Intent(this, VideoSelectionActivity.class);
         startActivity(intent);
         finish();
     }
 
     private void exportVideo() {
-        // Original method
         if (currentVideoPath != null) {
+            String outputPath = getExternalFilesDir(null) + "/exported_video_" + System.currentTimeMillis() + ".mp4";
+            String ffmpegCommand = String.format("-i %s -c copy %s", currentVideoPath, outputPath);
+            // Execute FFmpeg command (placeholder)
             Toast.makeText(this, "Exporting video...", Toast.LENGTH_SHORT).show();
-            // Implement video export functionality
+            currentVideoPath = outputPath;
         } else {
             Toast.makeText(this, "No video to export", Toast.LENGTH_SHORT).show();
         }
     }
 
     private void shareVideo() {
-        // Original method
         if (currentVideoPath != null) {
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType("video/*");
@@ -420,7 +395,6 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        // Original method
         Intent intent = new Intent(this, VideoSelectionActivity.class);
         startActivity(intent);
         finish();

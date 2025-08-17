@@ -25,36 +25,27 @@ public class EnhanceActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
-        // Video player components (retained from original for compatibility)
         videoView = findViewById(R.id.videoView);
         btnBack = findViewById(R.id.btnBack);
         btnPlayPause = findViewById(R.id.btnPlayPause);
-
-        // Enhancement controls
         brightnessSeekBar = findViewById(R.id.brightnessSeekBar);
         contrastSeekBar = findViewById(R.id.contrastSeekBar);
         saturationSeekBar = findViewById(R.id.saturationSeekBar);
         tvBrightness = findViewById(R.id.tvBrightness);
         tvContrast = findViewById(R.id.tvContrast);
         tvSaturation = findViewById(R.id.tvSaturation);
-
-        // Action buttons
         btnApply = findViewById(R.id.btnApply);
         btnReset = findViewById(R.id.btnReset);
-
+        
         setupSeekBars();
         setupVideoPlayer();
     }
 
     @Override
     protected void setupSpecificListeners() {
-        // Back button
         btnBack.setOnClickListener(v -> finish());
-
-        // Play/Pause button
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
-
-        // Enhancement controls
+        
         brightnessSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -120,16 +111,13 @@ public class EnhanceActivity extends BaseEditActivity {
         brightnessSeekBar.setMax(100);
         contrastSeekBar.setMax(100);
         saturationSeekBar.setMax(100);
-
         brightnessSeekBar.setProgress(brightness);
         contrastSeekBar.setProgress(contrast);
         saturationSeekBar.setProgress(saturation);
-
         updateLabels();
     }
 
     private void setupVideoPlayer() {
-        // Override the onPreparedListener to add looping and auto-start
         videoView.setOnPreparedListener(mp -> {
             mp.setLooping(true);
             videoView.start();
@@ -146,68 +134,55 @@ public class EnhanceActivity extends BaseEditActivity {
     }
 
     private void applyRealTimeFilter() {
-        // Placeholder for real-time filter application
-        showToast("Applying preview: Brightness=" + brightness + ", Contrast=" + contrast + ", Saturation=" + saturation);
-        /*
-        ColorMatrix colorMatrix = new ColorMatrix();
-        float brightnessValue = (brightness - 50) / 50f * 0.5f; // Convert to -0.5 to 0.5 range
-        float contrastValue = contrast / 50f; // Convert to 0 to 2 range
-        float saturationValue = saturation / 50f; // Convert to 0 to 2 range
-        
-        colorMatrix.setSaturation(saturationValue);
-        colorMatrix.setContrast(contrastValue);
-        colorMatrix.setBrightness(brightnessValue);
-        
-        // Apply to video view
-        applyColorMatrixToVideoView(colorMatrix);
-        */
+        Toast.makeText(this, "Preview: Brightness=" + brightness + ", Contrast=" + contrast + ", Saturation=" + saturation, Toast.LENGTH_SHORT).show();
+        // Actual implementation would use OpenGL or FFmpeg for real-time preview
     }
 
     private void resetValues() {
         brightness = 50;
         contrast = 50;
         saturation = 50;
-
         setupSeekBars();
         applyRealTimeFilter();
-
         showToast("Values reset to default");
     }
 
     @Override
     protected void applyChanges() {
-        // Create enhancement parameters
         Bundle enhancementParams = new Bundle();
         enhancementParams.putInt("brightness", brightness);
         enhancementParams.putInt("contrast", contrast);
         enhancementParams.putInt("saturation", saturation);
 
+        String outputPath = getExternalFilesDir(null) + "/enhanced_video_" + System.currentTimeMillis() + ".mp4";
+        String ffmpegCommand = String.format(
+            "-i %s -vf eq=brightness=%f:contrast=%f:saturation=%f %s",
+            videoPath,
+            (brightness - 50) / 100f,
+            contrast / 50f,
+            saturation / 50f,
+            outputPath
+        );
+
         showToast("Enhancing video with custom settings");
 
-        // Start enhancement process
-        processVideoWithEnhancements(enhancementParams);
-
-        returnResult();
+        Intent resultIntent = new Intent();
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
+        setResult(RESULT_OK, resultIntent);
+        finish();
     }
 
     private void processVideoWithEnhancements(Bundle params) {
-        // Implementation for actual video enhancement processing
-        // This would typically involve:
-        // 1. Creating FFmpeg command with color correction filters
-        // 2. Processing the video file
-        // 3. Saving the enhanced video
-        /*
+        String outputPath = getExternalFilesDir(null) + "/enhanced_video_" + System.currentTimeMillis() + ".mp4";
         String ffmpegCommand = String.format(
             "-i %s -vf eq=brightness=%f:contrast=%f:saturation=%f %s",
-            getInputVideoPath(),
+            videoPath,
             (params.getInt("brightness") - 50) / 100f,
             params.getInt("contrast") / 50f,
             params.getInt("saturation") / 50f,
-            getOutputVideoPath()
+            outputPath
         );
-        
-        executeFFmpegCommand(ffmpegCommand);
-        */
+        // Execute FFmpeg command (placeholder)
     }
 
     @Override
@@ -221,6 +196,5 @@ public class EnhanceActivity extends BaseEditActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // Video will be resumed when user taps play button
     }
 }

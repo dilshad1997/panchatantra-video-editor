@@ -5,8 +5,11 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.View;
 import android.widget.ImageButton;
 import android.widget.Toast;
@@ -25,6 +28,9 @@ public class VideoSelectionActivity extends AppCompatActivity {
 
     private static final int REQUEST_PERMISSION = 100;
     private static final int REQUEST_PICK_VIDEO = 101;
+    private static final int REQUEST_PERMISSION_SETTING = 102;
+    private static final String TAG = "VideoSelectionActivity";
+    private boolean permissionRequested = false;
     
     private RecyclerView recyclerView;
     private VideoAdapter videoAdapter;
@@ -54,38 +60,88 @@ public class VideoSelectionActivity extends AppCompatActivity {
     }
 
     private void setupClickListeners() {
-        btnGallery.setOnClickListener(v -> openGallery());
+        btnGallery.setOnClickListener(v -> checkPermissions());
         btnCamera.setOnClickListener(v -> openCamera());
     }
 
     private void checkPermissions() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
-                != PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-                != PackageManager.PERMISSION_GRANTED) {
-            
-            ActivityCompat.requestPermissions(this,
-                    new String[]{
-                        Manifest.permission.READ_EXTERNAL_STORAGE,
-                        Manifest.permission.CAMERA,
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE
-                    }, REQUEST_PERMISSION);
+        String storagePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ?
+                Manifest.permission.READ_MEDIA_VIDEO : Manifest.permission.READ_EXTERNAL_STORAGE;
+        String[] permissions = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ?
+                new String[]{Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.CAMERA} :
+                new String[]{Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.CAMERA, Manifest.permission.WRITE_EXTERNAL_STORAGE};
+
+        boolean permissionsGranted = true;
+        for (String permission : permissions) {
+            if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+                permissionsGranted = false;
+                break;
+            }
+        }
+
+        if (!permissionsGranted) {
+            if (!permissionRequested && (ActivityCompat.shouldShowRequestPermissionRationale(this, storagePermission) ||
+                    ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA))) {
+                permissionRequested = true;
+                Toast.makeText(this, "Permissions required to access videos and camera.", Toast.LENGTH_LONG).show();
+                ActivityCompat.requestPermissions(this, permissions, REQUEST_PERMISSION);
+            } else {
+                Toast.makeText(this, "Please enable permissions in app settings to access videos.", Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivityForResult(intent, REQUEST_PERMISSION_SETTING);
+            }
         } else {
             loadVideos();
+            // If triggered from btnGallery click, open gallery
+            if (btnGallery.isPressed()) {
+                openGallery();
+            }
         }
     }
 
     @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
-                                         @NonNull int[] grantResults) {
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         
         if (requestCode == REQUEST_PERMISSION) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            permissionRequested = false;
+            boolean allGranted = true;
+            for (int result : grantResults) {
+                if (result != PackageManager.PERMISSION_GRANTED) {
+                    allGranted = false;
+                    break;
+                }
+            }
+            if (allGranted) {
                 loadVideos();
             } else {
-                Toast.makeText(this, "Permissions required to access videos", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Permissions required to access videos. Please enable in app settings.", Toast.LENGTH_LONG).show();
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivityForResult(intent, REQUEST_PERMISSION_SETTING);
             }
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        
+        if (requestCode == REQUEST_PICK_VIDEO && resultCode == RESULT_OK && data != null) {
+            Uri videoUri = data.getData();
+            if (videoUri != null) {
+                try {
+                    getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    openMainActivity(videoUri.toString());
+                } catch (Exception e) {
+                    Log.e(TAG, "Error handling video URI: " + e.getMessage());
+                    Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            }
+        } else if (requestCode == REQUEST_PERMISSION_SETTING) {
+            permissionRequested = false;
+            checkPermissions();
         }
     }
 
@@ -101,8 +157,7 @@ public class VideoSelectionActivity extends AppCompatActivity {
         };
         
         String selection = MediaStore.Video.Media.DURATION + " >= ?";
-        String[] selectionArgs = new String[]{"1000"}; // Videos longer than 1 second
-        
+        String[] selectionArgs = new String[]{"1000"};
         String sortOrder = MediaStore.Video.Media.DATE_ADDED + " DESC";
         
         try (Cursor cursor = getContentResolver().query(
@@ -137,14 +192,15 @@ public class VideoSelectionActivity extends AppCompatActivity {
             }
         } catch (Exception e) {
             e.printStackTrace();
-            Toast.makeText(this, "Error loading videos", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Error loading videos: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
         
         videoAdapter.notifyDataSetChanged();
+        findViewById(R.id.emptyState).setVisibility(videoList.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void openGallery() {
-        Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Video.Media.EXTERNAL_CONTENT_URI);
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("video/*");
         startActivityForResult(intent, REQUEST_PICK_VIDEO);
     }
@@ -158,20 +214,8 @@ public class VideoSelectionActivity extends AppCompatActivity {
         }
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        
-        if (requestCode == REQUEST_PICK_VIDEO && resultCode == RESULT_OK && data != null) {
-            Uri videoUri = data.getData();
-            if (videoUri != null) {
-                openMainActivity(videoUri.toString());
-            }
-        }
-    }
-
     private void onVideoSelected(VideoItem videoItem) {
-        openMainActivity(videoItem.getPath());
+        openMainActivity(videoItem.getContentUri());
     }
 
     private void openMainActivity(String videoPath) {

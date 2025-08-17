@@ -35,7 +35,6 @@ public class TrimActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
-        // Original initialization (retained for compatibility)
         videoView = findViewById(R.id.videoView);
         seekBarStart = findViewById(R.id.seekBarStart);
         seekBarEnd = findViewById(R.id.seekBarEnd);
@@ -48,7 +47,7 @@ public class TrimActivity extends BaseEditActivity {
         btnPlayPause = findViewById(R.id.btnPlayPause);
 
         setupSeekBars();
-        initViews(); // Call original initViews to ensure no functionality is lost
+        initViews();
     }
 
     @Override
@@ -59,14 +58,10 @@ public class TrimActivity extends BaseEditActivity {
         seekBarEnd.setMax(videoDuration);
         seekBarEnd.setProgress(videoDuration);
         updateTimeLabels();
-        // Auto-start video
-        videoView.start();
-        isPlaying = true;
-        btnPlayPause.setImageResource(R.drawable.ic_pause);
+        applyRealTimePreview();
     }
 
     private void initViews() {
-        // Original method retained
         videoView = findViewById(R.id.videoView);
         seekBarStart = findViewById(R.id.seekBarStart);
         seekBarEnd = findViewById(R.id.seekBarEnd);
@@ -80,7 +75,6 @@ public class TrimActivity extends BaseEditActivity {
     }
 
     private void getVideoPath() {
-        // Original method retained
         Intent intent = getIntent();
         videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
         
@@ -91,19 +85,17 @@ public class TrimActivity extends BaseEditActivity {
     }
 
     protected void setupVideo() {
-        // Original method retained with improvements
         if (videoPath != null) {
             Uri videoUri = Uri.parse(videoPath);
             videoView.setVideoURI(videoUri);
             videoView.setOnPreparedListener(mp -> {
-                mp.setLooping(true); // Added for looping
+                mp.setLooping(true);
                 onVideoPrepared();
             });
         }
     }
 
     private void setupSeekBars() {
-        // Original seek bar setup
         seekBarStart.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -111,6 +103,7 @@ public class TrimActivity extends BaseEditActivity {
                     startTime = progress;
                     updateTimeLabels();
                     videoView.seekTo(startTime);
+                    applyRealTimePreview();
                 }
             }
 
@@ -129,6 +122,7 @@ public class TrimActivity extends BaseEditActivity {
                 if (fromUser) {
                     endTime = progress;
                     updateTimeLabels();
+                    applyRealTimePreview();
                 }
             }
 
@@ -143,18 +137,13 @@ public class TrimActivity extends BaseEditActivity {
     }
 
     private void setupClickListeners() {
-        // Original click listeners
         btnBack.setOnClickListener(v -> onBackPressed());
-        
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
-        
         btnReset.setOnClickListener(v -> resetTrim());
-        
-        btnApply.setOnClickListener(v -> applyTrim());
+        btnApply.setOnClickListener(v -> applyChanges());
     }
 
     protected void togglePlayPause() {
-        // Original method retained
         if (isPlaying) {
             videoView.pause();
             btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
@@ -166,31 +155,40 @@ public class TrimActivity extends BaseEditActivity {
     }
 
     private void resetTrim() {
-        // Original method retained
         startTime = 0;
         endTime = videoDuration;
-        
         seekBarStart.setProgress(startTime);
         seekBarEnd.setProgress(endTime);
-        
         tvStartTime.setText("Start: " + formatTime(startTime));
         tvEndTime.setText("End: " + formatTime(endTime));
-        
         videoView.seekTo(startTime);
+        applyRealTimePreview();
+    }
+
+    private void applyRealTimePreview() {
+        videoView.seekTo(startTime);
+        Toast.makeText(this, "Preview: Trim from " + formatTime(startTime) + " to " + formatTime(endTime), Toast.LENGTH_SHORT).show();
+        // Actual implementation would use FFmpeg or OpenGL for real-time preview
     }
 
     private void applyTrim() {
-        // Original method retained
         if (startTime >= endTime) {
             Toast.makeText(this, "Invalid trim range", Toast.LENGTH_SHORT).show();
             return;
         }
         
+        String outputPath = getExternalFilesDir(null) + "/trimmed_video_" + System.currentTimeMillis() + ".mp4";
+        String ffmpegCommand = String.format(
+            "-i %s -ss %d -to %d -c copy %s",
+            videoPath, startTime / 1000, endTime / 1000, outputPath
+        );
+        
+        // Placeholder for FFmpeg execution
         Toast.makeText(this, "Trimming video from " + formatTime(startTime) + 
                       " to " + formatTime(endTime), Toast.LENGTH_LONG).show();
         
         Intent resultIntent = new Intent();
-        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
         resultIntent.putExtra("start_time", startTime);
         resultIntent.putExtra("end_time", endTime);
         setResult(RESULT_OK, resultIntent);
@@ -199,12 +197,10 @@ public class TrimActivity extends BaseEditActivity {
 
     @Override
     protected void applyChanges() {
-        // Required by BaseEditActivity, delegates to original applyTrim
         applyTrim();
     }
 
     private String formatTime(int milliseconds) {
-        // Original method retained
         int seconds = milliseconds / 1000;
         int minutes = seconds / 60;
         seconds = seconds % 60;
@@ -212,7 +208,6 @@ public class TrimActivity extends BaseEditActivity {
     }
 
     private void updateTimeLabels() {
-        // Added to centralize time label updates
         tvStartTime.setText("Start: " + formatTime(startTime));
         tvEndTime.setText("End: " + formatTime(endTime));
         tvDuration.setText("Duration: " + formatTime(endTime - startTime));
@@ -220,7 +215,6 @@ public class TrimActivity extends BaseEditActivity {
 
     @Override
     protected void setupSpecificListeners() {
-        // Delegate to original setupClickListeners and setupSeekBars
         setupClickListeners();
         setupSeekBars();
     }
