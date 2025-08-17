@@ -104,6 +104,40 @@ public class EnhanceActivity extends BaseEditActivity {
         btnReset.setOnClickListener(v -> resetValues());
     }
 
+    // Helper method to get video path from intent or BaseEditActivity
+    private String getVideoPath() {
+        // Try to get from BaseEditActivity first
+        try {
+            // If BaseEditActivity has getVideoPath method
+            java.lang.reflect.Method method = this.getClass().getSuperclass().getDeclaredMethod("getVideoPath");
+            return (String) method.invoke(this);
+        } catch (Exception e) {
+            // Fall back to intent data
+        }
+        
+        // Fallback: get from intent
+        android.content.Intent intent = getIntent();
+        if (intent != null) {
+            if (intent.hasExtra("video_path")) {
+                return intent.getStringExtra("video_path");
+            } else if (intent.getData() != null) {
+                return intent.getData().toString();
+            }
+        }
+        return null;
+    }
+    
+    // Helper methods that might be missing from BaseEditActivity
+    private void showToast(String message) {
+        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show();
+    }
+    
+    private void returnResult() {
+        // Set result and finish activity
+        setResult(RESULT_OK);
+        finish();
+    }
+
     private void setupSeekBars() {
         // Set max values for seek bars
         brightnessSeekBar.setMax(100);
