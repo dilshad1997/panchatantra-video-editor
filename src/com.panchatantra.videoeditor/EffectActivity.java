@@ -124,7 +124,7 @@ public class EffectActivity extends BaseEditActivity {
         tvEffectValue.setText("Intensity: " + effectValue + "%");
     }
 
-    private void applyRealTimePreview() {
+    protected void applyRealTimePreview() {
         Toast.makeText(this, "Preview: " + selectedEffect + " effect at " + effectValue + "%", Toast.LENGTH_SHORT).show();
         // Actual implementation would apply effect preview using FFmpeg/OpenGL
     }
