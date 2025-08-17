@@ -128,11 +128,13 @@ public class EnhanceActivity extends BaseEditActivity {
     }
     
     // Helper methods that might be missing from BaseEditActivity
-    private void showToast(String message) {
+    @Override
+    protected void showToast(String message) {
         android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show();
     }
     
-    private void returnResult() {
+    @Override
+    protected void returnResult() {
         // Set result and finish activity
         setResult(RESULT_OK);
         finish();
