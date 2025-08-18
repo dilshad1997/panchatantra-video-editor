@@ -1,97 +1,675 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#000000">
+    android:background="@drawable/premium_gradient_bg"
+    android:fillViewport="true">
 
-    <!-- Top Bar -->
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <!-- Premium Top Bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:background="#1E1E1E"
+        android:layout_height="70dp"
+        android:background="@drawable/premium_header_bg"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingHorizontal="16dp">
+        android:paddingHorizontal="20dp"
+        android:elevation="8dp">
 
         <ImageButton
             android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:background="@drawable/premium_circle_button"
             android:src="@drawable/ic_arrow_back"
-            android:tint="#FFFFFF" />
+            android:tint="#FFFFFF"
+            android:scaleType="centerInside"
+            android:padding="12dp" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="ADD STICKER"
+            android:text="PREMIUM STICKERS"
             android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:fontFamily="sans-serif-medium" />
+
+        <ImageView
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:src="@drawable/ic_sticker_indicator"
+            android:tint="#FFD700" />
     </LinearLayout>
 
-    <!-- Video Player -->
+    <!-- Enhanced Video Player -->
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="180dp"
-        android:layout_margin="15dp"
-        android:background="#2A2A2A">
+        android:layout_height="220dp"
+        android:layout_margin="20dp"
+        android:background="@drawable/premium_video_container"
+        android:elevation="12dp">
 
         <VideoView
             android:id="@+id/videoView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:layout_margin="8dp" />
 
         <ImageButton
             android:id="@+id/btnPlayPause"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
+            android:layout_width="70dp"
+            android:layout_height="70dp"
             android:layout_centerInParent="true"
-            android:background="@drawable/play_button_bg"
+            android:background="@drawable/premium_play_button"
             android:src="@drawable/ic_play_arrow"
-            android:tint="#FFFFFF" />
+            android:tint="#FFFFFF"
+            android:elevation="4dp" />
+
+        <!-- Sticker Preview Overlay -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentRight="true"
+            android:layout_margin="15dp"
+            android:background="@drawable/sticker_overlay_bg"
+            android:text="Sticker Preview"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:padding="8dp"
+            android:fontFamily="sans-serif-medium" />
     </RelativeLayout>
 
-    <!-- Selected Sticker -->
-    <TextView
-        android:id="@+id/tvSelectedSticker"
+    <!-- Sticker Status Cards -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Selected: None"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:layout_margin="20dp"
-        android:padding="15dp"
-        android:background="@drawable/edit_button_bg"
-        android:gravity="center" />
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="15dp">
 
-    <!-- Sticker Grid -->
-    <ScrollView
+        <TextView
+            android:id="@+id/tvSelectedSticker"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Selected: None"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:layout_marginBottom="10dp"
+            android:padding="15dp"
+            android:background="@drawable/premium_info_card"
+            android:gravity="center"
+            android:fontFamily="sans-serif-medium"
+            android:elevation="4dp" />
+
+        <TextView
+            android:id="@+id/tvStickerInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Size: 1.0x | Opacity: 100% | Rotation: 0°"
+            android:textColor="#B0BEC5"
+            android:textSize="14sp"
+            android:padding="12dp"
+            android:background="@drawable/info_detail_card"
+            android:gravity="center"
+            android:fontFamily="sans-serif" />
+    </LinearLayout>
+
+    <!-- Category Selection -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="15dp"
+        android:background="@drawable/premium_control_panel"
+        android:padding="20dp"
+        android:elevation="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="STICKER CATEGORIES"
+            android:textColor="#FFD700"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif-medium" />
+
+        <!-- Category Buttons -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <Button
+                android:id="@+id/btnAnimatedStickers"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/animated_category_button"
+                android:text="ANIMATED"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+
+            <Button
+                android:id="@+id/btnCustomText"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/text_category_button"
+                android:text="CUSTOM TEXT"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="20dp">
+            android:orientation="horizontal">
 
-            <GridLayout
-                android:id="@+id/stickerGrid"
+            <Button
+                android:id="@+id/btnShapes"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/shape_category_button"
+                android:text="SHAPES"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+
+            <Button
+                android:id="@+id/btnParticles"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/particle_category_button"
+                android:text="PARTICLES"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Sticker Grid -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="15dp"
+        android:background="@drawable/sticker_grid_bg"
+        android:padding="20dp"
+        android:elevation="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="SELECT STICKER"
+            android:textColor="#FFD700"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif-medium" />
+
+        <GridLayout
+            android:id="@+id/stickerGrid"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:columnCount="4"
+            android:rowCount="3"
+            android:layout_gravity="center" />
+    </LinearLayout>
+
+    <!-- Sticker Properties -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="15dp"
+        android:background="@drawable/premium_features_panel"
+        android:padding="20dp"
+        android:elevation="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="STICKER PROPERTIES"
+            android:textColor="#FFD700"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif-medium" />
+
+        <!-- Size Control -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginBottom="15dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Size"
+                android:textColor="#B0BEC5"
+                android:textSize="14sp"
+                android:layout_marginBottom="5dp" />
+
+            <SeekBar
+                android:id="@+id/sizeSeekBar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:columnCount="4"
-                android:rowCount="2" />
+                android:progressTint="#FF6B35"
+                android:thumbTint="#FF6B35" />
         </LinearLayout>
-    </ScrollView>
 
-    <!-- Apply Button -->
+        <!-- Opacity Control -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginBottom="15dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Opacity"
+                android:textColor="#B0BEC5"
+                android:textSize="14sp"
+                android:layout_marginBottom="5dp" />
+
+            <SeekBar
+                android:id="@+id/opacitySeekBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:progressTint="#4ECDC4"
+                android:thumbTint="#4ECDC4" />
+        </LinearLayout>
+
+        <!-- Rotation Control -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginBottom="15dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Rotation"
+                android:textColor="#B0BEC5"
+                android:textSize="14sp"
+                android:layout_marginBottom="5dp" />
+
+            <SeekBar
+                android:id="@+id/rotationSeekBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:progressTint="#96CEB4"
+                android:thumbTint="#96CEB4" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Position Controls -->
+    <LinearLayout
+        android:id="@+id/positionControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="15dp"
+        android:background="@drawable/position_control_bg"
+        android:padding="20dp"
+        android:elevation="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvPosition"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Position: X=50%, Y=50%"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="10dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginRight="10dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="X Position"
+                    android:textColor="#B0BEC5"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/positionXSeekBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:progressTint="#FFD700"
+                    android:thumbTint="#FFD700" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginLeft="10dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Y Position"
+                    android:textColor="#B0BEC5"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/positionYSeekBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:progressTint="#FFD700"
+                    android:thumbTint="#FFD700" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Animation Controls -->
+    <LinearLayout
+        android:id="@+id/animationControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="15dp"
+        android:background="@drawable/animation_control_bg"
+        android:padding="20dp"
+        android:elevation="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvAnimationType"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Animation: none"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Animation Speed"
+                android:textColor="#B0BEC5"
+                android:textSize="12sp"
+                android:layout_marginBottom="5dp" />
+
+            <SeekBar
+                android:id="@+id/animationSpeedSeekBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:progressTint="#FF6B35"
+                android:thumbTint="#FF6B35" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Advanced Features -->
+    <LinearLayout
+        android:id="@+id/advancedControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="15dp"
+        android:background="@drawable/premium_advanced_panel"
+        android:padding="20dp"
+        android:elevation="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ADVANCED FEATURES"
+            android:textColor="#FFD700"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif-medium" />
+
+        <!-- Tracking Features -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <Button
+                android:id="@+id/btnFaceTrack"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/face_track_button"
+                android:text="FACE TRACK"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+
+            <Button
+                android:id="@+id/btnObjectTrack"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/object_track_button"
+                android:text="OBJECT TRACK"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+
+            <Button
+                android:id="@+id/btnPositionMode"
+                android:layout_width="0dp"
+                android:layout_height="50dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/position_mode_button"
+                android:text="POSITION"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+        </LinearLayout>
+
+        <!-- Timeline Controls -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginBottom="15dp">
+
+            <TextView
+                android:id="@+id/tvTimeline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Timeline: 00:00 - 00:05"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:layout_marginBottom="10dp"
+                android:fontFamily="sans-serif" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginRight="10dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Start Time"
+                        android:textColor="#B0BEC5"
+                        android:textSize="12sp" />
+
+                    <SeekBar
+                        android:id="@+id/startTimeSeekBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:progressTint="#96CEB4"
+                        android:thumbTint="#96CEB4" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginLeft="10dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Duration"
+                        android:textColor="#B0BEC5"
+                        android:textSize="12sp" />
+
+                    <SeekBar
+                        android:id="@+id/durationSeekBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:progressTint="#96CEB4"
+                        android:thumbTint="#96CEB4" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnTimelineMode"
+                android:layout_width="match_parent"
+                android:layout_height="45dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/timeline_button"
+                android:text="TIMELINE EDITOR"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+        </LinearLayout>
+
+        <!-- Effect Toggles -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvEffectInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Effects: None"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:layout_marginBottom="10dp"
+                android:fontFamily="sans-serif" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <ToggleButton
+                    android:id="@+id/toggleAnimation"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:layout_margin="3dp"
+                    android:textOn="ANIMATE"
+                    android:textOff="STATIC"
+                    android:textSize="10sp"
+                    android:background="@drawable/premium_toggle_button" />
+
+                <ToggleButton
+                    android:id="@+id/toggleShadow"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:layout_margin="3dp"
+                    android:textOn="SHADOW"
+                    android:textOff="NO SHADOW"
+                    android:textSize="9sp"
+                    android:background="@drawable/premium_toggle_button" />
+
+                <ToggleButton
+                    android:id="@+id/toggleGlow"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:layout_margin="3dp"
+                    android:textOn="GLOW"
+                    android:textOff="NO GLOW"
+                    android:textSize="10sp"
+                    android:background="@drawable/premium_toggle_button" />
+
+                <ToggleButton
+                    android:id="@+id/togglePulse"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:layout_margin="3dp"
+                    android:textOn="PULSE"
+                    android:textOff="STEADY"
+                    android:textSize="10sp"
+                    android:background="@drawable/premium_toggle_button" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Premium Action Buttons -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -101,21 +679,31 @@
         <Button
             android:id="@+id/btnReset"
             android:layout_width="0dp"
-            android:layout_height="50dp"
+            android:layout_height="60dp"
             android:layout_weight="1"
-            android:layout_marginRight="10dp"
-            android:background="@drawable/edit_button_bg"
+            android:layout_marginRight="15dp"
+            android:background="@drawable/premium_reset_button"
             android:text="RESET"
-            android:textColor="#FFFFFF" />
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:elevation="4dp"
+            android:fontFamily="sans-serif-medium" />
 
         <Button
             android:id="@+id/btnApply"
             android:layout_width="0dp"
-            android:layout_height="50dp"
-            android:layout_weight="1"
-            android:layout_marginLeft="10dp"
-            android:background="@drawable/save_button_bg"
-            android:text="APPLY ENHANCE"
-            android:textColor="#FFFFFF" />
+            android:layout_height="60dp"
+            android:layout_weight="2"
+            android:layout_marginLeft="15dp"
+            android:background="@drawable/premium_apply_button"
+            android:text="APPLY STICKERS"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:elevation="4dp"
+            android:fontFamily="sans-serif-medium" />
     </LinearLayout>
+
 </LinearLayout>
+</ScrollView>

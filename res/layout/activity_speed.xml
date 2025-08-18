@@ -1,72 +1,102 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#000000">
+    android:background="@drawable/premium_gradient_bg"
+    android:fillViewport="true">
 
-    <!-- Top Bar -->
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <!-- Premium Top Bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:background="#1E1E1E"
+        android:layout_height="70dp"
+        android:background="@drawable/premium_header_bg"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingLeft="16dp"
-        android:paddingRight="16dp">
+        android:paddingHorizontal="20dp"
+        android:elevation="8dp">
 
         <ImageButton
             android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_width="50dp"
+            android:layout_height="50dp"
+            android:background="@drawable/premium_circle_button"
             android:src="@drawable/ic_arrow_back"
-            android:tint="#FFFFFF" />
+            android:tint="#FFFFFF"
+            android:scaleType="centerInside"
+            android:padding="12dp" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="CHANGE SPEED"
+            android:text="PREMIUM SPEED"
             android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:fontFamily="sans-serif-medium" />
 
+        <ImageView
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:src="@drawable/ic_speed_indicator"
+            android:tint="#FFD700" />
     </LinearLayout>
 
-    <!-- Video Player -->
+    <!-- Enhanced Video Player -->
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="180dp"
-        android:layout_margin="15dp"
-        android:background="#2A2A2A">
+        android:layout_height="220dp"
+        android:layout_margin="20dp"
+        android:background="@drawable/premium_video_container"
+        android:elevation="12dp">
 
         <VideoView
             android:id="@+id/videoView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:layout_margin="8dp" />
 
         <ImageButton
             android:id="@+id/btnPlayPause"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
+            android:layout_width="70dp"
+            android:layout_height="70dp"
             android:layout_centerInParent="true"
-            android:background="@drawable/play_button_bg"
+            android:background="@drawable/premium_play_button"
             android:src="@drawable/ic_play_arrow"
-            android:tint="#FFFFFF" />
+            android:tint="#FFFFFF"
+            android:elevation="4dp" />
 
+        <!-- Speed Indicator -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentRight="true"
+            android:layout_margin="15dp"
+            android:background="@drawable/speed_overlay_bg"
+            android:text="1.00x"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:padding="10dp"
+            android:fontFamily="sans-serif-medium" />
     </RelativeLayout>
 
-    <!-- Speed Controls -->
+    <!-- Speed Status Cards -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:background="@drawable/premium_control_panel"
         android:padding="20dp"
-        android:background="#1A1A1A">
+        android:elevation="6dp">
 
         <TextView
             android:id="@+id/tvSpeedValue"
@@ -74,11 +104,24 @@
             android:layout_height="wrap_content"
             android:text="Speed: 1.00x (Normal)"
             android:textColor="#FFFFFF"
-            android:textSize="16sp"
+            android:textSize="18sp"
+            android:layout_marginBottom="15dp"
+            android:padding="15dp"
+            android:background="@drawable/premium_info_card"
+            android:gravity="center"
+            android:fontFamily="sans-serif-medium"
+            android:elevation="4dp" />
+
+        <!-- Premium Speed Slider -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="PRECISION SPEED CONTROL"
+            android:textColor="#FFD700"
+            android:textSize="14sp"
+            android:textStyle="bold"
             android:layout_marginBottom="10dp"
-            android:padding="10dp"
-            android:background="@drawable/edit_button_bg"
-            android:gravity="center" />
+            android:fontFamily="sans-serif-medium" />
 
         <SeekBar
             android:id="@+id/speedSeekBar"
@@ -86,14 +129,14 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="15dp"
             android:progressTint="#FF6B35"
-            android:thumbTint="#FF6B35" />
+            android:thumbTint="#FF6B35"
+            android:progressBackgroundTint="#333333" />
 
-        <!-- Duration Info -->
+        <!-- Duration Info Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="20dp">
+            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/tvOriginalDuration"
@@ -101,59 +144,410 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="Original: 01:00"
-                android:textColor="#FFFFFF"
+                android:textColor="#B0BEC5"
                 android:textSize="14sp"
-                android:gravity="start" />
+                android:gravity="start"
+                android:fontFamily="sans-serif" />
 
             <TextView
                 android:id="@+id/tvNewDuration"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="New Duration: 01:00"
-                android:textColor="#FFFFFF"
+                android:text="New: 01:00"
+                android:textColor="#B0BEC5"
                 android:textSize="14sp"
-                android:gravity="end" />
-
+                android:gravity="end"
+                android:fontFamily="sans-serif" />
         </LinearLayout>
-
     </LinearLayout>
 
-    <!-- Speed Presets -->
-    <ScrollView
+    <!-- Speed Presets Section -->
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="#0F0F0F">
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_margin="20dp"
+        android:background="@drawable/premium_features_panel"
+        android:padding="20dp"
+        android:elevation="6dp">
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="SPEED PRESETS"
+            android:textColor="#FFD700"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif-medium" />
+
+        <LinearLayout
+            android:id="@+id/presetContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <!-- Speed preset buttons added programmatically -->
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Advanced Features Section -->
+    <LinearLayout
+        android:id="@+id/advancedControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/premium_advanced_panel"
+        android:padding="20dp"
+        android:elevation="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvAdvancedMode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ADVANCED SPEED CONTROLS"
+            android:textColor="#FFD700"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif-medium" />
+
+        <!-- Audio Controls -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
+            android:layout_marginBottom="20dp"
+            android:background="@drawable/audio_control_bg"
             android:padding="15dp">
 
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="SPEED PRESETS"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="15dp" />
-
-            <LinearLayout
-                android:id="@+id/presetContainer"
+                android:id="@+id/tvAudioInfo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
-                <!-- Speed preset buttons added programmatically -->
-            </LinearLayout>
+                android:text="Audio: Pitch Preserved"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:layout_marginBottom="10dp"
+                android:fontFamily="sans-serif" />
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <ToggleButton
+                    android:id="@+id/togglePreserveAudio"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:textOn="PRESERVE"
+                    android:textOff="NATURAL"
+                    android:textSize="12sp"
+                    android:layout_marginRight="10dp"
+                    android:background="@drawable/premium_toggle_button" />
+
+                <SeekBar
+                    android:id="@+id/audioSeekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:progressTint="#4ECDC4"
+                    android:thumbTint="#4ECDC4" />
+            </LinearLayout>
         </LinearLayout>
 
-    </ScrollView>
+        <!-- Speed Ramping Controls -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginBottom="15dp"
+            android:background="@drawable/ramp_control_bg"
+            android:padding="15dp">
 
-    <!-- Action Buttons -->
+            <TextView
+                android:id="@+id/tvSpeedCurve"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Speed Curve: Constant"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp"
+                android:layout_marginBottom="10dp"
+                android:fontFamily="sans-serif" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginRight="10dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Start Speed"
+                        android:textColor="#B0BEC5"
+                        android:textSize="12sp" />
+
+                    <SeekBar
+                        android:id="@+id/rampStartSeekBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:progressTint="#96CEB4"
+                        android:thumbTint="#96CEB4" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:layout_marginLeft="10dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="End Speed"
+                        android:textColor="#B0BEC5"
+                        android:textSize="12sp" />
+
+                    <SeekBar
+                        android:id="@+id/rampEndSeekBar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:progressTint="#96CEB4"
+                        android:thumbTint="#96CEB4" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Advanced Toggles -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="15dp">
+
+            <ToggleButton
+                android:id="@+id/toggleSmooth"
+                android:layout_width="0dp"
+                android:layout_height="45dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:textOn="SMOOTH"
+                android:textOff="SHARP"
+                android:textSize="11sp"
+                android:background="@drawable/premium_toggle_button" />
+
+            <ToggleButton
+                android:id="@+id/toggleReverse"
+                android:layout_width="0dp"
+                android:layout_height="45dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:textOn="REVERSE"
+                android:textOff="FORWARD"
+                android:textSize="11sp"
+                android:background="@drawable/premium_toggle_button" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Premium Effects Section -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/premium_effects_panel"
+        android:padding="20dp"
+        android:elevation="6dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="PREMIUM EFFECTS"
+            android:textColor="#FFD700"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif-medium" />
+
+        <!-- Effects Row 1 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <Button
+                android:id="@+id/btnRampSpeed"
+                android:layout_width="0dp"
+                android:layout_height="55dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/premium_effect_button"
+                android:text="ADVANCED MODE"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+
+            <Button
+                android:id="@+id/btnBoomerang"
+                android:layout_width="0dp"
+                android:layout_height="55dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/boomerang_button"
+                android:text="BOOMERANG"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+        </LinearLayout>
+
+        <!-- Effects Row 2 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="12dp">
+
+            <Button
+                android:id="@+id/btnTimeWarp"
+                android:layout_width="0dp"
+                android:layout_height="55dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/timewarp_button"
+                android:text="TIME WARP"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+
+            <Button
+                android:id="@+id/btnCustomCurve"
+                android:layout_width="0dp"
+                android:layout_height="55dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/curve_button"
+                android:text="CUSTOM CURVE"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+        </LinearLayout>
+
+        <!-- Effects Row 3 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSlowMotionAI"
+                android:layout_width="0dp"
+                android:layout_height="55dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/ai_slowmo_button"
+                android:text="AI SLOW-MO"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+
+            <Button
+                android:id="@+id/btnSpeedRamping"
+                android:layout_width="0dp"
+                android:layout_height="55dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/ramping_button"
+                android:text="SPEED RAMP"
+                android:textColor="#FFFFFF"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:elevation="2dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Segment Controls -->
+    <LinearLayout
+        android:id="@+id/segmentControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/segment_control_bg"
+        android:padding="20dp"
+        android:elevation="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="SEGMENT CONTROLS"
+            android:textColor="#FFD700"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="15dp"
+            android:fontFamily="sans-serif-medium" />
+
+        <TextView
+            android:id="@+id/tvSegmentInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="No speed segments"
+            android:textColor="#B0BEC5"
+            android:textSize="14sp"
+            android:layout_marginBottom="10dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnAddSegment"
+                android:layout_width="0dp"
+                android:layout_height="45dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/segment_button"
+                android:text="ADD SEGMENT"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnPreviewSegment"
+                android:layout_width="0dp"
+                android:layout_height="45dp"
+                android:layout_weight="1"
+                android:layout_margin="4dp"
+                android:background="@drawable/preview_button"
+                android:text="PREVIEW"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Premium Action Buttons -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -163,25 +557,31 @@
         <Button
             android:id="@+id/btnReset"
             android:layout_width="0dp"
-            android:layout_height="50dp"
+            android:layout_height="60dp"
             android:layout_weight="1"
-            android:layout_marginRight="10dp"
-            android:background="@drawable/edit_button_bg"
+            android:layout_marginRight="15dp"
+            android:background="@drawable/premium_reset_button"
             android:text="RESET"
             android:textColor="#FFFFFF"
-            android:textStyle="bold" />
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:elevation="4dp"
+            android:fontFamily="sans-serif-medium" />
 
         <Button
             android:id="@+id/btnApply"
             android:layout_width="0dp"
-            android:layout_height="50dp"
-            android:layout_weight="1"
-            android:layout_marginLeft="10dp"
-            android:background="@drawable/save_button_bg"
+            android:layout_height="60dp"
+            android:layout_weight="2"
+            android:layout_marginLeft="15dp"
+            android:background="@drawable/premium_apply_button"
             android:text="APPLY SPEED"
             android:textColor="#FFFFFF"
-            android:textStyle="bold" />
-
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:elevation="4dp"
+            android:fontFamily="sans-serif-medium" />
     </LinearLayout>
 
 </LinearLayout>
+</ScrollView>
