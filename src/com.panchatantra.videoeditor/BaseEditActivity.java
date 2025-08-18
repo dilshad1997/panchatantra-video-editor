@@ -47,7 +47,17 @@ public abstract class BaseEditActivity extends AppCompatActivity {
 
         uiHandler = new Handler(Looper.getMainLooper());
         initBaseViews();
-        checkStoragePermission();
+        
+        // Get video path from intent - FIXED: Better handling
+        getVideoPathFromIntent();
+        
+        if (videoPath != null) {
+            checkStoragePermission();
+        } else {
+            Log.e(TAG, "No video path received in intent");
+            Toast.makeText(this, "No video path received", Toast.LENGTH_SHORT).show();
+            finish();
+        }
     }
 
     protected abstract int getLayoutResId();
@@ -64,6 +74,19 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         videoView = findViewById(R.id.videoView);
         btnBack = findViewById(R.id.btnBack);
         btnPlayPause = findViewById(R.id.btnPlayPause);
+    }
+
+    // FIXED: Better video path handling
+    private void getVideoPathFromIntent() {
+        Intent intent = getIntent();
+        videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
+        
+        if (videoPath != null) {
+            originalVideoPath = videoPath; // Store original
+            Log.d(TAG, "Received video path: " + videoPath);
+        } else {
+            Log.e(TAG, "Video path is null in intent");
+        }
     }
 
     private void checkStoragePermission() {
@@ -86,11 +109,55 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                 startActivityForResult(intent, REQUEST_PERMISSION_SETTING);
             }
         } else {
-            getVideoPath();
+            initializeAfterPermission();
+        }
+    }
+
+    // FIXED: Centralized initialization after permission granted
+    private void initializeAfterPermission() {
+        if (validateVideoPath()) {
             setupVideo();
             setupBaseClickListeners();
             initSpecificViews();
             setupSpecificListeners();
+        } else {
+            Log.e(TAG, "Video path validation failed");
+            Toast.makeText(this, "Invalid video file", Toast.LENGTH_SHORT).show();
+            finish();
+        }
+    }
+
+    // FIXED: Better video path validation
+    private boolean validateVideoPath() {
+        if (videoPath == null || videoPath.isEmpty()) {
+            Log.e(TAG, "Video path is null or empty");
+            return false;
+        }
+
+        try {
+            if (videoPath.startsWith("content://")) {
+                // Content URI - try to take persistable permission
+                Uri videoUri = Uri.parse(videoPath);
+                getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                Log.d(TAG, "Content URI validated: " + videoPath);
+                return true;
+            } else {
+                // File path - check if file exists
+                File videoFile = new File(videoPath);
+                if (!videoFile.exists()) {
+                    Log.e(TAG, "Video file does not exist: " + videoPath);
+                    return false;
+                }
+                if (!videoFile.canRead()) {
+                    Log.e(TAG, "Cannot read video file: " + videoPath);
+                    return false;
+                }
+                Log.d(TAG, "File path validated: " + videoPath);
+                return true;
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error validating video path: " + e.getMessage(), e);
+            return false;
         }
     }
 
@@ -107,53 +174,13 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_STORAGE_PERMISSION) {
+            permissionRequested = false;
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                permissionRequested = false;
-                getVideoPath();
-                setupVideo();
-                setupBaseClickListeners();
-                initSpecificViews();
-                setupSpecificListeners();
+                initializeAfterPermission();
             } else {
-                permissionRequested = false;
                 Toast.makeText(this, "Storage permission denied. Cannot load video.", Toast.LENGTH_LONG).show();
                 finish();
             }
-        }
-    }
-
-    private void getVideoPath() {
-        Intent intent = getIntent();
-        videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
-        originalVideoPath = videoPath; // Store original
-
-        if (videoPath == null) {
-            Log.e(TAG, "Video path is null");
-            Toast.makeText(this, "No video selected", Toast.LENGTH_SHORT).show();
-            finish();
-            return;
-        }
-
-        // Validate video file existence
-        try {
-            if (videoPath.startsWith("content://")) {
-                // Content URI - try to take persistable permission
-                Uri videoUri = Uri.parse(videoPath);
-                getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } else {
-                // File path - check if file exists
-                File videoFile = new File(videoPath);
-                if (!videoFile.exists()) {
-                    Log.e(TAG, "Video file does not exist: " + videoPath);
-                    Toast.makeText(this, "Video file not found", Toast.LENGTH_SHORT).show();
-                    finish();
-                    return;
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error validating video path: " + e.getMessage());
-            Toast.makeText(this, "Invalid video path", Toast.LENGTH_SHORT).show();
-            finish();
         }
     }
 
@@ -167,6 +194,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                     videoUri = Uri.fromFile(new File(videoPath));
                 }
                 
+                Log.d(TAG, "Setting video URI: " + videoUri);
                 videoView.setVideoURI(videoUri);
 
                 videoView.setOnPreparedListener(mp -> {
@@ -180,13 +208,14 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                             videoView.start();
                             isPlaying = true;
                             btnPlayPause.setImageResource(R.drawable.ic_pause);
+                            Log.d(TAG, "Video started successfully");
                         }
                     }, 100);
                 });
 
                 videoView.setOnErrorListener((mp, what, extra) -> {
                     String errorMessage = getVideoErrorMessage(what);
-                    Log.e(TAG, "VideoView error: " + errorMessage);
+                    Log.e(TAG, "VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
                     Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
                     finish();
                     return true;
@@ -199,7 +228,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                 });
 
             } catch (Exception e) {
-                Log.e(TAG, "Exception setting up VideoView: " + e.getMessage());
+                Log.e(TAG, "Exception setting up VideoView: " + e.getMessage(), e);
                 Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 finish();
             }
@@ -232,12 +261,10 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     }
 
     private void setupBaseClickListeners() {
+        // FIXED: Better back button handling
         btnBack.setOnClickListener(v -> {
-            // Return to MainActivity with original video path
-            Intent resultIntent = new Intent();
-            resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, originalVideoPath);
-            setResult(RESULT_CANCELED, resultIntent);
-            finish();
+            Log.d(TAG, "Back button pressed, returning to MainActivity with path: " + originalVideoPath);
+            returnToMainActivity(originalVideoPath, RESULT_CANCELED);
         });
         
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
@@ -256,10 +283,20 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         isPlaying = !isPlaying;
     }
 
+    // FIXED: Better result handling
     protected void returnResult(String editedVideoPath) {
+        Log.d(TAG, "Returning result with edited video path: " + editedVideoPath);
+        returnToMainActivity(editedVideoPath != null ? editedVideoPath : originalVideoPath, RESULT_OK);
+    }
+
+    // FIXED: Centralized method to return to MainActivity
+    private void returnToMainActivity(String videoPath, int resultCode) {
         Intent resultIntent = new Intent();
-        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, editedVideoPath != null ? editedVideoPath : originalVideoPath);
-        setResult(RESULT_OK, resultIntent);
+        if (videoPath != null) {
+            resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
+            Log.d(TAG, "Setting result with video path: " + videoPath);
+        }
+        setResult(resultCode, resultIntent);
         finish();
     }
 
@@ -291,10 +328,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        // Return to MainActivity with original video path
-        Intent resultIntent = new Intent();
-        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, originalVideoPath);
-        setResult(RESULT_CANCELED, resultIntent);
-        finish();
+        Log.d(TAG, "Hardware back button pressed, returning to MainActivity with path: " + originalVideoPath);
+        returnToMainActivity(originalVideoPath, RESULT_CANCELED);
     }
 }

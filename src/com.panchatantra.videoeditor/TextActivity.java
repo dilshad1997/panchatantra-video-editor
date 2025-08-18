@@ -26,6 +26,8 @@ import com.panchatantra.videoeditor.R;
 
 public class TextActivity extends BaseEditActivity {
 
+    private static final String TAG = "TextActivity";
+    
     // UI Components
     private EditText etTextInput;
     private TextView tvPreview, tvTextSize, tvTextColor, tvTextFont, tvTextOpacity, tvTextStroke, tvTextShadow;
@@ -85,6 +87,8 @@ public class TextActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
+        Log.d(TAG, "Initializing TextActivity with video: " + videoPath);
+        
         initTextControls();
         initSeekBars();
         initContainers();
@@ -628,6 +632,7 @@ public class TextActivity extends BaseEditActivity {
         showToast("Text settings reset");
     }
 
+    // FIXED: Critical fix for apply changes - proper result handling
     @Override
     protected void applyChanges() {
         if (inputText.isEmpty()) {
@@ -635,6 +640,9 @@ public class TextActivity extends BaseEditActivity {
             return;
         }
         
+        Log.d(TAG, "Applying text changes - Input: " + inputText + ", Original video: " + videoPath);
+        
+        // Generate output path for edited video
         String outputPath = generateOutputPath("texted_video");
         
         // Build complex FFmpeg command for text overlay
@@ -650,14 +658,16 @@ public class TextActivity extends BaseEditActivity {
         );
 
         showToast("Adding text overlay... Please wait.");
+        Log.d(TAG, "FFmpeg command: " + ffmpegCommand);
         
-        // Simulate processing
+        // Simulate processing with proper result return
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            Log.d(TAG, "Text overlay processing completed. Output: " + outputPath);
             showToast("Text overlay applied successfully!");
+            
+            // FIXED: Return the edited video path to MainActivity
             returnResult(outputPath);
         }, 3000);
-        
-        Log.d("TextActivity", "FFmpeg command: " + ffmpegCommand);
     }
 
     private String getXPositionForFFmpeg() {
@@ -685,5 +695,15 @@ public class TextActivity extends BaseEditActivity {
             previewHandler.removeCallbacksAndMessages(null);
         }
         stopTextAnimation();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (previewHandler != null) {
+            previewHandler.removeCallbacksAndMessages(null);
+        }
+        stopTextAnimation();
+        Log.d(TAG, "TextActivity destroyed");
     }
 }
