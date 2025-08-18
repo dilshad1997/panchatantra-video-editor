@@ -345,34 +345,34 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean validateVideoPath(String videoPath) {
-        if (videoPath == null || videoPath.isEmpty()) {
-            Log.w(TAG, "Video path is null or empty");
-            return false;
-        }
-        
-        try {
-            if (videoPath.startsWith("content://")) {
-                Uri uri = Uri.parse(videoPath);
-                try (java.io.InputStream stream = getContentResolver().openInputStream(uri)) {
-                    if (stream != null) {
-                        Log.d(TAG, "Content URI validated successfully: " + videoPath);
-                        return true;
-                    }
-               
-
-                }
-            } else {
-                File file = new File(videoPath);
-                boolean exists = file.exists() && file.canRead() && file.length() > 0;
-                Log.d(TAG, "File path validation - exists: " + exists + ", readable: " + file.canRead() + 
-                      ", size: " + file.length() + ", path: " + videoPath);
-                return exists;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error validating video path: " + e.getMessage(), e);
-            return false;
-        }
+    if (videoPath == null || videoPath.isEmpty()) {
+        Log.w(TAG, "Video path is null or empty");
+        return false;
     }
+
+    try {
+        if (videoPath.startsWith("content://")) {
+            Uri uri = Uri.parse(videoPath);
+            try (java.io.InputStream stream = getContentResolver().openInputStream(uri)) {
+                if (stream != null) {
+                    Log.d(TAG, "Content URI validated successfully: " + videoPath);
+                    return true;
+                }
+            }
+            // 👇 Agar stream null ho gaya toh yahan return false karna hoga
+            return false;
+        } else {
+            File file = new File(videoPath);
+            boolean exists = file.exists() && file.canRead() && file.length() > 0;
+            Log.d(TAG, "File path validation - exists: " + exists + ", readable: " 
+                    + file.canRead() + ", size: " + file.length() + ", path: " + videoPath);
+            return exists;
+        }
+    } catch (Exception e) {
+        Log.e(TAG, "Error validating video path: " + e.getMessage(), e);
+        return false;
+    }
+}
 
     private void loadVideo(String videoPath) {
         if (videoPath == null || videoPath.isEmpty()) {
