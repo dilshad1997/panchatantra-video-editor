@@ -355,7 +355,7 @@ public class MainActivity extends AppCompatActivity {
                         Log.d(TAG, "Content URI validated successfully: " + videoPath);
                         return true;
                     }
-               彼此
+               
 
                 }
             } else {
