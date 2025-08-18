@@ -43,9 +43,9 @@ public class VideoAdapter extends RecyclerView.Adapter<VideoAdapter.VideoViewHol
     }
 
     @Override
-    public int getItemCount() {
-        return videoList.size();
-    }
+public int getItemCount() {
+    return Math.min(videoList.size(), 4); // maximum 4 hi show karega
+}
 
     class VideoViewHolder extends RecyclerView.ViewHolder {
         private ImageView thumbnailImageView;
