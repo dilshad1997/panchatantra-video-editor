@@ -233,9 +233,8 @@ public class FlipActivity extends BaseEditActivity {
     private String performFlipOperation() {
         String tempInputPath = null;
         String finalTempInputPath = null;
-        try 
-       
-       {
+        try
+        {
             String outputPath = generateOutputPath("flipped");
             File outputFile = new File(outputPath);
             if (!outputFile.getParentFile().exists()) {
