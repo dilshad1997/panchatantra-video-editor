@@ -317,16 +317,20 @@ public class RotateActivity extends BaseEditActivity {
         previewHandler.postDelayed(this::applyRealTimePreview, 100);
     }
 
-    private void addHapticFeedback() {
-        // Add haptic feedback to buttons
-        View.OnClickListener hapticWrapper = (originalListener) -> new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+    private View.OnClickListener addHapticFeedback(View.OnClickListener originalListener) {
+    return new View.OnClickListener() {
+        @Override
+        public void onClick(View v) {
+            // Add haptic feedback
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+
+            // Call original listener if it exists
+            if (originalListener != null) {
                 originalListener.onClick(v);
             }
-        };
-    }
+        }
+    };
+}
 
     @Override
     protected void applyRealTimePreview() {

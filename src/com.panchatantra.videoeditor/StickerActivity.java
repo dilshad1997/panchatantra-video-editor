@@ -836,14 +836,14 @@ protected void returnResult(String editedVideoPath) {
 }
 
     // Helper method for creating toast messages
-    private void showToast(String message) {
+    protected void showToast(String message) {
         if (this != null && !isFinishing()) {
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
         }
     }
 
     // Helper method to generate output path (should be implemented in BaseEditActivity)
-    private String generateOutputPath(String suffix) {
+    protected String generateOutputPath(String suffix) {
         // This should return a proper file path for the output video
         // Implementation depends on your app's file structure
         return videoPath.replace(".mp4", "_" + suffix + ".mp4");
