@@ -232,7 +232,6 @@ public class FlipActivity extends BaseEditActivity {
 
     private String performFlipOperation() {
         String tempInputPath = videoPath; // Initialize with videoPath
-        final String finalTempInputPath = null; // Initialize to null to avoid uninitialized error
         try {
             String outputPath = generateOutputPath("flipped");
             File outputFile = new File(outputPath);
@@ -247,13 +246,9 @@ public class FlipActivity extends BaseEditActivity {
                 filterCommand.append("vflip");
             }
 
-            // Determine inputPath and finalTempInputPath in one step
             if (videoPath.startsWith("content://")) {
                 tempInputPath = copyVideoToInternalStorage(videoPath);
                 if (tempInputPath == null) return null;
-                finalTempInputPath = tempInputPath; // Reassign final variable
-            } else {
-                finalTempInputPath = null; // No temp file needed for file paths
             }
 
             String[] ffmpegCommand = {
@@ -280,10 +275,10 @@ public class FlipActivity extends BaseEditActivity {
                             Log.e(TAG, "FFmpeg failed with return code: " + session.getReturnCode());
                         });
                     }
-                    if (finalTempInputPath != null && !finalTempInputPath.equals(videoPath)) {
-                        File tempFile = new File(finalTempInputPath);
+                    if (tempInputPath != null && !tempInputPath.equals(videoPath)) {
+                        File tempFile = new File(tempInputPath);
                         if (tempFile.exists() && tempFile.delete()) {
-                            Log.d(TAG, "Cleaned up temp input file: " + finalTempInputPath);
+                            Log.d(TAG, "Cleaned up temp input file: " + tempInputPath);
                         }
                     }
                 }
@@ -293,10 +288,10 @@ public class FlipActivity extends BaseEditActivity {
 
         } catch (Exception e) {
             Log.e(TAG, "Error in flip processing: " + e.getMessage(), e);
-            if (finalTempInputPath != null && !finalTempInputPath.equals(videoPath)) {
-                File tempFile = new File(finalTempInputPath);
+            if (tempInputPath != null && !tempInputPath.equals(videoPath)) {
+                File tempFile = new File(tempInputPath);
                 if (tempFile.exists() && tempFile.delete()) {
-                    Log.d(TAG, "Cleaned up temp input file: " + finalTempInputPath);
+                    Log.d(TAG, "Cleaned up temp input file: " + tempInputPath);
                 }
             }
             return null;
@@ -335,7 +330,7 @@ public class FlipActivity extends BaseEditActivity {
         }
         if (previewPath != null) {
             File previewFile = new File(previewPath);
-            if (previewFile.exists() && previewFile.delete()) {
+            if (previewFile.exists() && tempFile.delete()) {
                 Log.d(TAG, "Cleaned up preview file on destroy: " + previewPath);
             }
         }
