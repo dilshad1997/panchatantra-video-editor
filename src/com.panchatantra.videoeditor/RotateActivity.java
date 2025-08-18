@@ -129,16 +129,15 @@ public class RotateActivity extends BaseEditActivity {
     }
 
     private void setupPremiumFeatures() {    
-        // Setup seekbar range (-180 to +180)    
-        rotationSeekBar.setMax(360);    
-        rotationSeekBar.setProgress(180); // 0 degrees    
-            
-        // Setup premium controls visibility    
-        premiumControls.setVisibility(View.VISIBLE);    
-            
-        // Add haptic feedback    
-        addHapticFeedback();    
-    } 
+    // Setup seekbar range (-180 to +180)    
+    rotationSeekBar.setMax(360);    
+    rotationSeekBar.setProgress(180); // 0 degrees    
+        
+    // Setup premium controls visibility    
+    premiumControls.setVisibility(View.VISIBLE);    
+        
+    // Removed: addHapticFeedback();    
+}
 
     private boolean onVideoTouch(View v, MotionEvent event) {
         switch (event.getAction()) {
