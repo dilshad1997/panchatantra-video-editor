@@ -125,7 +125,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     }
 
     private void initializeAfterPermission() {
-        if (validateVideoPath()) {
+        if (validateVideoPath(videoPath)) {
             setupVideo();
             setupBaseClickListeners();
             initSpecificViews();
@@ -137,7 +137,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         }
     }
 
-    private boolean validateVideoPath() {
+    protected boolean validateVideoPath(String videoPath) {
         if (videoPath == null || videoPath.isEmpty()) {
             Log.e(TAG, "Video path is null or empty");
             return false;
@@ -229,7 +229,6 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                 String errorMessage = getVideoErrorMessage(what);
                 Log.e(TAG, "VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
                 Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
-                // Attempt fallback (e.g., ExoPlayer) can be implemented here if needed
                 finish();
                 return true;
             });

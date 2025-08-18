@@ -7,6 +7,7 @@ import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
@@ -138,10 +139,12 @@ public class FlipActivity extends BaseEditActivity {
         progressDialog.show();
 
         Executors.newSingleThreadExecutor().execute(() -> {
+            String tempInputPath = inputPath;
             try {
-                int rc = FFmpegKit.execute(ffmpegCommand);
+                FFmpegSession session = FFmpegKit.executeAsync(ffmpegCommand);
+                session.waitFor();
                 File previewFile = new File(previewPath);
-                if (ReturnCode.isSuccess(rc) && previewFile.exists() && previewFile.length() > 0) {
+                if (ReturnCode.isSuccess(session.getReturnCode()) && previewFile.exists() && previewFile.length() > 0) {
                     uiHandler.post(() -> {
                         progressDialog.dismiss();
                         isProcessing = false;
@@ -161,8 +164,8 @@ public class FlipActivity extends BaseEditActivity {
                         showToast("Failed to generate preview");
                     });
                 }
-                if (!inputPath.equals(videoPath)) {
-                    new File(inputPath).delete();
+                if (!tempInputPath.equals(videoPath)) {
+                    new File(tempInputPath).delete();
                 }
             } catch (Exception e) {
                 uiHandler.post(() -> {
@@ -171,8 +174,8 @@ public class FlipActivity extends BaseEditActivity {
                     setButtonsEnabled(true);
                     showToast("Failed to generate preview: " + e.getMessage());
                 });
-                if (!inputPath.equals(videoPath)) {
-                    new File(inputPath).delete();
+                if (!tempInputPath.equals(videoPath)) {
+                    new File(tempInputPath).delete();
                 }
             }
         });
@@ -250,13 +253,14 @@ public class FlipActivity extends BaseEditActivity {
             };
 
             Log.d(TAG, "FFmpeg command: " + String.join(" ", ffmpegCommand));
-            int rc = FFmpegKit.execute(ffmpegCommand);
+            FFmpegSession session = FFmpegKit.executeAsync(ffmpegCommand);
+            session.waitFor();
             File outputFileCheck = new File(outputPath);
-            if (ReturnCode.isSuccess(rc) && outputFileCheck.exists() && outputFileCheck.length() > 0) {
+            if (ReturnCode.isSuccess(session.getReturnCode()) && outputFileCheck.exists() && outputFileCheck.length() > 0) {
                 Log.d(TAG, "Flip processing completed: " + outputPath);
                 return outputPath;
             } else {
-                Log.e(TAG, "FFmpeg failed with return code: " + rc);
+                Log.e(TAG, "FFmpeg failed with return code: " + session.getReturnCode());
                 return null;
             }
         } catch (Exception e) {
