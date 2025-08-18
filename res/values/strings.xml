@@ -87,4 +87,9 @@
     
     <!-- And more strings for other activities... -->
     
+    <string name="video_not_ready">Video not ready for preview</string>
+<string name="processing_in_progress">Please wait, processing in progress...</string>
+<string name="flip_applied_success">Flip applied successfully!</string>
+    
+    
 </resources>

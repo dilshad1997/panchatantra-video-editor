@@ -3,6 +3,7 @@ package com.panchatantra.videoeditor;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
@@ -19,14 +20,12 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.VideoView;
 import android.media.MediaPlayer;
-
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-
 import com.panchatantra.videoeditor.fragments.TrimActivity;
 import com.panchatantra.videoeditor.fragments.MusicActivity;
 import com.panchatantra.videoeditor.fragments.FilterActivity;
@@ -39,8 +38,11 @@ import com.panchatantra.videoeditor.fragments.RecordActivity;
 import com.panchatantra.videoeditor.fragments.RotateActivity;
 import com.panchatantra.videoeditor.fragments.FlipActivity;
 import com.panchatantra.videoeditor.fragments.CropActivity;
-
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.nio.channels.FileChannel;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -51,24 +53,18 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_PERMISSION_SETTING = 101;
     private static final String TAG = "MainActivity";
     
-    // UI Components
     private VideoView videoView;
     private ImageView playIcon;
     private TextView tvTimeStamp, tvVideoInfo, tvEditingStatus;
     private LinearLayout thumbnailContainer;
     private ProgressBar progressBar;
-    
-    // Control buttons
     private Button btnTrim, btnMusic, btnFilter, btnEffect;
     private Button btnText, btnSticker, btnSpeed, btnEnhance;
     private Button btnRecord, btnRotate, btnFlip, btnCrop;
-    
-    // Navigation buttons
     private ImageButton btnBack, btnRewind, btnPlayPause, btnFastForward;
     private Button btnSave, btnPickVideo;
     private ImageButton btnHome, btnExport, btnShare;
     
-    // FIXED: Better video path management
     private String currentVideoPath;
     private String originalVideoPath;
     private boolean isPlaying = false;
@@ -76,7 +72,6 @@ public class MainActivity extends AppCompatActivity {
     private boolean permissionRequested = false;
     private int editingCount = 0;
     
-    // UI Update handler
     private Handler uiHandler;
     private Runnable timeUpdateRunnable;
 
@@ -108,14 +103,12 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // FIXED: Better video path management
     private void setCurrentVideoPath(String path) {
         currentVideoPath = path;
         Log.d(TAG, "Current video path updated to: " + currentVideoPath);
     }
 
     private void initViews() {
-        // Video components
         videoView = findViewById(R.id.videoView);
         playIcon = findViewById(R.id.playIcon);
         tvTimeStamp = findViewById(R.id.tvTimeStamp);
@@ -123,16 +116,12 @@ public class MainActivity extends AppCompatActivity {
         tvEditingStatus = findViewById(R.id.tvEditingStatus);
         thumbnailContainer = findViewById(R.id.thumbnailContainer);
         progressBar = findViewById(R.id.progressBar);
-        
-        // Control buttons
         btnBack = findViewById(R.id.btnBack);
         btnSave = findViewById(R.id.btnSave);
         btnRewind = findViewById(R.id.btnRewind);
         btnPlayPause = findViewById(R.id.btnPlayPause);
         btnFastForward = findViewById(R.id.btnFastForward);
         btnPickVideo = findViewById(R.id.btnPickVideo);
-        
-        // Edit buttons
         btnTrim = findViewById(R.id.btnTrim);
         btnMusic = findViewById(R.id.btnMusic);
         btnFilter = findViewById(R.id.btnFilter);
@@ -145,25 +134,31 @@ public class MainActivity extends AppCompatActivity {
         btnRotate = findViewById(R.id.btnRotate);
         btnFlip = findViewById(R.id.btnFlip);
         btnCrop = findViewById(R.id.btnCrop);
-        
-        // Navigation buttons
         btnHome = findViewById(R.id.btnHome);
         btnExport = findViewById(R.id.btnExport);
         btnShare = findViewById(R.id.btnShare);
+
+        if (videoView == null || playIcon == null || tvTimeStamp == null || tvVideoInfo == null ||
+                tvEditingStatus == null || thumbnailContainer == null || progressBar == null ||
+                btnBack == null || btnSave == null || btnRewind == null || btnPlayPause == null ||
+                btnFastForward == null || btnPickVideo == null || btnTrim == null || btnMusic == null ||
+                btnFilter == null || btnEffect == null || btnText == null || btnSticker == null ||
+                btnSpeed == null || btnEnhance == null || btnRecord == null || btnRotate == null ||
+                btnFlip == null || btnCrop == null || btnHome == null || btnExport == null || btnShare == null) {
+            Log.e(TAG, "Required views not found in layout");
+            Toast.makeText(this, "Error: Invalid layout configuration", Toast.LENGTH_SHORT).show();
+            finish();
+        }
     }
 
     private void setupClickListeners() {
         btnBack.setOnClickListener(v -> goToVideoSelection());
         btnSave.setOnClickListener(v -> saveVideo());
         btnPickVideo.setOnClickListener(v -> checkStoragePermission());
-        
-        // Playback controls
         playIcon.setOnClickListener(v -> togglePlayPause());
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
         btnRewind.setOnClickListener(v -> rewindVideo());
         btnFastForward.setOnClickListener(v -> fastForwardVideo());
-        
-        // Edit buttons
         btnTrim.setOnClickListener(v -> openEditingActivity(TrimActivity.class, "TRIM"));
         btnMusic.setOnClickListener(v -> openEditingActivity(MusicActivity.class, "MUSIC"));
         btnFilter.setOnClickListener(v -> openEditingActivity(FilterActivity.class, "FILTER"));
@@ -176,8 +171,6 @@ public class MainActivity extends AppCompatActivity {
         btnRotate.setOnClickListener(v -> openEditingActivity(RotateActivity.class, "ROTATE"));
         btnFlip.setOnClickListener(v -> openEditingActivity(FlipActivity.class, "FLIP"));
         btnCrop.setOnClickListener(v -> openEditingActivity(CropActivity.class, "CROP"));
-        
-        // Navigation buttons
         btnHome.setOnClickListener(v -> goToVideoSelection());
         btnExport.setOnClickListener(v -> exportVideo());
         btnShare.setOnClickListener(v -> shareVideo());
@@ -202,8 +195,13 @@ public class MainActivity extends AppCompatActivity {
         if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
             if (!permissionRequested && ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
                 permissionRequested = true;
-                Toast.makeText(this, "Storage permission is required to select videos.", Toast.LENGTH_LONG).show();
-                ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
+                new AlertDialog.Builder(this)
+                        .setMessage("Storage permission is required to select videos.")
+                        .setPositiveButton("Grant", (dialog, which) -> {
+                            ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
+                        })
+                        .setNegativeButton("Cancel", (dialog, which) -> showVideoSelectionPrompt())
+                        .show();
             } else {
                 openPermissionSettings();
             }
@@ -244,7 +242,6 @@ public class MainActivity extends AppCompatActivity {
                 Log.d(TAG, "Received edited video path: " + editedVideoPath);
                 
                 if (editedVideoPath != null && validateVideoPath(editedVideoPath)) {
-                    // Update current video path to edited version
                     String previousPath = currentVideoPath;
                     setCurrentVideoPath(editedVideoPath);
                     editingCount++;
@@ -253,7 +250,6 @@ public class MainActivity extends AppCompatActivity {
                     loadVideo(editedVideoPath);
                     showEditSuccessMessage();
                     
-                    // Clean up previous edited file if it was temporary
                     cleanupTempFile(previousPath);
                 } else {
                     Log.w(TAG, "Invalid edited video path received, keeping current video");
@@ -279,7 +275,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // FIXED: Better cleanup of temporary files
     private void cleanupTempFile(String filePath) {
         if (filePath != null && !filePath.equals(originalVideoPath) && 
             !filePath.startsWith("content://") && filePath.contains("temp_")) {
@@ -322,14 +317,12 @@ public class MainActivity extends AppCompatActivity {
         startActivityForResult(intent, VIDEO_PICK_REQUEST);
     }
 
-    // FIXED: Better editing activity launching with path validation
     private void openEditingActivity(Class<?> activityClass, String toolName) {
         if (currentVideoPath == null || currentVideoPath.isEmpty()) {
             Toast.makeText(this, "Please select a video first", Toast.LENGTH_SHORT).show();
             return;
         }
         
-        // Validate current video path before proceeding
         if (!validateVideoPath(currentVideoPath)) {
             Log.e(TAG, "Current video path is invalid: " + currentVideoPath);
             Toast.makeText(this, "Current video is no longer available. Please select a new video.", Toast.LENGTH_LONG).show();
@@ -348,7 +341,6 @@ public class MainActivity extends AppCompatActivity {
         startActivityForResult(intent, REQUEST_EDIT_VIDEO);
     }
 
-    // FIXED: Enhanced video path validation
     private boolean validateVideoPath(String videoPath) {
         if (videoPath == null || videoPath.isEmpty()) {
             Log.w(TAG, "Video path is null or empty");
@@ -358,12 +350,13 @@ public class MainActivity extends AppCompatActivity {
         try {
             if (videoPath.startsWith("content://")) {
                 Uri uri = Uri.parse(videoPath);
-                // Test if we can still access the content URI
                 try (java.io.InputStream stream = getContentResolver().openInputStream(uri)) {
                     if (stream != null) {
                         Log.d(TAG, "Content URI validated successfully: " + videoPath);
                         return true;
                     }
+               彼此
+
                 }
             } else {
                 File file = new File(videoPath);
@@ -374,11 +367,10 @@ public class MainActivity extends AppCompatActivity {
             }
         } catch (Exception e) {
             Log.e(TAG, "Error validating video path: " + e.getMessage(), e);
+            return false;
         }
-        return false;
     }
 
-    // FIXED: Enhanced video loading with better error recovery
     private void loadVideo(String videoPath) {
         if (videoPath == null || videoPath.isEmpty()) {
             Log.w(TAG, "Cannot load video - path is null or empty");
@@ -386,7 +378,6 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         
-        // Validate path before attempting to load
         if (!validateVideoPath(videoPath)) {
             Log.e(TAG, "Video path validation failed for: " + videoPath);
             Toast.makeText(this, "Video file is no longer available", Toast.LENGTH_LONG).show();
@@ -396,10 +387,8 @@ public class MainActivity extends AppCompatActivity {
         
         Log.d(TAG, "Loading video: " + videoPath);
         
-        // Update current video path
         setCurrentVideoPath(videoPath);
         
-        // Show loading state
         progressBar.setVisibility(View.VISIBLE);
         playIcon.setVisibility(View.GONE);
         isVideoLoaded = false;
@@ -418,7 +407,6 @@ public class MainActivity extends AppCompatActivity {
                 Log.d(TAG, "Using file URI: " + videoUri);
             }
             
-            // Reset VideoView first
             videoView.stopPlayback();
             videoView.setVideoURI(videoUri);
             
@@ -432,7 +420,6 @@ public class MainActivity extends AppCompatActivity {
                 generateThumbnails();
                 updateEditingStatus();
                 
-                // Auto-start video after a delay
                 uiHandler.postDelayed(() -> {
                     if (videoView != null && isVideoLoaded && currentVideoPath != null) {
                         videoView.start();
@@ -460,7 +447,6 @@ public class MainActivity extends AppCompatActivity {
                 
                 Toast.makeText(this, "Error loading video: " + errorMessage, Toast.LENGTH_LONG).show();
                 
-                // Try to recover or show selection prompt
                 if (!videoPath.equals(originalVideoPath) && originalVideoPath != null && validateVideoPath(originalVideoPath)) {
                     Log.d(TAG, "Attempting to recover with original video: " + originalVideoPath);
                     setCurrentVideoPath(originalVideoPath);
@@ -476,7 +462,6 @@ public class MainActivity extends AppCompatActivity {
             Log.e(TAG, "Exception loading video: " + e.getMessage(), e);
             Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
             
-            // Try to recover or show selection prompt
             if (!videoPath.equals(originalVideoPath) && originalVideoPath != null && validateVideoPath(originalVideoPath)) {
                 Log.d(TAG, "Attempting to recover with original video: " + originalVideoPath);
                 setCurrentVideoPath(originalVideoPath);
@@ -644,15 +629,44 @@ public class MainActivity extends AppCompatActivity {
 
     private void generateThumbnails() {
         thumbnailContainer.removeAllViews();
-        
-        for (int i = 0; i < 10; i++) {
-            ImageView thumbnail = new ImageView(this);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(80, 60);
-            params.setMargins(5, 0, 5, 0);
-            thumbnail.setLayoutParams(params);
-            thumbnail.setBackgroundColor(0xFF333333);
-            thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            thumbnailContainer.addView(thumbnail);
+        if (currentVideoPath == null) return;
+
+        try {
+            MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+            if (currentVideoPath.startsWith("content://")) {
+                retriever.setDataSource(this, Uri.parse(currentVideoPath));
+            } else {
+                retriever.setDataSource(currentVideoPath);
+            }
+
+            String durationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            long durationMs = durationStr != null ? Long.parseLong(durationStr) : 0;
+            long interval = durationMs / 10;
+
+            for (int i = 0; i < 10; i++) {
+                Bitmap thumbnail = retriever.getFrameAtTime(i * interval * 1000, MediaMetadataRetriever.OPTION_CLOSEST);
+                if (thumbnail != null) {
+                    ImageView imageView = new ImageView(this);
+                    LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(80, 60);
+                    params.setMargins(5, 0, 5, 0);
+                    imageView.setLayoutParams(params);
+                    imageView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    imageView.setImageBitmap(thumbnail);
+                    thumbnailContainer.addView(imageView);
+                }
+            }
+            retriever.release();
+        } catch (Exception e) {
+            Log.e(TAG, "Error generating thumbnails: " + e.getMessage(), e);
+            for (int i = 0; i < 10; i++) {
+                ImageView thumbnail = new ImageView(this);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(80, 60);
+                params.setMargins(5, 0, 5, 0);
+                thumbnail.setLayoutParams(params);
+                thumbnail.setBackgroundColor(0xFF333333);
+                thumbnail.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                thumbnailContainer.addView(thumbnail);
+            }
         }
     }
 
@@ -664,32 +678,75 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void saveVideo() {
-        if (currentVideoPath != null && editingCount > 0) {
-            String outputPath = getExternalFilesDir(null) + "/saved_video_" + System.currentTimeMillis() + ".mp4";
-            Toast.makeText(this, "Saving edited video...", Toast.LENGTH_SHORT).show();
-            Log.d(TAG, "Saving video from: " + currentVideoPath + " to: " + outputPath);
-            
-            uiHandler.postDelayed(() -> {
-                Toast.makeText(this, "Video saved successfully!", Toast.LENGTH_SHORT).show();
-            }, 2000);
-        } else if (currentVideoPath != null) {
-            Toast.makeText(this, "No edits to save. Make some edits first!", Toast.LENGTH_SHORT).show();
-        } else {
-            Toast.makeText(this, "No video loaded", Toast.LENGTH_SHORT).show();
+        if (currentVideoPath == null || editingCount == 0) {
+            showToast(currentVideoPath == null ? "No video loaded" : "No edits to save");
+            return;
         }
+
+        String outputPath = getExternalFilesDir(null) + "/saved_video_" + System.currentTimeMillis() + ".mp4";
+        progressBar.setVisibility(View.VISIBLE);
+        Toast.makeText(this, "Saving edited video...", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Saving video from: " + currentVideoPath + " to: " + outputPath);
+
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                File inputFile = new File(currentVideoPath);
+                File outputFile = new File(outputPath);
+                if (!outputFile.getParentFile().exists()) {
+                    outputFile.getParentFile().mkdirs();
+                }
+                copyFile(inputFile, outputFile);
+                uiHandler.post(() -> {
+                    progressBar.setVisibility(View.GONE);
+                    Toast.makeText(this, "Video saved successfully!", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                uiHandler.post(() -> {
+                    progressBar.setVisibility(View.GONE);
+                    Toast.makeText(this, "Failed to save video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
     }
 
     private void exportVideo() {
-        if (currentVideoPath != null) {
-            String outputPath = getExternalFilesDir(null) + "/exported_video_" + System.currentTimeMillis() + ".mp4";
-            Toast.makeText(this, "Exporting video in high quality...", Toast.LENGTH_SHORT).show();
-            Log.d(TAG, "Exporting video: " + currentVideoPath);
-            
-            uiHandler.postDelayed(() -> {
-                Toast.makeText(this, "Video exported successfully!", Toast.LENGTH_SHORT).show();
-            }, 3000);
-        } else {
-            Toast.makeText(this, "No video to export", Toast.LENGTH_SHORT).show();
+        if (currentVideoPath == null) {
+            showToast("No video to export");
+            return;
+        }
+
+        String outputPath = getExternalFilesDir(null) + "/exported_video_" + System.currentTimeMillis() + ".mp4";
+        progressBar.setVisibility(View.VISIBLE);
+        Toast.makeText(this, "Exporting video in high quality...", Toast.LENGTH_SHORT).show();
+        Log.d(TAG, "Exporting video: " + currentVideoPath);
+
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                File inputFile = new File(currentVideoPath);
+                File outputFile = new File(outputPath);
+                if (!outputFile.getParentFile().exists()) {
+                    outputFile.getParentFile().mkdirs();
+                }
+                copyFile(inputFile, outputFile);
+                uiHandler.post(() -> {
+                    progressBar.setVisibility(View.GONE);
+                    Toast.makeText(this, "Video exported successfully!", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                uiHandler.post(() -> {
+                    progressBar.setVisibility(View.GONE);
+                    Toast.makeText(this, "Failed to export video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void copyFile(File source, File dest) throws Exception {
+        try (FileInputStream inStream = new FileInputStream(source);
+             FileOutputStream outStream = new FileOutputStream(dest)) {
+            FileChannel inChannel = inStream.getChannel();
+            FileChannel outChannel = outStream.getChannel();
+            inChannel.transferTo(0, inChannel.size(), outChannel);
         }
     }
 
@@ -739,7 +796,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (videoView != null && !isPlaying && isVideoLoaded && currentVideoPath != null) {
+        if (videoView != null && !isPlaying && isVideoLoaded && currentVideoPath != null && validateVideoPath(currentVideoPath)) {
             Log.d(TAG, "Resuming video playback");
             videoView.seekTo(videoView.getCurrentPosition());
         }

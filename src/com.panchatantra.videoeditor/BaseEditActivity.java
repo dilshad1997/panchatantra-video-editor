@@ -14,15 +14,13 @@ import android.widget.VideoView;
 import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.Looper;
-
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
-
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -76,6 +74,13 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         videoView = findViewById(R.id.videoView);
         btnBack = findViewById(R.id.btnBack);
         btnPlayPause = findViewById(R.id.btnPlayPause);
+
+        if (videoView == null || btnBack == null || btnPlayPause == null) {
+            Log.e(TAG, "Required views not found in layout");
+            Toast.makeText(this, "Error: Invalid layout configuration", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
     }
 
     private void getVideoPathFromIntent() {
@@ -101,8 +106,13 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
             if (!permissionRequested && ActivityCompat.shouldShowRequestPermissionRationale(this, permission)) {
                 permissionRequested = true;
-                Toast.makeText(this, "Storage permission is required to access videos.", Toast.LENGTH_LONG).show();
-                ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
+                new AlertDialog.Builder(this)
+                        .setMessage("Storage permission is required to access videos.")
+                        .setPositiveButton("Grant", (dialog, which) -> {
+                            ActivityCompat.requestPermissions(this, new String[]{permission}, REQUEST_STORAGE_PERMISSION);
+                        })
+                        .setNegativeButton("Cancel", (dialog, which) -> finish())
+                        .show();
             } else {
                 Toast.makeText(this, "Please enable storage permission in app settings to load videos.", Toast.LENGTH_LONG).show();
                 Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
@@ -136,9 +146,15 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         try {
             if (videoPath.startsWith("content://")) {
                 Uri videoUri = Uri.parse(videoPath);
-                getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                Log.d(TAG, "Content URI validated: " + videoPath);
-                return true;
+                try (java.io.InputStream stream = getContentResolver().openInputStream(videoUri)) {
+                    if (stream == null) {
+                        Log.e(TAG, "Cannot open input stream for content URI: " + videoPath);
+                        return false;
+                    }
+                    getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    Log.d(TAG, "Content URI validated: " + videoPath);
+                    return true;
+                }
             } else {
                 File videoFile = new File(videoPath);
                 if (!videoFile.exists()) {
@@ -182,52 +198,52 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     }
 
     protected void setupVideo() {
-        if (videoPath != null) {
-            try {
-                Uri videoUri;
-                if (videoPath.startsWith("content://")) {
-                    videoUri = Uri.parse(videoPath);
-                } else {
-                    videoUri = Uri.fromFile(new File(videoPath));
-                }
-                
-                Log.d(TAG, "Setting video URI: " + videoUri);
-                videoView.setVideoURI(videoUri);
-
-                videoView.setOnPreparedListener(mp -> {
-                    mp.setLooping(true);
-                    isVideoReady = true;
-                    onVideoPrepared();
-                    
-                    uiHandler.postDelayed(() -> {
-                        if (videoView != null) {
-                            videoView.start();
-                            isPlaying = true;
-                            btnPlayPause.setImageResource(R.drawable.ic_pause);
-                            Log.d(TAG, "Video started successfully");
-                        }
-                    }, 100);
-                });
-
-                videoView.setOnErrorListener((mp, what, extra) -> {
-                    String errorMessage = getVideoErrorMessage(what);
-                    Log.e(TAG, "VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
-                    Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
-                    finish();
-                    return true;
-                });
-
-                videoView.setOnCompletionListener(mp -> {
-                    isPlaying = false;
-                    btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
-                    videoView.seekTo(0);
-                });
-
-            } catch (Exception e) {
-                Log.e(TAG, "Exception setting up VideoView: " + e.getMessage(), e);
-                Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                finish();
+        if (videoPath == null) return;
+        try {
+            Uri videoUri;
+            if (videoPath.startsWith("content://")) {
+                videoUri = Uri.parse(videoPath);
+            } else {
+                videoUri = Uri.fromFile(new File(videoPath));
             }
+            
+            Log.d(TAG, "Setting video URI: " + videoUri);
+            videoView.setVideoURI(videoUri);
+
+            videoView.setOnPreparedListener(mp -> {
+                mp.setLooping(true);
+                isVideoReady = true;
+                onVideoPrepared();
+                
+                uiHandler.postDelayed(() -> {
+                    if (videoView != null && isVideoReady) {
+                        videoView.start();
+                        isPlaying = true;
+                        btnPlayPause.setImageResource(R.drawable.ic_pause);
+                        Log.d(TAG, "Video started successfully");
+                    }
+                }, 100);
+            });
+
+            videoView.setOnErrorListener((mp, what, extra) -> {
+                String errorMessage = getVideoErrorMessage(what);
+                Log.e(TAG, "VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
+                Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
+                // Attempt fallback (e.g., ExoPlayer) can be implemented here if needed
+                finish();
+                return true;
+            });
+
+            videoView.setOnCompletionListener(mp -> {
+                isPlaying = false;
+                btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+                videoView.seekTo(0);
+            });
+
+        } catch (Exception e) {
+            Log.e(TAG, "Exception setting up VideoView: " + e.getMessage(), e);
+            Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            finish();
         }
     }
 
@@ -278,14 +294,12 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         isPlaying = !isPlaying;
     }
 
-    // FIXED: Better file copy method for content URIs
     protected String copyVideoToInternalStorage(String inputPath) {
         try {
             String outputPath = getExternalFilesDir(null) + "/temp_video_" + System.currentTimeMillis() + ".mp4";
             File outputFile = new File(outputPath);
             
             if (inputPath.startsWith("content://")) {
-                // Copy from content URI to file
                 Uri inputUri = Uri.parse(inputPath);
                 try (FileInputStream inStream = (FileInputStream) getContentResolver().openInputStream(inputUri);
                      FileOutputStream outStream = new FileOutputStream(outputFile)) {
@@ -297,7 +311,6 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                     }
                 }
             } else {
-                // Copy from file to file
                 File inputFile = new File(inputPath);
                 try (FileInputStream inStream = new FileInputStream(inputFile);
                      FileOutputStream outStream = new FileOutputStream(outputFile)) {
@@ -317,14 +330,12 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         }
     }
 
-    // FIXED: Better result handling - ensure we return proper video path
     protected void returnResult(String editedVideoPath) {
         if (editedVideoPath != null && new File(editedVideoPath).exists()) {
             Log.d(TAG, "Returning edited video path: " + editedVideoPath);
             returnToMainActivity(editedVideoPath, RESULT_OK);
         } else {
             Log.w(TAG, "Edited video path is invalid, returning current path: " + videoPath);
-            // Return current video path if edited path is invalid
             returnToMainActivity(videoPath, RESULT_CANCELED);
         }
     }
@@ -357,14 +368,16 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         if (videoView != null && videoView.isPlaying()) {
             videoView.pause();
             isPlaying = false;
-            btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+            if (btnPlayPause != null) {
+                btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+            }
         }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (videoView != null && !isPlaying && videoPath != null && isVideoReady) {
+        if (videoView != null && !isPlaying && isVideoReady && videoPath != null && validateVideoPath(videoPath)) {
             videoView.seekTo(videoView.getCurrentPosition());
         }
     }
