@@ -782,12 +782,13 @@ public class StickerActivity extends BaseEditActivity {
                 StringBuilder filterComplex = new StringBuilder();
                 
                 for (int i = 0; i < stickerLayers.size(); i++) {
-                    StickerLayer layer = stickerLayers.get(i);
-                    
-                    // Calculate position in pixels (assuming 1920x1080 for example)
-                    int x = (int)(layer.x * 1920);
-                    int y = (int)(layer.y * 1080);
-                    int fontSize = (int)(50 * layer.size);
+    StickerLayer currentLayer = stickerLayers.get(i);
+
+    // Calculate position in pixels (assuming 1920x1080 for example)
+    int x = (int)(currentLayer.x * 1920);
+    int y = (int)(currentLayer.y * 1080);
+    int fontSize = (int)(50 * currentLayer.size);
+}
                     
                     if (i > 0) filterComplex.append(",");
                     
