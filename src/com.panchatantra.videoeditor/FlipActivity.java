@@ -19,6 +19,8 @@ public class FlipActivity extends BaseEditActivity {
     private TextView tvFlipStatus;
     private boolean horizontalFlip = false, verticalFlip = false;
     private boolean isProcessing = false;
+    private static final String TAG = "FlipActivity";
+
 
     @Override
     protected int getLayoutResId() { 
