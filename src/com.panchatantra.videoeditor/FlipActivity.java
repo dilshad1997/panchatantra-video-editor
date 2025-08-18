@@ -323,16 +323,15 @@ public class FlipActivity extends BaseEditActivity {
     }
 
     @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (progressDialog != null && progressDialog.isShowing()) {
-            progressDialog.dismiss();
-        }
-        if (previewPath != null) {
-            File previewFile = new File(previewPath);
-            if (previewFile.exists() && tempFile.delete()) {
-                Log.d(TAG, "Cleaned up preview file on destroy: " + previewPath);
-            }
+protected void onDestroy() {
+    super.onDestroy();
+    if (progressDialog != null && progressDialog.isShowing()) {
+        progressDialog.dismiss();
+    }
+    if (previewPath != null) {
+        File previewFile = new File(previewPath);
+        if (previewFile.exists() && previewFile.delete()) {
+            Log.d(TAG, "Cleaned up preview file on destroy: " + previewPath);
         }
     }
 }
