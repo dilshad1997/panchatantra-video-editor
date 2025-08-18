@@ -232,7 +232,7 @@ public class FlipActivity extends BaseEditActivity {
 
     private String performFlipOperation() {
         String tempInputPath = videoPath; // Initialize with videoPath
-        final String finalTempInputPath; // Final variable for callback
+        final String finalTempInputPath = null; // Initialize to null to avoid uninitialized error
         try {
             String outputPath = generateOutputPath("flipped");
             File outputFile = new File(outputPath);
@@ -251,7 +251,7 @@ public class FlipActivity extends BaseEditActivity {
             if (videoPath.startsWith("content://")) {
                 tempInputPath = copyVideoToInternalStorage(videoPath);
                 if (tempInputPath == null) return null;
-                finalTempInputPath = tempInputPath;
+                finalTempInputPath = tempInputPath; // Reassign final variable
             } else {
                 finalTempInputPath = null; // No temp file needed for file paths
             }
