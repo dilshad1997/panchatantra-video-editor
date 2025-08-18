@@ -86,7 +86,7 @@ public class FlipActivity extends BaseEditActivity {
         tvFlipStatus.setText(status);
     }
 
-    @Override
+    @@Override
 protected void applyRealTimePreview() {
     if (!isVideoReady) {
         showToast("Video not ready for preview");
@@ -110,50 +110,83 @@ protected void applyRealTimePreview() {
         return;
     }
 
-    // 🔍 DETAILED DEBUGGING LOGS
-    Log.d(TAG, "=== PREVIEW GENERATION DEBUG ===");
-    Log.d(TAG, "Original videoPath: " + videoPath);
-    Log.d(TAG, "Filter command: " + filterCommand.toString());
-    
+    // 🔧 COMPREHENSIVE ERROR CHECKING
     previewPath = generateOutputPath("preview");
-    Log.d(TAG, "Generated preview path: " + previewPath);
-    
     String inputPath = videoPath;
+    
+    // Content URI handling with validation
     if (videoPath.startsWith("content://")) {
-        Log.d(TAG, "Converting content URI to file path...");
         inputPath = copyVideoToInternalStorage(videoPath);
         if (inputPath == null) {
-            Log.e(TAG, "❌ Failed to copy content URI to internal storage");
+            Log.e(TAG, "❌ Failed to copy content URI to temp file");
             showToast("Failed to prepare video for preview");
             return;
         }
-        Log.d(TAG, "✅ Content URI converted to: " + inputPath);
     }
 
-    // File validation
+    // 🔍 DETAILED FILE VALIDATION
     File inputFile = new File(inputPath);
-    Log.d(TAG, "Input file exists: " + inputFile.exists());
-    Log.d(TAG, "Input file readable: " + inputFile.canRead());
-    Log.d(TAG, "Input file size: " + inputFile.length() + " bytes");
-    
-    // Output directory validation
+    if (!inputFile.exists()) {
+        Log.e(TAG, "❌ Input file does not exist: " + inputPath);
+        showToast("Input video file not found");
+        return;
+    }
+
+    if (!inputFile.canRead()) {
+        Log.e(TAG, "❌ Cannot read input file: " + inputPath);
+        showToast("Cannot read video file");
+        return;
+    }
+
+    if (inputFile.length() == 0) {
+        Log.e(TAG, "❌ Input file is empty: " + inputPath);
+        showToast("Video file is corrupted or empty");
+        return;
+    }
+
+    // 🔍 OUTPUT DIRECTORY VALIDATION
     File previewFile = new File(previewPath);
     File outputDir = previewFile.getParentFile();
-    Log.d(TAG, "Output directory: " + outputDir.getAbsolutePath());
-    Log.d(TAG, "Output directory exists: " + outputDir.exists());
-    Log.d(TAG, "Output directory writable: " + outputDir.canWrite());
-    Log.d(TAG, "Available space: " + (outputDir.getFreeSpace() / 1024 / 1024) + " MB");
+    
+    if (!outputDir.exists()) {
+        boolean created = outputDir.mkdirs();
+        Log.d(TAG, "Output directory created: " + created);
+        if (!created) {
+            Log.e(TAG, "❌ Cannot create output directory: " + outputDir.getAbsolutePath());
+            showToast("Cannot create output directory");
+            return;
+        }
+    }
+
+    if (!outputDir.canWrite()) {
+        Log.e(TAG, "❌ Cannot write to output directory: " + outputDir.getAbsolutePath());
+        showToast("No write permission to output directory");
+        return;
+    }
+
+    // Check available space (at least 50MB required)
+    long freeSpace = outputDir.getFreeSpace() / 1024 / 1024;
+    if (freeSpace < 50) {
+        Log.e(TAG, "❌ Insufficient storage space: " + freeSpace + " MB");
+        showToast("Not enough storage space (need at least 50MB)");
+        return;
+    }
 
     final String finalInputPath = inputPath;
     final String filterStr = filterCommand.toString();
     final String finalPreviewPath = previewPath;
 
-    // 🔧 IMPROVED FFMPEG COMMAND with better error handling
-    String ffmpegCmd = String.format("-y -i \"%s\" -vf %s -t 5 -c:v libx264 -preset ultrafast -crf 28 -c:a copy \"%s\"",
+    // 🔧 OPTIMIZED FFMPEG COMMAND (Simplified for error debugging)
+    String ffmpegCmd = String.format("-y -i \"%s\" -vf %s -t 3 -c:v libx264 -preset ultrafast -pix_fmt yuv420p \"%s\"",
             finalInputPath, filterStr, finalPreviewPath);
 
-    Log.d(TAG, "FFmpeg command to execute: " + ffmpegCmd);
-    Log.d(TAG, "===================================");
+    Log.d(TAG, "=== FFMPEG EXECUTION ===");
+    Log.d(TAG, "Input file: " + finalInputPath);
+    Log.d(TAG, "Input size: " + inputFile.length() + " bytes");
+    Log.d(TAG, "Output path: " + finalPreviewPath);
+    Log.d(TAG, "Filter: " + filterStr);
+    Log.d(TAG, "Command: " + ffmpegCmd);
+    Log.d(TAG, "========================");
 
     isProcessing = true;
     setButtonsEnabled(false);
@@ -164,30 +197,28 @@ protected void applyRealTimePreview() {
 
     executor.execute(() -> {
         FFmpegKit.executeAsync(ffmpegCmd, session -> {
-            // 🔍 DETAILED SESSION DEBUGGING
-            Log.d(TAG, "=== FFMPEG SESSION RESULT ===");
-            Log.d(TAG, "Session ID: " + session.getSessionId());
-            Log.d(TAG, "Return code: " + session.getReturnCode());
+            Log.d(TAG, "=== FFMPEG RESULT ===");
+            Log.d(TAG, "Return code: " + session.getReturnCode().getValue());
             Log.d(TAG, "Session state: " + session.getState());
-            Log.d(TAG, "Command: " + session.getCommand());
             
-            // Get detailed output and error logs
+            // 🔍 GET DETAILED ERROR LOGS
+            String allLogs = session.getAllLogsAsString();
             String output = session.getOutput();
-            String failStackTrace = session.getFailStackTrace();
+            String errorTrace = session.getFailStackTrace();
             
-            Log.d(TAG, "FFmpeg output: " + (output != null ? output : "No output"));
-            Log.e(TAG, "FFmpeg error/fail trace: " + (failStackTrace != null ? failStackTrace : "No errors"));
+            Log.d(TAG, "All logs: " + allLogs);
+            Log.d(TAG, "Output: " + output);
             
-            // Check all logs from session
-            try {
-                for (com.arthenica.ffmpegkit.Log log : session.getLogs()) {
-                    Log.d(TAG, "FFmpeg log: " + log.getMessage());
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Error reading FFmpeg logs: " + e.getMessage());
+            if (errorTrace != null && !errorTrace.isEmpty()) {
+                Log.e(TAG, "Error trace: " + errorTrace);
             }
             
-            Log.d(TAG, "============================");
+            // Log individual session logs for detailed debugging
+            session.getLogs().forEach(log -> {
+                Log.d(TAG, "FFmpeg: " + log.getMessage());
+            });
+            
+            Log.d(TAG, "===================");
 
             uiHandler.post(() -> {
                 progressDialog.dismiss();
@@ -195,31 +226,47 @@ protected void applyRealTimePreview() {
                 setButtonsEnabled(true);
 
                 File previewFileCheck = new File(finalPreviewPath);
-                Log.d(TAG, "Preview file exists after processing: " + previewFileCheck.exists());
-                Log.d(TAG, "Preview file size: " + previewFileCheck.length() + " bytes");
                 
-                if (ReturnCode.isSuccess(session.getReturnCode()) && previewFileCheck.exists() && previewFileCheck.length() > 0) {
+                if (ReturnCode.isSuccess(session.getReturnCode()) && 
+                    previewFileCheck.exists() && previewFileCheck.length() > 0) {
+                    
                     Log.d(TAG, "✅ Preview generated successfully");
+                    Log.d(TAG, "Preview file size: " + previewFileCheck.length() + " bytes");
+                    
                     videoView.stopPlayback();
                     videoView.setVideoPath(finalPreviewPath);
                     videoView.start();
                     isPlaying = true;
                     btnPlayPause.setImageResource(R.drawable.ic_pause);
-                    showToast("Preview: Flip " + filterStr);
-                } else {
-                    Log.e(TAG, "❌ Preview generation failed");
+                    showToast("Preview: " + filterStr + " applied");
                     
-                    // Detailed error analysis
+                } else {
+                    // 🔍 DETAILED ERROR ANALYSIS
                     String errorMsg = "Preview failed: ";
+                    
                     if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                        errorMsg += "FFmpeg error (code: " + session.getReturnCode() + ")";
+                        int errorCode = session.getReturnCode().getValue();
+                        errorMsg += "FFmpeg error code " + errorCode;
+                        
+                        // Specific error code meanings
+                        switch (errorCode) {
+                            case 1:
+                                errorMsg += " (General error - check input file format)";
+                                break;
+                            case 2:
+                                errorMsg += " (Misuse of shell or command)";
+                                break;
+                            default:
+                                errorMsg += " (Unknown error)";
+                                break;
+                        }
                     } else if (!previewFileCheck.exists()) {
                         errorMsg += "Output file not created";
                     } else if (previewFileCheck.length() == 0) {
                         errorMsg += "Output file is empty";
                     }
                     
-                    Log.e(TAG, errorMsg);
+                    Log.e(TAG, "❌ " + errorMsg);
                     showToast(errorMsg);
                 }
 
@@ -227,13 +274,14 @@ protected void applyRealTimePreview() {
                 if (!finalInputPath.equals(videoPath)) {
                     File tempFile = new File(finalInputPath);
                     if (tempFile.exists() && tempFile.delete()) {
-                        Log.d(TAG, "Cleaned up temp input file: " + finalInputPath);
+                        Log.d(TAG, "Cleaned up temp input file");
                     }
                 }
             });
         });
     });
 }
+
 
 
     @Override
