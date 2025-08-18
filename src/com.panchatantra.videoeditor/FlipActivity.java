@@ -86,7 +86,7 @@ public class FlipActivity extends BaseEditActivity {
         tvFlipStatus.setText(status);
     }
 
-    @@Override
+    @Override
 protected void applyRealTimePreview() {
     if (!isVideoReady) {
         showToast("Video not ready for preview");
