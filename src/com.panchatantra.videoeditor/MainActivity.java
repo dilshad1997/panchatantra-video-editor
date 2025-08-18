@@ -275,7 +275,12 @@ public class MainActivity extends AppCompatActivity {
             permissionRequested = false;
             checkStoragePermission();
         }
-    }
+    }     
+    
+    
+    private void showToast(String message) {
+    Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+ }
 
     // FIXED: Better video URI handling
     private void handleSelectedVideo(Uri videoUri) {
