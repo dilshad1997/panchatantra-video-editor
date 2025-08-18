@@ -855,3 +855,5 @@ public class StickerActivity extends BaseEditActivity {
             animationHandler.removeCallbacksAndMessages(null);
         }
     }
+    
+  }  
