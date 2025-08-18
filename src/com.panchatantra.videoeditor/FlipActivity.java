@@ -87,178 +87,202 @@ public class FlipActivity extends BaseEditActivity {
     }
 
     @Override
-    protected void applyRealTimePreview() {
-        if (!isVideoReady) {
-            showToast("Video not ready for preview");
+protected void applyRealTimePreview() {
+    if (!isVideoReady) {
+        showToast("Video not ready for preview");
+        return;
+    }
+
+    StringBuilder filterCommand = new StringBuilder();
+    if (horizontalFlip) filterCommand.append("hflip");
+    if (verticalFlip) {
+        if (filterCommand.length() > 0) filterCommand.append(",");
+        filterCommand.append("vflip");
+    }
+
+    if (filterCommand.length() == 0) {
+        videoView.stopPlayback();
+        videoView.setVideoPath(videoPath);
+        videoView.start();
+        isPlaying = true;
+        btnPlayPause.setImageResource(R.drawable.ic_pause);
+        showToast("Preview: No flip applied");
+        return;
+    }
+
+    previewPath = generateOutputPath("preview");
+    String inputPath = videoPath;
+    
+    // 🔧 Content URI को file path में convert करें
+    if (videoPath.startsWith("content://")) {
+        inputPath = copyVideoToInternalStorage(videoPath);
+        if (inputPath == null) {
+            showToast("Failed to prepare video for preview");
             return;
         }
+    }
 
-        StringBuilder filterCommand = new StringBuilder();
-        if (horizontalFlip) filterCommand.append("hflip");
-        if (verticalFlip) {
-            if (filterCommand.length() > 0) filterCommand.append(",");
-            filterCommand.append("vflip");
-        }
+    final String finalInputPath = inputPath;
+    final String filterStr = filterCommand.toString();
+    final String finalPreviewPath = previewPath;
 
-        if (filterCommand.length() == 0) {
-            videoView.stopPlayback();
-            videoView.setVideoPath(videoPath);
-            videoView.start();
-            isPlaying = true;
-            btnPlayPause.setImageResource(R.drawable.ic_pause);
-            showToast("Preview: No flip applied");
-            return;
-        }
+    // 🔧 Proper FFmpeg command format (no quotes around filter)
+    String ffmpegCmd = String.format("-i \"%s\" -vf %s -t 5 -c:v libx264 -preset ultrafast -c:a copy -y \"%s\"",
+            finalInputPath, filterStr, finalPreviewPath);
 
-        previewPath = generateOutputPath("preview");
-        String inputPath = videoPath;
-        if (videoPath.startsWith("content://")) {
-            inputPath = copyVideoToInternalStorage(videoPath);
-            if (inputPath == null) {
-                showToast("Failed to prepare video for preview");
-                return;
+    Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
+    
+    isProcessing = true;
+    setButtonsEnabled(false);
+    progressDialog = new ProgressDialog(this);
+    progressDialog.setMessage("Generating preview...");
+    progressDialog.setCancelable(false);
+    progressDialog.show();
+
+    executor.execute(() -> {
+        FFmpegKit.executeAsync(ffmpegCmd, session -> {
+            Log.d(TAG, "FFmpeg session return code: " + session.getReturnCode());
+            Log.d(TAG, "FFmpeg session output: " + session.getOutput());
+            
+            if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                Log.e(TAG, "FFmpeg Error: " + session.getFailStackTrace());
             }
-        }
+            
+            uiHandler.post(() -> {
+                progressDialog.dismiss();
+                isProcessing = false;
+                setButtonsEnabled(true);
 
-        // 🔧 Make variables final for lambda use
-        final String finalInputPath = inputPath;
-        final String filterStr = filterCommand.toString();
-        final String finalPreviewPath = previewPath;
+                File previewFile = new File(finalPreviewPath);
+                Log.d(TAG, "Preview file exists: " + previewFile.exists() + ", size: " + previewFile.length());
+                
+                if (ReturnCode.isSuccess(session.getReturnCode()) && previewFile.exists() && previewFile.length() > 0) {
+                    videoView.stopPlayback();
+                    videoView.setVideoPath(finalPreviewPath);
+                    videoView.start();
+                    isPlaying = true;
+                    btnPlayPause.setImageResource(R.drawable.ic_pause);
+                    showToast("Preview: Flip " + filterStr);
+                } else {
+                    Log.e(TAG, "Preview generation failed");
+                    showToast("Failed to generate preview. Check logs for details.");
+                }
 
-        String ffmpegCmd = String.format("-i \"%s\" -vf %s -t 5 -c:v libx264 -preset ultrafast -c:a copy \"%s\"",
-                finalInputPath, filterStr, finalPreviewPath);
+                // Cleanup temp input file
+                if (!finalInputPath.equals(videoPath)) {
+                    File tempFile = new File(finalInputPath);
+                    if (tempFile.exists() && tempFile.delete()) {
+                        Log.d(TAG, "Cleaned up temp input file: " + finalInputPath);
+                    }
+                }
+            });
+        });
+    });
+}
 
-        isProcessing = true;
-        setButtonsEnabled(false);
-        progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Generating preview...");
-        progressDialog.setCancelable(false);
-        progressDialog.show();
 
-        executor.execute(() -> {
+    @Override
+protected void applyChanges() {
+    if (isProcessing) {
+        showToast("Please wait, processing in progress...");
+        return;
+    }
+
+    if (!horizontalFlip && !verticalFlip) {
+        Log.d(TAG, "No flip changes selected, returning current video");
+        returnResult(videoPath);
+        return;
+    }
+
+    isProcessing = true;
+    setButtonsEnabled(false);
+    progressDialog = new ProgressDialog(this);
+    progressDialog.setMessage("Applying flip transformations...");
+    progressDialog.setCancelable(false);
+    progressDialog.show();
+
+    executor.execute(() -> {
+        try {
+            String outputPath = generateOutputPath("flipped");
+            File outputFile = new File(outputPath);
+            if (!outputFile.getParentFile().exists()) {
+                outputFile.getParentFile().mkdirs();
+            }
+
+            StringBuilder filterCommand = new StringBuilder();
+            if (horizontalFlip) filterCommand.append("hflip");
+            if (verticalFlip) {
+                if (filterCommand.length() > 0) filterCommand.append(",");
+                filterCommand.append("vflip");
+            }
+
+            String tempInputPath = videoPath;
+            if (videoPath.startsWith("content://")) {
+                tempInputPath = copyVideoToInternalStorage(videoPath);
+                if (tempInputPath == null) throw new Exception("Failed to prepare video for processing");
+            }
+
+            final String finalTempInputPath = tempInputPath;
+            final String filterStr = filterCommand.toString();
+            final String finalOutputPath = outputPath;
+
+            // 🔧 Add -y flag to overwrite existing files
+            String ffmpegCmd = String.format("-i \"%s\" -vf %s -c:v libx264 -preset medium -c:a copy -y \"%s\"",
+                    finalTempInputPath, filterStr, finalOutputPath);
+
+            Log.d(TAG, "Apply FFmpeg command: " + ffmpegCmd);
+
             FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                Log.d(TAG, "Apply FFmpeg return code: " + session.getReturnCode());
+                
+                if (!ReturnCode.isSuccess(session.getReturnCode())) {
+                    Log.e(TAG, "Apply FFmpeg Error: " + session.getFailStackTrace());
+                }
+                
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
 
-                    File previewFile = new File(finalPreviewPath);
-                    if (ReturnCode.isSuccess(session.getReturnCode()) && previewFile.exists() && previewFile.length() > 0) {
-                        videoView.stopPlayback();
-                        videoView.setVideoPath(finalPreviewPath);
-                        videoView.start();
-                        isPlaying = true;
-                        btnPlayPause.setImageResource(R.drawable.ic_pause);
-                        showToast("Preview: Flip " + (filterStr.length() > 0 ? filterStr : "None"));
+                    File outputFileCheck = new File(finalOutputPath);
+                    if (ReturnCode.isSuccess(session.getReturnCode()) && outputFileCheck.exists() && outputFileCheck.length() > 0) {
+                        Log.d(TAG, "Flip applied successfully: " + finalOutputPath);
+                        showToast("Flip applied successfully!");
+                        returnResult(finalOutputPath);
                     } else {
-                        showToast("Failed to generate preview");
+                        Log.e(TAG, "Flip processing failed");
+                        showToast("Failed to apply flip. Check logs for details.");
+                        returnResult(videoPath);
                     }
 
-                    // 🔧 Use final variable in lambda
-                    if (!finalInputPath.equals(videoPath)) {
-                        File tempFile = new File(finalInputPath);
+                    // Cleanup
+                    if (!finalTempInputPath.equals(videoPath)) {
+                        File tempFile = new File(finalTempInputPath);
                         if (tempFile.exists() && tempFile.delete()) {
-                            Log.d(TAG, "Cleaned up temp input file: " + finalInputPath);
+                            Log.d(TAG, "Cleaned up temp input file: " + finalTempInputPath);
+                        }
+                    }
+
+                    if (previewPath != null) {
+                        File previewFile = new File(previewPath);
+                        if (previewFile.exists() && previewFile.delete()) {
+                            Log.d(TAG, "Cleaned up preview file: " + previewPath);
                         }
                     }
                 });
             });
-        });
-    }
 
-    @Override
-    protected void applyChanges() {
-        if (isProcessing) {
-            showToast("Please wait, processing in progress...");
-            return;
+        } catch (Exception e) {
+            Log.e(TAG, "Exception in applyChanges: " + e.getMessage(), e);
+            uiHandler.post(() -> {
+                progressDialog.dismiss();
+                isProcessing = false;
+                setButtonsEnabled(true);
+                showToast("Error applying flip: " + e.getMessage());
+            });
         }
-
-        if (!horizontalFlip && !verticalFlip) {
-            Log.d(TAG, "No flip changes selected, returning current video");
-            returnResult(videoPath);
-            return;
-        }
-
-        isProcessing = true;
-        setButtonsEnabled(false);
-        progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Applying flip transformations...");
-        progressDialog.setCancelable(false);
-        progressDialog.show();
-
-        executor.execute(() -> {
-            try {
-                String outputPath = generateOutputPath("flipped");
-                File outputFile = new File(outputPath);
-                if (!outputFile.getParentFile().exists()) {
-                    outputFile.getParentFile().mkdirs();
-                }
-
-                StringBuilder filterCommand = new StringBuilder();
-                if (horizontalFlip) filterCommand.append("hflip");
-                if (verticalFlip) {
-                    if (filterCommand.length() > 0) filterCommand.append(",");
-                    filterCommand.append("vflip");
-                }
-
-                String tempInputPath = videoPath;
-                if (videoPath.startsWith("content://")) {
-                    tempInputPath = copyVideoToInternalStorage(videoPath);
-                    if (tempInputPath == null) throw new Exception("Failed to prepare video for processing");
-                }
-
-                // 🔧 Make variables final for lambda use
-                final String finalTempInputPath = tempInputPath;
-                final String filterStr = filterCommand.toString();
-                final String finalOutputPath = outputPath;
-
-                String ffmpegCmd = String.format("-i \"%s\" -vf %s -c:v libx264 -preset medium -c:a copy \"%s\"",
-                        finalTempInputPath, filterStr, finalOutputPath);
-
-                FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                    uiHandler.post(() -> {
-                        progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-
-                        File outputFileCheck = new File(finalOutputPath);
-                        if (ReturnCode.isSuccess(session.getReturnCode()) && outputFileCheck.exists() && outputFileCheck.length() > 0) {
-                            Log.d(TAG, "Flip applied successfully: " + finalOutputPath);
-                            showToast("Flip applied successfully!");
-                            returnResult(finalOutputPath);
-                        } else {
-                            Log.e(TAG, "Flip processing failed: " + session.getFailStackTrace());
-                            showToast("Failed to apply flip. Please try again.");
-                            returnResult(videoPath);
-                        }
-
-                        // 🔧 Use final variable in lambda
-                        if (!finalTempInputPath.equals(videoPath)) {
-                            File tempFile = new File(finalTempInputPath);
-                            if (tempFile.exists() && tempFile.delete()) {
-                                Log.d(TAG, "Cleaned up temp input file: " + finalTempInputPath);
-                            }
-                        }
-
-                        if (previewPath != null) {
-                            File previewFile = new File(previewPath);
-                            if (previewFile.exists() && previewFile.delete()) {
-                                Log.d(TAG, "Cleaned up preview file: " + previewPath);
-                            }
-                        }
-                    });
-                });
-
-            } catch (Exception e) {
-                uiHandler.post(() -> {
-                    progressDialog.dismiss();
-                    isProcessing = false;
-                    setButtonsEnabled(true);
-                    showToast("Error applying flip: " + e.getMessage());
-                });
-            }
-        });
-    }
+    });
+}
 
     private void setButtonsEnabled(boolean enabled) {
         btnFlipHorizontal.setEnabled(enabled);
