@@ -70,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
     
     // FIXED: Better video path management
     private String currentVideoPath;
-    private String originalVideoPath; // Keep track of original
+    private String originalVideoPath;
     private boolean isPlaying = false;
     private boolean isVideoLoaded = false;
     private boolean permissionRequested = false;
@@ -90,24 +90,28 @@ public class MainActivity extends AppCompatActivity {
         setupClickListeners();
         setupTimeUpdateRunnable();
         
-        // FIXED: Better video path handling from intent
         handleIncomingVideo();
     }
 
-    // FIXED: Better method to handle incoming video
     private void handleIncomingVideo() {
         String videoPath = getIntent().getStringExtra(EXTRA_VIDEO_PATH);
         if (videoPath != null && !videoPath.isEmpty()) {
             Log.d(TAG, "Received video path: " + videoPath);
-            currentVideoPath = videoPath;
+            setCurrentVideoPath(videoPath);
             if (originalVideoPath == null) {
-                originalVideoPath = videoPath; // Set original only if not set
+                originalVideoPath = videoPath;
             }
             loadVideo(videoPath);
         } else {
             Log.d(TAG, "No video path in intent, showing selection prompt");
             showVideoSelectionPrompt();
         }
+    }
+
+    // FIXED: Better video path management
+    private void setCurrentVideoPath(String path) {
+        currentVideoPath = path;
+        Log.d(TAG, "Current video path updated to: " + currentVideoPath);
     }
 
     private void initViews() {
@@ -185,7 +189,7 @@ public class MainActivity extends AppCompatActivity {
             public void run() {
                 if (videoView != null && isVideoLoaded && isPlaying) {
                     updateTimeStamp();
-                    uiHandler.postDelayed(this, 1000); // Update every second
+                    uiHandler.postDelayed(this, 1000);
                 }
             }
         };
@@ -232,36 +236,34 @@ public class MainActivity extends AppCompatActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         
-        // FIXED: Better activity result handling
         if (requestCode == REQUEST_EDIT_VIDEO) {
             Log.d(TAG, "Edit activity result - ResultCode: " + resultCode);
             
             if (resultCode == RESULT_OK && data != null) {
                 String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
                 Log.d(TAG, "Received edited video path: " + editedVideoPath);
-                Log.d(TAG, "Current video path: " + currentVideoPath);
                 
-                if (editedVideoPath != null) {
-                    // Always update to the returned path
-                    if (!editedVideoPath.equals(currentVideoPath)) {
-                        // New edited video received
-                        currentVideoPath = editedVideoPath;
-                        editingCount++;
-                        Log.d(TAG, "Loading edited video: " + editedVideoPath);
-                        loadVideo(editedVideoPath);
-                        showEditSuccessMessage();
-                    } else {
-                        Log.d(TAG, "Same video path returned, no new edit");
-                        // Still reload to ensure consistency
-                        loadVideo(editedVideoPath);
-                    }
+                if (editedVideoPath != null && validateVideoPath(editedVideoPath)) {
+                    // Update current video path to edited version
+                    String previousPath = currentVideoPath;
+                    setCurrentVideoPath(editedVideoPath);
+                    editingCount++;
+                    
+                    Log.d(TAG, "Loading edited video: " + editedVideoPath);
+                    loadVideo(editedVideoPath);
+                    showEditSuccessMessage();
+                    
+                    // Clean up previous edited file if it was temporary
+                    cleanupTempFile(previousPath);
                 } else {
-                    Log.w(TAG, "Null edited video path received");
-                    showToast("Edit completed but no new video received");
+                    Log.w(TAG, "Invalid edited video path received, keeping current video");
+                    if (currentVideoPath != null) {
+                        loadVideo(currentVideoPath);
+                    }
+                    Toast.makeText(this, "Edit may not have been applied properly", Toast.LENGTH_SHORT).show();
                 }
             } else if (resultCode == RESULT_CANCELED) {
-                // User cancelled editing, ensure current video is still loaded
-                Log.d(TAG, "Editing cancelled");
+                Log.d(TAG, "Editing cancelled, reloading current video");
                 if (currentVideoPath != null) {
                     loadVideo(currentVideoPath);
                 }
@@ -275,21 +277,34 @@ public class MainActivity extends AppCompatActivity {
             permissionRequested = false;
             checkStoragePermission();
         }
-    }     
-    
-    
-    private void showToast(String message) {
-    Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
- }
+    }
 
-    // FIXED: Better video URI handling
+    // FIXED: Better cleanup of temporary files
+    private void cleanupTempFile(String filePath) {
+        if (filePath != null && !filePath.equals(originalVideoPath) && 
+            !filePath.startsWith("content://") && filePath.contains("temp_")) {
+            try {
+                File tempFile = new File(filePath);
+                if (tempFile.exists() && tempFile.delete()) {
+                    Log.d(TAG, "Cleaned up temp file: " + filePath);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Could not clean up temp file: " + filePath, e);
+            }
+        }
+    }
+
+    private void showToast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
     private void handleSelectedVideo(Uri videoUri) {
         try {
             getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
             String videoPath = videoUri.toString();
-            currentVideoPath = videoPath;
-            originalVideoPath = videoPath; // Reset original to new selection
-            editingCount = 0; // Reset editing count
+            setCurrentVideoPath(videoPath);
+            originalVideoPath = videoPath;
+            editingCount = 0;
             
             Log.d(TAG, "New video selected: " + videoPath);
             loadVideo(videoPath);
@@ -307,16 +322,17 @@ public class MainActivity extends AppCompatActivity {
         startActivityForResult(intent, VIDEO_PICK_REQUEST);
     }
 
-    // FIXED: Better editing activity launching
+    // FIXED: Better editing activity launching with path validation
     private void openEditingActivity(Class<?> activityClass, String toolName) {
         if (currentVideoPath == null || currentVideoPath.isEmpty()) {
             Toast.makeText(this, "Please select a video first", Toast.LENGTH_SHORT).show();
             return;
         }
         
-        // Validate video file before opening editing activity
+        // Validate current video path before proceeding
         if (!validateVideoPath(currentVideoPath)) {
-            Toast.makeText(this, "Current video is invalid. Please select a new video.", Toast.LENGTH_LONG).show();
+            Log.e(TAG, "Current video path is invalid: " + currentVideoPath);
+            Toast.makeText(this, "Current video is no longer available. Please select a new video.", Toast.LENGTH_LONG).show();
             showVideoSelectionPrompt();
             return;
         }
@@ -328,13 +344,11 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra("tool_name", toolName);
         intent.putExtra("editing_count", editingCount);
         
-        // Pause current video before launching edit activity
         pauseCurrentVideo();
-        
         startActivityForResult(intent, REQUEST_EDIT_VIDEO);
     }
 
-    // FIXED: Better video validation
+    // FIXED: Enhanced video path validation
     private boolean validateVideoPath(String videoPath) {
         if (videoPath == null || videoPath.isEmpty()) {
             Log.w(TAG, "Video path is null or empty");
@@ -343,26 +357,28 @@ public class MainActivity extends AppCompatActivity {
         
         try {
             if (videoPath.startsWith("content://")) {
-                // Content URI - check if we can access it
                 Uri uri = Uri.parse(videoPath);
-                // Try to open and immediately close to test access
-                getContentResolver().openInputStream(uri).close();
-                Log.d(TAG, "Content URI validated successfully: " + videoPath);
-                return true;
+                // Test if we can still access the content URI
+                try (java.io.InputStream stream = getContentResolver().openInputStream(uri)) {
+                    if (stream != null) {
+                        Log.d(TAG, "Content URI validated successfully: " + videoPath);
+                        return true;
+                    }
+                }
             } else {
-                // File path - check if file exists
                 File file = new File(videoPath);
-                boolean exists = file.exists() && file.canRead();
-                Log.d(TAG, "File path validation - exists: " + exists + ", path: " + videoPath);
+                boolean exists = file.exists() && file.canRead() && file.length() > 0;
+                Log.d(TAG, "File path validation - exists: " + exists + ", readable: " + file.canRead() + 
+                      ", size: " + file.length() + ", path: " + videoPath);
                 return exists;
             }
         } catch (Exception e) {
             Log.e(TAG, "Error validating video path: " + e.getMessage(), e);
-            return false;
         }
+        return false;
     }
 
-    // FIXED: Better video loading with proper error handling
+    // FIXED: Enhanced video loading with better error recovery
     private void loadVideo(String videoPath) {
         if (videoPath == null || videoPath.isEmpty()) {
             Log.w(TAG, "Cannot load video - path is null or empty");
@@ -370,10 +386,18 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         
+        // Validate path before attempting to load
+        if (!validateVideoPath(videoPath)) {
+            Log.e(TAG, "Video path validation failed for: " + videoPath);
+            Toast.makeText(this, "Video file is no longer available", Toast.LENGTH_LONG).show();
+            showVideoSelectionPrompt();
+            return;
+        }
+        
         Log.d(TAG, "Loading video: " + videoPath);
         
         // Update current video path
-        currentVideoPath = videoPath;
+        setCurrentVideoPath(videoPath);
         
         // Show loading state
         progressBar.setVisibility(View.VISIBLE);
@@ -394,6 +418,8 @@ public class MainActivity extends AppCompatActivity {
                 Log.d(TAG, "Using file URI: " + videoUri);
             }
             
+            // Reset VideoView first
+            videoView.stopPlayback();
             videoView.setVideoURI(videoUri);
             
             videoView.setOnPreparedListener(mp -> {
@@ -406,18 +432,18 @@ public class MainActivity extends AppCompatActivity {
                 generateThumbnails();
                 updateEditingStatus();
                 
-                // Auto-start video
+                // Auto-start video after a delay
                 uiHandler.postDelayed(() -> {
-                    if (videoView != null && isVideoLoaded) {
+                    if (videoView != null && isVideoLoaded && currentVideoPath != null) {
                         videoView.start();
                         isPlaying = true;
                         updatePlayPauseButton();
                         startTimeUpdates();
-                        Log.d(TAG, "Video started successfully");
+                        Log.d(TAG, "Video started successfully: " + currentVideoPath);
                     }
                 }, 500);
                 
-                Log.d(TAG, "Video prepared and ready to play: " + videoPath);
+                Log.d(TAG, "Video prepared and ready: " + videoPath);
             });
             
             videoView.setOnCompletionListener(mp -> {
@@ -430,10 +456,18 @@ public class MainActivity extends AppCompatActivity {
                 progressBar.setVisibility(View.GONE);
                 String errorMessage = getVideoErrorMessage(what);
                 Log.e(TAG, "VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
+                Log.e(TAG, "Failed video path: " + videoPath);
+                
                 Toast.makeText(this, "Error loading video: " + errorMessage, Toast.LENGTH_LONG).show();
                 
-                // Reset to show selection prompt
-                showVideoSelectionPrompt();
+                // Try to recover or show selection prompt
+                if (!videoPath.equals(originalVideoPath) && originalVideoPath != null && validateVideoPath(originalVideoPath)) {
+                    Log.d(TAG, "Attempting to recover with original video: " + originalVideoPath);
+                    setCurrentVideoPath(originalVideoPath);
+                    loadVideo(originalVideoPath);
+                } else {
+                    showVideoSelectionPrompt();
+                }
                 return true;
             });
             
@@ -441,11 +475,18 @@ public class MainActivity extends AppCompatActivity {
             progressBar.setVisibility(View.GONE);
             Log.e(TAG, "Exception loading video: " + e.getMessage(), e);
             Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            showVideoSelectionPrompt();
+            
+            // Try to recover or show selection prompt
+            if (!videoPath.equals(originalVideoPath) && originalVideoPath != null && validateVideoPath(originalVideoPath)) {
+                Log.d(TAG, "Attempting to recover with original video: " + originalVideoPath);
+                setCurrentVideoPath(originalVideoPath);
+                loadVideo(originalVideoPath);
+            } else {
+                showVideoSelectionPrompt();
+            }
         }
     }
 
-    // FIXED: Better error message handling
     private String getVideoErrorMessage(int what) {
         switch (what) {
             case MediaPlayer.MEDIA_ERROR_UNKNOWN:
@@ -469,14 +510,14 @@ public class MainActivity extends AppCompatActivity {
 
     private void showVideoSelectionPrompt() {
         isVideoLoaded = false;
-        currentVideoPath = null;
+        setCurrentVideoPath(null);
+        editingCount = 0;
         playIcon.setVisibility(View.VISIBLE);
         tvTimeStamp.setText("[ Select Video ]");
         tvVideoInfo.setText("No video selected");
         tvEditingStatus.setText("Ready to edit");
         thumbnailContainer.removeAllViews();
         
-        // Show helpful message
         Toast.makeText(this, "Tap 'Select Video' to choose a video to edit", Toast.LENGTH_LONG).show();
     }
 
@@ -488,14 +529,13 @@ public class MainActivity extends AppCompatActivity {
         Log.d(TAG, message + " Current video: " + currentVideoPath);
     }
 
-    // FIXED: Better pause method
     private void pauseCurrentVideo() {
         if (videoView != null && videoView.isPlaying()) {
             videoView.pause();
             isPlaying = false;
             updatePlayPauseButton();
             stopTimeUpdates();
-            Log.d(TAG, "Video paused before launching edit activity");
+            Log.d(TAG, "Video paused");
         }
     }
 
@@ -563,7 +603,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // FIXED: Better video info update
     private void updateVideoInfo() {
         if (currentVideoPath != null) {
             try {
@@ -627,11 +666,9 @@ public class MainActivity extends AppCompatActivity {
     private void saveVideo() {
         if (currentVideoPath != null && editingCount > 0) {
             String outputPath = getExternalFilesDir(null) + "/saved_video_" + System.currentTimeMillis() + ".mp4";
-            // Copy current edited video to saved location
             Toast.makeText(this, "Saving edited video...", Toast.LENGTH_SHORT).show();
             Log.d(TAG, "Saving video from: " + currentVideoPath + " to: " + outputPath);
             
-            // In real implementation, copy file or execute FFmpeg
             uiHandler.postDelayed(() -> {
                 Toast.makeText(this, "Video saved successfully!", Toast.LENGTH_SHORT).show();
             }, 2000);
@@ -648,7 +685,6 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(this, "Exporting video in high quality...", Toast.LENGTH_SHORT).show();
             Log.d(TAG, "Exporting video: " + currentVideoPath);
             
-            // In real implementation, execute FFmpeg with high quality settings
             uiHandler.postDelayed(() -> {
                 Toast.makeText(this, "Video exported successfully!", Toast.LENGTH_SHORT).show();
             }, 3000);
@@ -657,9 +693,8 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // FIXED: Better share functionality
     private void shareVideo() {
-        if (currentVideoPath != null) {
+        if (currentVideoPath != null && validateVideoPath(currentVideoPath)) {
             try {
                 Intent shareIntent = new Intent(Intent.ACTION_SEND);
                 shareIntent.setType("video/*");
@@ -680,7 +715,7 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(this, "Error sharing video: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         } else {
-            Toast.makeText(this, "No video to share", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "No valid video to share", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -704,9 +739,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        // FIXED: Better resume handling
         if (videoView != null && !isPlaying && isVideoLoaded && currentVideoPath != null) {
-            // Resume from current position
             Log.d(TAG, "Resuming video playback");
             videoView.seekTo(videoView.getCurrentPosition());
         }
@@ -722,7 +755,6 @@ public class MainActivity extends AppCompatActivity {
         Log.d(TAG, "MainActivity destroyed");
     }
 
-    // FIXED: Add method to handle new intent (for singleTop launch mode)
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

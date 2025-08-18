@@ -24,13 +24,17 @@ import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.channels.FileChannel;
 
 public abstract class BaseEditActivity extends AppCompatActivity {
 
     protected VideoView videoView;
     protected ImageButton btnBack, btnPlayPause;
     protected String videoPath;
-    protected String originalVideoPath; // Store original path
+    protected String originalVideoPath;
     protected boolean isPlaying = false;
     protected boolean isVideoReady = false;
     protected Handler uiHandler;
@@ -48,7 +52,6 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         uiHandler = new Handler(Looper.getMainLooper());
         initBaseViews();
         
-        // Get video path from intent - FIXED: Better handling
         getVideoPathFromIntent();
         
         if (videoPath != null) {
@@ -65,7 +68,6 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     protected abstract void setupSpecificListeners();
     protected abstract void applyChanges();
 
-    // New method for real-time preview
     protected void applyRealTimePreview() {
         // Override in child classes for real-time preview
     }
@@ -76,13 +78,12 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         btnPlayPause = findViewById(R.id.btnPlayPause);
     }
 
-    // FIXED: Better video path handling
     private void getVideoPathFromIntent() {
         Intent intent = getIntent();
         videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
         
         if (videoPath != null) {
-            originalVideoPath = videoPath; // Store original
+            originalVideoPath = videoPath;
             Log.d(TAG, "Received video path: " + videoPath);
         } else {
             Log.e(TAG, "Video path is null in intent");
@@ -113,7 +114,6 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         }
     }
 
-    // FIXED: Centralized initialization after permission granted
     private void initializeAfterPermission() {
         if (validateVideoPath()) {
             setupVideo();
@@ -127,7 +127,6 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         }
     }
 
-    // FIXED: Better video path validation
     private boolean validateVideoPath() {
         if (videoPath == null || videoPath.isEmpty()) {
             Log.e(TAG, "Video path is null or empty");
@@ -136,13 +135,11 @@ public abstract class BaseEditActivity extends AppCompatActivity {
 
         try {
             if (videoPath.startsWith("content://")) {
-                // Content URI - try to take persistable permission
                 Uri videoUri = Uri.parse(videoPath);
                 getContentResolver().takePersistableUriPermission(videoUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 Log.d(TAG, "Content URI validated: " + videoPath);
                 return true;
             } else {
-                // File path - check if file exists
                 File videoFile = new File(videoPath);
                 if (!videoFile.exists()) {
                     Log.e(TAG, "Video file does not exist: " + videoPath);
@@ -202,7 +199,6 @@ public abstract class BaseEditActivity extends AppCompatActivity {
                     isVideoReady = true;
                     onVideoPrepared();
                     
-                    // Auto-start video
                     uiHandler.postDelayed(() -> {
                         if (videoView != null) {
                             videoView.start();
@@ -261,10 +257,9 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     }
 
     private void setupBaseClickListeners() {
-        // FIXED: Better back button handling
         btnBack.setOnClickListener(v -> {
-            Log.d(TAG, "Back button pressed, returning to MainActivity with path: " + originalVideoPath);
-            returnToMainActivity(originalVideoPath, RESULT_CANCELED);
+            Log.d(TAG, "Back button pressed, returning current video path: " + videoPath);
+            returnToMainActivity(videoPath, RESULT_CANCELED);
         });
         
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
@@ -283,13 +278,57 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         isPlaying = !isPlaying;
     }
 
-    // FIXED: Better result handling
-    protected void returnResult(String editedVideoPath) {
-        Log.d(TAG, "Returning result with edited video path: " + editedVideoPath);
-        returnToMainActivity(editedVideoPath != null ? editedVideoPath : originalVideoPath, RESULT_OK);
+    // FIXED: Better file copy method for content URIs
+    protected String copyVideoToInternalStorage(String inputPath) {
+        try {
+            String outputPath = getExternalFilesDir(null) + "/temp_video_" + System.currentTimeMillis() + ".mp4";
+            File outputFile = new File(outputPath);
+            
+            if (inputPath.startsWith("content://")) {
+                // Copy from content URI to file
+                Uri inputUri = Uri.parse(inputPath);
+                try (FileInputStream inStream = (FileInputStream) getContentResolver().openInputStream(inputUri);
+                     FileOutputStream outStream = new FileOutputStream(outputFile)) {
+                    
+                    if (inStream != null) {
+                        FileChannel inChannel = inStream.getChannel();
+                        FileChannel outChannel = outStream.getChannel();
+                        inChannel.transferTo(0, inChannel.size(), outChannel);
+                    }
+                }
+            } else {
+                // Copy from file to file
+                File inputFile = new File(inputPath);
+                try (FileInputStream inStream = new FileInputStream(inputFile);
+                     FileOutputStream outStream = new FileOutputStream(outputFile)) {
+                    
+                    FileChannel inChannel = inStream.getChannel();
+                    FileChannel outChannel = outStream.getChannel();
+                    inChannel.transferTo(0, inChannel.size(), outChannel);
+                }
+            }
+            
+            Log.d(TAG, "Video copied to: " + outputPath);
+            return outputPath;
+            
+        } catch (IOException e) {
+            Log.e(TAG, "Error copying video: " + e.getMessage(), e);
+            return null;
+        }
     }
 
-    // FIXED: Centralized method to return to MainActivity
+    // FIXED: Better result handling - ensure we return proper video path
+    protected void returnResult(String editedVideoPath) {
+        if (editedVideoPath != null && new File(editedVideoPath).exists()) {
+            Log.d(TAG, "Returning edited video path: " + editedVideoPath);
+            returnToMainActivity(editedVideoPath, RESULT_OK);
+        } else {
+            Log.w(TAG, "Edited video path is invalid, returning current path: " + videoPath);
+            // Return current video path if edited path is invalid
+            returnToMainActivity(videoPath, RESULT_CANCELED);
+        }
+    }
+
     private void returnToMainActivity(String videoPath, int resultCode) {
         Intent resultIntent = new Intent();
         if (videoPath != null) {
@@ -305,7 +344,11 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     }
 
     protected String generateOutputPath(String suffix) {
-        return getExternalFilesDir(null) + "/" + suffix + "_" + System.currentTimeMillis() + ".mp4";
+        File outputDir = getExternalFilesDir(null);
+        if (outputDir != null && !outputDir.exists()) {
+            outputDir.mkdirs();
+        }
+        return outputDir + "/" + suffix + "_" + System.currentTimeMillis() + ".mp4";
     }
 
     @Override
@@ -328,7 +371,7 @@ public abstract class BaseEditActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        Log.d(TAG, "Hardware back button pressed, returning to MainActivity with path: " + originalVideoPath);
-        returnToMainActivity(originalVideoPath, RESULT_CANCELED);
+        Log.d(TAG, "Hardware back button pressed, returning current video path: " + videoPath);
+        returnToMainActivity(videoPath, RESULT_CANCELED);
     }
 }
