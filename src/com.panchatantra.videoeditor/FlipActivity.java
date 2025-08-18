@@ -1,7 +1,6 @@
 package com.panchatantra.videoeditor.fragments;
 
 
-import com.arthenica.mobileffmpeg.FFmpeg;
 
 import android.content.Intent;
 import android.util.Log;
@@ -162,15 +161,6 @@ public class FlipActivity extends BaseEditActivity {
                 
                 
                 
-                int result = FFmpeg.execute(ffmpegCommand);
-if (result == 0) {
-    return outputPath;
-} else {
-    return null;
-}
-
-
-
 
 
 
