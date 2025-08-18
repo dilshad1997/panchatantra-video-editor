@@ -232,7 +232,7 @@ public class FlipActivity extends BaseEditActivity {
 
     private String performFlipOperation() {
         String tempInputPath = videoPath; // Initialize with videoPath
-        String finalTempInputPath = videoPath; // Effectively final for callback
+        String callbackInputPath = videoPath; // Effectively final for callback
         try {
             String outputPath = generateOutputPath("flipped");
             File outputFile = new File(outputPath);
@@ -250,7 +250,7 @@ public class FlipActivity extends BaseEditActivity {
             if (videoPath.startsWith("content://")) {
                 tempInputPath = copyVideoToInternalStorage(videoPath);
                 if (tempInputPath == null) return null;
-                finalTempInputPath = tempInputPath; // Assign to effectively final variable
+                callbackInputPath = tempInputPath; // Assign to effectively final variable
             }
 
             String[] ffmpegCommand = {
@@ -277,10 +277,10 @@ public class FlipActivity extends BaseEditActivity {
                             Log.e(TAG, "FFmpeg failed with return code: " + session.getReturnCode());
                         });
                     }
-                    if (!finalTempInputPath.equals(videoPath)) {
-                        File tempFile = new File(finalTempInputPath);
+                    if (!callbackInputPath.equals(videoPath)) {
+                        File tempFile = new File(callbackInputPath);
                         if (tempFile.exists() && tempFile.delete()) {
-                            Log.d(TAG, "Cleaned up temp input file: " + finalTempInputPath);
+                            Log.d(TAG, "Cleaned up temp input file: " + callbackInputPath);
                         }
                     }
                 }
@@ -290,10 +290,10 @@ public class FlipActivity extends BaseEditActivity {
 
         } catch (Exception e) {
             Log.e(TAG, "Error in flip processing: " + e.getMessage(), e);
-            if (!finalTempInputPath.equals(videoPath)) {
-                File tempFile = new File(finalTempInputPath);
+            if (!callbackInputPath.equals(videoPath)) {
+                File tempFile = new File(callbackInputPath);
                 if (tempFile.exists() && tempFile.delete()) {
-                    Log.d(TAG, "Cleaned up temp input file: " + finalTempInputPath);
+                    Log.d(TAG, "Cleaned up temp input file: " + callbackInputPath);
                 }
             }
             return null;
