@@ -738,102 +738,102 @@ public class StickerActivity extends BaseEditActivity {
 
     @Override
     protected void applyChanges() {
-        if (isProcessing) {
-            showToast("Processing in progress...");
-            return;
-        }
-        
-        if (selectedSticker.equals("None")) {
-            showToast("Please select a sticker first");
-            return;
-        }
-        
-        // Add current sticker to layers
-        StickerLayer layer = new StickerLayer(selectedSticker, stickerType);
-        layer.size = stickerSize;
-        layer.opacity = stickerOpacity;
-        layer.rotation = stickerRotation;
-        layer.x = positionX;
-        layer.y = positionY;
-        layer.animSpeed = animationSpeed;
-        layer.startTime = startTime;
-        layer.duration = duration;
-        layer.animation = animationType;
-        layer.shadow = toggleShadow.isChecked();
-        layer.glow = toggleGlow.isChecked();
-        layer.pulse = togglePulse.isChecked();
-        
-        stickerLayers.add(layer);
-        
-        isProcessing = true;
-        btnApply.setEnabled(false);
-        btnApply.setText("PROCESSING...");
-        
-        showToast("Adding premium sticker effects...");
-        
-        animationHandler.postDelayed(() -> {
-            try {
-                String outputPath = generateOutputPath("stickered");
-                
-                // Build complex FFmpeg command for sticker overlay
-                StringBuilder ffmpegCommand = new StringBuilder();
-                ffmpegCommand.append("-i \"").append(videoPath).append("\"");
-                
-                StringBuilder filterComplex = new StringBuilder();
-                
-                for (int i = 0; i < stickerLayers.size(); i++) {
-    StickerLayer currentLayer = stickerLayers.get(i);
+    if (isProcessing) {
+        showToast("Processing in progress...");
+        return;
+    }
 
-    // Calculate position in pixels (assuming 1920x1080 for example)
-    int x = (int)(currentLayer.x * 1920);
-    int y = (int)(currentLayer.y * 1080);
-    int fontSize = (int)(50 * currentLayer.size);
-}
-                    
-                    if (i > 0) filterComplex.append(",");
-                    
-                    filterComplex.append(String.format(
-                        "drawtext=text='%s':fontcolor=white:fontsize=%d:x=%d:y=%d:enable='between(t,%d,%d)'",
-                        layer.sticker, fontSize, x, y, 
-                        layer.startTime / 1000, (layer.startTime + layer.duration) / 1000
-                    ));
-                    
-                    // Add effects
-                    if (layer.shadow) {
-                        filterComplex.append(":shadowcolor=black:shadowx=2:shadowy=2");
-                    }
+    if (selectedSticker.equals("None")) {
+        showToast("Please select a sticker first");
+        return;
+    }
+
+    // Add current sticker to layers
+    StickerLayer layer = new StickerLayer(selectedSticker, stickerType);
+    layer.size = stickerSize;
+    layer.opacity = stickerOpacity;
+    layer.rotation = stickerRotation;
+    layer.x = positionX;
+    layer.y = positionY;
+    layer.animSpeed = animationSpeed;
+    layer.startTime = startTime;
+    layer.duration = duration;
+    layer.animation = animationType;
+    layer.shadow = toggleShadow.isChecked();
+    layer.glow = toggleGlow.isChecked();
+    layer.pulse = togglePulse.isChecked();
+
+    stickerLayers.add(layer);
+
+    isProcessing = true;
+    btnApply.setEnabled(false);
+    btnApply.setText("PROCESSING...");
+
+    showToast("Adding premium sticker effects...");
+
+    animationHandler.postDelayed(() -> {
+        try {
+            String outputPath = generateOutputPath("stickered");
+
+            // Build complex FFmpeg command for sticker overlay
+            StringBuilder ffmpegCommand = new StringBuilder();
+            ffmpegCommand.append("-i \"").append(videoPath).append("\"");
+
+            StringBuilder filterComplex = new StringBuilder();
+
+            for (int i = 0; i < stickerLayers.size(); i++) {
+                StickerLayer currentLayer = stickerLayers.get(i);
+
+                // Calculate position in pixels (assuming 1920x1080 for example)
+                int x = (int)(currentLayer.x * 1920);
+                int y = (int)(currentLayer.y * 1080);
+                int fontSize = (int)(50 * currentLayer.size);
+
+                if (i > 0) filterComplex.append(",");
+
+                filterComplex.append(String.format(
+                    "drawtext=text='%s':fontcolor=white:fontsize=%d:x=%d:y=%d:enable='between(t,%d,%d)'",
+                    currentLayer.sticker, fontSize, x, y,
+                    currentLayer.startTime / 1000,
+                    (currentLayer.startTime + currentLayer.duration) / 1000
+                ));
+
+                // Add effects
+                if (currentLayer.shadow) {
+                    filterComplex.append(":shadowcolor=black:shadowx=2:shadowy=2");
                 }
-                
-                ffmpegCommand.append(" -vf \"").append(filterComplex.toString()).append("\"");
-                ffmpegCommand.append(" -c:a copy -preset fast \"").append(outputPath).append("\"");
-                
-                Log.d(TAG, "FFmpeg command: " + ffmpegCommand.toString());
-                
-                returnResult(outputPath);
-                
-            } catch (Exception e) {
-                Log.e(TAG, "Error processing video", e);
-                showToast("Error adding stickers: " + e.getMessage());
-                
-                isProcessing = false;
-                btnApply.setEnabled(true);
-                btnApply.setText("APPLY STICKERS");
             }
-        }, 2500);
-    }
 
-    @Override
-    protected void returnResult(String editedVideoPath) {
-        Intent resultIntent = new Intent();
-        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, editedVideoPath);
-        resultIntent.putExtra("stickers_count", stickerLayers.size());
-        resultIntent.putExtra("has_animation", hasAnimation);
-        resultIntent.putExtra("editing_success", true);
-        setResult(RESULT_OK, resultIntent);
-        
-        showToast(stickerLayers.size() + " sticker(s) added successfully!");
-        finish();
-    }
+            ffmpegCommand.append(" -vf \"").append(filterComplex.toString()).append("\"");
+            ffmpegCommand.append(" -c:a copy -preset fast \"").append(outputPath).append("\"");
+
+            Log.d(TAG, "FFmpeg command: " + ffmpegCommand.toString());
+
+            returnResult(outputPath);
+
+        } catch (Exception e) {
+            Log.e(TAG, "Error processing video", e);
+            showToast("Error adding stickers: " + e.getMessage());
+
+            isProcessing = false;
+            btnApply.setEnabled(true);
+            btnApply.setText("APPLY STICKERS");
+        }
+    }, 2500);
+}
+
+@Override
+protected void returnResult(String editedVideoPath) {
+    Intent resultIntent = new Intent();
+    resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, editedVideoPath);
+    resultIntent.putExtra("stickers_count", stickerLayers.size());
+    resultIntent.putExtra("has_animation", hasAnimation);
+    resultIntent.putExtra("editing_success", true);
+    setResult(RESULT_OK, resultIntent);
+
+    showToast(stickerLayers.size() + " sticker(s) added successfully!");
+    finish();
+}
 
     // Helper method for creating toast messages
     private void showToast(String message) {
