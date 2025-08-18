@@ -1,4 +1,7 @@
+
+<!-- 7. preview_overlay_bg.xml -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-
+    <solid android:color="#80000000" />
+    <corners android:radius="8dp" />
 </shape>

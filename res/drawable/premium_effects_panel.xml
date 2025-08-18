@@ -1,4 +1,8 @@
+
+<!-- 25. premium_effects_panel.xml -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-
+    <solid android:color="#0A0A0A" />
+    <stroke android:width="2dp" android:color="#9C27B0" />
+    <corners android:radius="22dp" />
 </shape>

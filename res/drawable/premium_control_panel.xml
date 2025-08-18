@@ -1,4 +1,8 @@
+
+<!-- 9. premium_control_panel.xml -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-
+    <solid android:color="#1A1A1A" />
+    <stroke android:width="2dp" android:color="#FFD700" />
+    <corners android:radius="16dp" />
 </shape>
