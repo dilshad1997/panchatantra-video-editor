@@ -110,83 +110,27 @@ protected void applyRealTimePreview() {
         return;
     }
 
-    // 🔧 COMPREHENSIVE ERROR CHECKING
+    // 🔧 FIXED: Proper file path handling
     previewPath = generateOutputPath("preview");
     String inputPath = videoPath;
     
-    // Content URI handling with validation
     if (videoPath.startsWith("content://")) {
         inputPath = copyVideoToInternalStorage(videoPath);
         if (inputPath == null) {
-            Log.e(TAG, "❌ Failed to copy content URI to temp file");
             showToast("Failed to prepare video for preview");
             return;
         }
-    }
-
-    // 🔍 DETAILED FILE VALIDATION
-    File inputFile = new File(inputPath);
-    if (!inputFile.exists()) {
-        Log.e(TAG, "❌ Input file does not exist: " + inputPath);
-        showToast("Input video file not found");
-        return;
-    }
-
-    if (!inputFile.canRead()) {
-        Log.e(TAG, "❌ Cannot read input file: " + inputPath);
-        showToast("Cannot read video file");
-        return;
-    }
-
-    if (inputFile.length() == 0) {
-        Log.e(TAG, "❌ Input file is empty: " + inputPath);
-        showToast("Video file is corrupted or empty");
-        return;
-    }
-
-    // 🔍 OUTPUT DIRECTORY VALIDATION
-    File previewFile = new File(previewPath);
-    File outputDir = previewFile.getParentFile();
-    
-    if (!outputDir.exists()) {
-        boolean created = outputDir.mkdirs();
-        Log.d(TAG, "Output directory created: " + created);
-        if (!created) {
-            Log.e(TAG, "❌ Cannot create output directory: " + outputDir.getAbsolutePath());
-            showToast("Cannot create output directory");
-            return;
-        }
-    }
-
-    if (!outputDir.canWrite()) {
-        Log.e(TAG, "❌ Cannot write to output directory: " + outputDir.getAbsolutePath());
-        showToast("No write permission to output directory");
-        return;
-    }
-
-    // Check available space (at least 50MB required)
-    long freeSpace = outputDir.getFreeSpace() / 1024 / 1024;
-    if (freeSpace < 50) {
-        Log.e(TAG, "❌ Insufficient storage space: " + freeSpace + " MB");
-        showToast("Not enough storage space (need at least 50MB)");
-        return;
     }
 
     final String finalInputPath = inputPath;
     final String filterStr = filterCommand.toString();
     final String finalPreviewPath = previewPath;
 
-    // 🔧 OPTIMIZED FFMPEG COMMAND (Simplified for error debugging)
-    String ffmpegCmd = String.format("-y -i \"%s\" -vf %s -t 3 -c:v libx264 -preset ultrafast -pix_fmt yuv420p \"%s\"",
+    // 🔧 OFFICIAL FFMPEG-KIT COMMAND FORMAT (No quotes around paths)
+    String ffmpegCmd = String.format("-y -i %s -vf %s -t 3 -c:a copy %s",
             finalInputPath, filterStr, finalPreviewPath);
 
-    Log.d(TAG, "=== FFMPEG EXECUTION ===");
-    Log.d(TAG, "Input file: " + finalInputPath);
-    Log.d(TAG, "Input size: " + inputFile.length() + " bytes");
-    Log.d(TAG, "Output path: " + finalPreviewPath);
-    Log.d(TAG, "Filter: " + filterStr);
-    Log.d(TAG, "Command: " + ffmpegCmd);
-    Log.d(TAG, "========================");
+    Log.d(TAG, "FFmpeg command: " + ffmpegCmd);
 
     isProcessing = true;
     setButtonsEnabled(false);
@@ -195,92 +139,40 @@ protected void applyRealTimePreview() {
     progressDialog.setCancelable(false);
     progressDialog.show();
 
-    executor.execute(() -> {
-        FFmpegKit.executeAsync(ffmpegCmd, session -> {
-            Log.d(TAG, "=== FFMPEG RESULT ===");
-            Log.d(TAG, "Return code: " + session.getReturnCode().getValue());
-            Log.d(TAG, "Session state: " + session.getState());
-            
-            // 🔍 GET DETAILED ERROR LOGS
-            String allLogs = session.getAllLogsAsString();
-            String output = session.getOutput();
-            String errorTrace = session.getFailStackTrace();
-            
-            Log.d(TAG, "All logs: " + allLogs);
-            Log.d(TAG, "Output: " + output);
-            
-            if (errorTrace != null && !errorTrace.isEmpty()) {
-                Log.e(TAG, "Error trace: " + errorTrace);
-            }
-            
-            // Log individual session logs for detailed debugging
-            session.getLogs().forEach(log -> {
-                Log.d(TAG, "FFmpeg: " + log.getMessage());
-            });
-            
-            Log.d(TAG, "===================");
+    // 🔧 OFFICIAL FFMPEG-KIT ASYNC EXECUTION[63]
+    FFmpegKit.executeAsync(ffmpegCmd, session -> {
+        uiHandler.post(() -> {
+            progressDialog.dismiss();
+            isProcessing = false;
+            setButtonsEnabled(true);
 
-            uiHandler.post(() -> {
-                progressDialog.dismiss();
-                isProcessing = false;
-                setButtonsEnabled(true);
-
-                File previewFileCheck = new File(finalPreviewPath);
-                
-                if (ReturnCode.isSuccess(session.getReturnCode()) && 
-                    previewFileCheck.exists() && previewFileCheck.length() > 0) {
-                    
+            if (ReturnCode.isSuccess(session.getReturnCode())) {
+                File previewFile = new File(finalPreviewPath);
+                if (previewFile.exists() && previewFile.length() > 0) {
                     Log.d(TAG, "✅ Preview generated successfully");
-                    Log.d(TAG, "Preview file size: " + previewFileCheck.length() + " bytes");
-                    
                     videoView.stopPlayback();
                     videoView.setVideoPath(finalPreviewPath);
                     videoView.start();
                     isPlaying = true;
                     btnPlayPause.setImageResource(R.drawable.ic_pause);
                     showToast("Preview: " + filterStr + " applied");
-                    
                 } else {
-                    // 🔍 DETAILED ERROR ANALYSIS
-                    String errorMsg = "Preview failed: ";
-                    
-                    if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                        int errorCode = session.getReturnCode().getValue();
-                        errorMsg += "FFmpeg error code " + errorCode;
-                        
-                        // Specific error code meanings
-                        switch (errorCode) {
-                            case 1:
-                                errorMsg += " (General error - check input file format)";
-                                break;
-                            case 2:
-                                errorMsg += " (Misuse of shell or command)";
-                                break;
-                            default:
-                                errorMsg += " (Unknown error)";
-                                break;
-                        }
-                    } else if (!previewFileCheck.exists()) {
-                        errorMsg += "Output file not created";
-                    } else if (previewFileCheck.length() == 0) {
-                        errorMsg += "Output file is empty";
-                    }
-                    
-                    Log.e(TAG, "❌ " + errorMsg);
-                    showToast(errorMsg);
+                    Log.e(TAG, "❌ Preview file not created properly");
+                    showToast("Preview file creation failed");
                 }
+            } else {
+                Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
+                showToast("Preview generation failed");
+            }
 
-                // Cleanup temp input file
-                if (!finalInputPath.equals(videoPath)) {
-                    File tempFile = new File(finalInputPath);
-                    if (tempFile.exists() && tempFile.delete()) {
-                        Log.d(TAG, "Cleaned up temp input file");
-                    }
-                }
-            });
+            // Cleanup
+            if (!finalInputPath.equals(videoPath)) {
+                new File(finalInputPath).delete();
+            }
         });
     });
 }
+
 
 
 
@@ -297,6 +189,13 @@ protected void applyChanges() {
         return;
     }
 
+    StringBuilder filterCommand = new StringBuilder();
+    if (horizontalFlip) filterCommand.append("hflip");
+    if (verticalFlip) {
+        if (filterCommand.length() > 0) filterCommand.append(",");
+        filterCommand.append("vflip");
+    }
+
     isProcessing = true;
     setButtonsEnabled(false);
     progressDialog = new ProgressDialog(this);
@@ -307,85 +206,67 @@ protected void applyChanges() {
     executor.execute(() -> {
         try {
             String outputPath = generateOutputPath("flipped");
-            File outputFile = new File(outputPath);
-            if (!outputFile.getParentFile().exists()) {
-                outputFile.getParentFile().mkdirs();
-            }
-
-            StringBuilder filterCommand = new StringBuilder();
-            if (horizontalFlip) filterCommand.append("hflip");
-            if (verticalFlip) {
-                if (filterCommand.length() > 0) filterCommand.append(",");
-                filterCommand.append("vflip");
-            }
-
             String tempInputPath = videoPath;
+            
             if (videoPath.startsWith("content://")) {
                 tempInputPath = copyVideoToInternalStorage(videoPath);
-                if (tempInputPath == null) throw new Exception("Failed to prepare video for processing");
+                if (tempInputPath == null) throw new Exception("Failed to prepare video");
             }
 
             final String finalTempInputPath = tempInputPath;
             final String filterStr = filterCommand.toString();
             final String finalOutputPath = outputPath;
 
-            // 🔧 Add -y flag to overwrite existing files
-            String ffmpegCmd = String.format("-i \"%s\" -vf %s -c:v libx264 -preset medium -c:a copy -y \"%s\"",
+            // 🔧 OFFICIAL COMMAND FORMAT[21]
+            String ffmpegCmd = String.format("-y -i %s -vf %s -c:a copy %s",
                     finalTempInputPath, filterStr, finalOutputPath);
 
-            Log.d(TAG, "Apply FFmpeg command: " + ffmpegCmd);
+            Log.d(TAG, "Final FFmpeg command: " + ffmpegCmd);
 
             FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                Log.d(TAG, "Apply FFmpeg return code: " + session.getReturnCode());
-                
-                if (!ReturnCode.isSuccess(session.getReturnCode())) {
-                    Log.e(TAG, "Apply FFmpeg Error: " + session.getFailStackTrace());
-                }
-                
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
 
-                    File outputFileCheck = new File(finalOutputPath);
-                    if (ReturnCode.isSuccess(session.getReturnCode()) && outputFileCheck.exists() && outputFileCheck.length() > 0) {
-                        Log.d(TAG, "Flip applied successfully: " + finalOutputPath);
-                        showToast("Flip applied successfully!");
-                        returnResult(finalOutputPath);
+                    if (ReturnCode.isSuccess(session.getReturnCode())) {
+                        File outputFile = new File(finalOutputPath);
+                        if (outputFile.exists() && outputFile.length() > 0) {
+                            Log.d(TAG, "✅ Flip applied successfully");
+                            showToast("Flip applied successfully!");
+                            returnResult(finalOutputPath);
+                        } else {
+                            Log.e(TAG, "Output file creation failed");
+                            showToast("Processing failed");
+                            returnResult(videoPath);
+                        }
                     } else {
-                        Log.e(TAG, "Flip processing failed");
-                        showToast("Failed to apply flip. Check logs for details.");
+                        Log.e(TAG, "FFmpeg processing failed: " + session.getFailStackTrace());
+                        showToast("Failed to apply flip");
                         returnResult(videoPath);
                     }
 
                     // Cleanup
                     if (!finalTempInputPath.equals(videoPath)) {
-                        File tempFile = new File(finalTempInputPath);
-                        if (tempFile.exists() && tempFile.delete()) {
-                            Log.d(TAG, "Cleaned up temp input file: " + finalTempInputPath);
-                        }
+                        new File(finalTempInputPath).delete();
                     }
-
                     if (previewPath != null) {
-                        File previewFile = new File(previewPath);
-                        if (previewFile.exists() && previewFile.delete()) {
-                            Log.d(TAG, "Cleaned up preview file: " + previewPath);
-                        }
+                        new File(previewPath).delete();
                     }
                 });
             });
 
         } catch (Exception e) {
-            Log.e(TAG, "Exception in applyChanges: " + e.getMessage(), e);
             uiHandler.post(() -> {
                 progressDialog.dismiss();
                 isProcessing = false;
                 setButtonsEnabled(true);
-                showToast("Error applying flip: " + e.getMessage());
+                showToast("Error: " + e.getMessage());
             });
         }
     });
 }
+
 
     private void setButtonsEnabled(boolean enabled) {
         btnFlipHorizontal.setEnabled(enabled);
