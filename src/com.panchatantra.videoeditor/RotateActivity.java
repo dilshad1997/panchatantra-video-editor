@@ -128,17 +128,32 @@ public class RotateActivity extends BaseEditActivity {
         videoView.setOnTouchListener(this::onVideoTouch);
     }
 
-    private void setupPremiumFeatures() {
-        // Setup seekbar range (-180 to +180)
-        rotationSeekBar.setMax(360);
-        rotationSeekBar.setProgress(180); // 0 degrees
-        
-        // Setup premium controls visibility
-        premiumControls.setVisibility(View.VISIBLE);
-        
-        // Add haptic feedback
-        addHapticFeedback();
+    // Add this helper method in RotateActivity
+private void addHapticFeedback(View... views) {
+    for (View v : views) {
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View btn) {
+                // Trigger haptic feedback
+                btn.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+        });
     }
+}
+
+// Your setupPremiumFeatures method
+private void setupPremiumFeatures() {
+    // Setup seekbar range (-180 to +180)
+    rotationSeekBar.setMax(360);
+    rotationSeekBar.setProgress(180); // 0 degrees
+    
+    // Setup premium controls visibility
+    premiumControls.setVisibility(View.VISIBLE);
+    
+    // Add haptic feedback to premium buttons (example: rotationButton, applyButton, resetButton)
+    // ⚠️ Replace these with your actual button variables
+    addHapticFeedback(rotationButton, applyButton, resetButton);
+}
 
     private boolean onVideoTouch(View v, MotionEvent event) {
         switch (event.getAction()) {
