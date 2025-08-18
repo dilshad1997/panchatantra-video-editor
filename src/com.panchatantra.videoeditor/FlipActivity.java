@@ -379,5 +379,4 @@ protected void onDestroy() {
             Log.d(TAG, "Cleaned up preview file on destroy: " + previewPath);
         }
     }
- }
 }
