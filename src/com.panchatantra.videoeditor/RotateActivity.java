@@ -1,7 +1,7 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.app.ProgressDialog;
 import android.content.Intent;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -11,10 +11,13 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.Toast;
-
+import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
+import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class RotateActivity extends BaseEditActivity {
     private static final String TAG = "RotateActivity";
@@ -37,6 +40,9 @@ public class RotateActivity extends BaseEditActivity {
     private boolean isFlippedVertical = false;
     private boolean isProcessing = false;
     private Handler previewHandler;
+    private ProgressDialog progressDialog;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private String previewPath;
     
     // Animation and UI
     private float lastX = 0;
@@ -78,21 +84,17 @@ public class RotateActivity extends BaseEditActivity {
 
     @Override
     protected void setupSpecificListeners() {
-        // Basic rotation buttons
         btnRotate90.setOnClickListener(v -> rotateBy(90));
         btnRotate180.setOnClickListener(v -> rotateBy(180));
         btnRotate270.setOnClickListener(v -> rotateBy(270));
         
-        // Premium flip buttons
         btnFlipHorizontal.setOnClickListener(v -> flipHorizontal());
         btnFlipVertical.setOnClickListener(v -> flipVertical());
         
-        // Fine rotation controls
         btnRotateFine.setOnClickListener(v -> toggleFineRotation());
         btnAutoRotate.setOnClickListener(v -> autoRotateVideo());
         btnCustomAngle.setOnClickListener(v -> openCustomAngleDialog());
         
-        // Action buttons
         btnApply.setOnClickListener(v -> {
             if (!isProcessing) {
                 applyChanges();
@@ -101,12 +103,11 @@ public class RotateActivity extends BaseEditActivity {
         
         btnReset.setOnClickListener(v -> resetAll());
         
-        // Seekbar for precise rotation
         rotationSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (fromUser) {
-                    rotation = progress - 180; // -180 to +180 range
+                    rotation = progress - 180;
                     updateAllDisplays();
                     schedulePreview();
                 }
@@ -124,20 +125,14 @@ public class RotateActivity extends BaseEditActivity {
             }
         });
         
-        // Touch gesture for rotation
         videoView.setOnTouchListener(this::onVideoTouch);
     }
 
     private void setupPremiumFeatures() {    
-    // Setup seekbar range (-180 to +180)    
-    rotationSeekBar.setMax(360);    
-    rotationSeekBar.setProgress(180); // 0 degrees    
-        
-    // Setup premium controls visibility    
-    premiumControls.setVisibility(View.VISIBLE);    
-        
-    // Removed: addHapticFeedback();    
-}
+        rotationSeekBar.setMax(360);    
+        rotationSeekBar.setProgress(180);
+        premiumControls.setVisibility(View.VISIBLE);    
+    }
 
     private boolean onVideoTouch(View v, MotionEvent event) {
         switch (event.getAction()) {
@@ -191,7 +186,6 @@ public class RotateActivity extends BaseEditActivity {
     }
 
     private void toggleFineRotation() {
-        // Toggle between coarse and fine rotation modes
         boolean isFineMode = rotationSeekBar.getVisibility() == View.VISIBLE;
         rotationSeekBar.setVisibility(isFineMode ? View.GONE : View.VISIBLE);
         btnRotateFine.setText(isFineMode ? "FINE MODE" : "BASIC MODE");
@@ -199,7 +193,6 @@ public class RotateActivity extends BaseEditActivity {
     }
 
     private void autoRotateVideo() {
-        // Simulate auto-rotation detection
         showToast("Detecting optimal rotation...");
         previewHandler.postDelayed(() -> {
             int[] possibleRotations = {0, 90, 180, 270};
@@ -211,7 +204,6 @@ public class RotateActivity extends BaseEditActivity {
     }
 
     private void openCustomAngleDialog() {
-        // Create a simple custom angle input
         androidx.appcompat.app.AlertDialog.Builder builder = new androidx.appcompat.app.AlertDialog.Builder(this);
         builder.setTitle("Custom Rotation Angle");
         
@@ -275,10 +267,8 @@ public class RotateActivity extends BaseEditActivity {
     }
 
     private void updateFlipButtons() {
-        btnFlipHorizontal.setBackgroundResource(
-            isFlippedHorizontal ? R.drawable.active_button_bg : R.drawable.edit_button_bg);
-        btnFlipVertical.setBackgroundResource(
-            isFlippedVertical ? R.drawable.active_button_bg : R.drawable.edit_button_bg);
+        btnFlipHorizontal.setSelected(isFlippedHorizontal);
+        btnFlipVertical.setSelected(isFlippedVertical);
     }
 
     private void updateRotationIndicator() {
@@ -316,35 +306,121 @@ public class RotateActivity extends BaseEditActivity {
         previewHandler.postDelayed(this::applyRealTimePreview, 100);
     }
 
-    private View.OnClickListener addHapticFeedback(View.OnClickListener originalListener) {
-    return new View.OnClickListener() {
-        @Override
-        public void onClick(View v) {
-            // Add haptic feedback
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
-
-            // Call original listener if it exists
-            if (originalListener != null) {
-                originalListener.onClick(v);
-            }
-        }
-    };
-}
-
+    // 🔧 FIXED: Real-time preview with actual FFmpeg processing
     @Override
     protected void applyRealTimePreview() {
-        if (isDragging) return;
+        if (isDragging || !isVideoReady) return;
         
-        String previewText = String.format("Preview: %d° rotation", rotation);
-        if (isFlippedHorizontal) previewText += ", H-Flip";
-        if (isFlippedVertical) previewText += ", V-Flip";
-        
-        tvPreview.setText(previewText);
-        Log.d(TAG, "Applying preview: " + previewText);
-        
-        // In actual implementation, apply real-time transformation using OpenGL or Matrix
+        // Check if any changes exist
+        if (rotation == 0 && !isFlippedHorizontal && !isFlippedVertical) {
+            videoView.stopPlayback();
+            videoView.setVideoPath(videoPath);
+            videoView.start();
+            isPlaying = true;
+            btnPlayPause.setImageResource(R.drawable.ic_pause);
+            showToast("Preview: No changes applied");
+            return;
+        }
+
+        generatePreview();
     }
 
+    private void generatePreview() {
+        previewPath = generateOutputPath("rotate_preview");
+        String inputPath = videoPath;
+        
+        if (videoPath.startsWith("content://")) {
+            inputPath = copyVideoToInternalStorage(videoPath);
+            if (inputPath == null) {
+                showToast("Failed to prepare video for preview");
+                return;
+            }
+        }
+
+        final String finalInputPath = inputPath;
+        final String finalPreviewPath = previewPath;
+
+        // 🔧 Build FFmpeg filter command
+        StringBuilder filterCommand = new StringBuilder();
+        
+        // Add rotation filter (using transpose for 90-degree rotations for better performance)
+        if (rotation == 90) {
+            filterCommand.append("transpose=1"); // 90° clockwise
+        } else if (rotation == 180) {
+            filterCommand.append("transpose=2,transpose=2"); // 180°
+        } else if (rotation == 270 || rotation == -90) {
+            filterCommand.append("transpose=2"); // 90° counter-clockwise
+        } else if (rotation != 0) {
+            // For arbitrary angles, use rotate filter
+            filterCommand.append(String.format("rotate=%f*PI/180", (double)rotation));
+        }
+        
+        // Add horizontal flip
+        if (isFlippedHorizontal) {
+            if (filterCommand.length() > 0) filterCommand.append(",");
+            filterCommand.append("hflip");
+        }
+        
+        // Add vertical flip
+        if (isFlippedVertical) {
+            if (filterCommand.length() > 0) filterCommand.append(",");
+            filterCommand.append("vflip");
+        }
+
+        // 🔧 Official FFmpeg command format
+        String ffmpegCmd = String.format("-y -i %s -vf %s -t 3 -c:a copy %s",
+                finalInputPath, filterCommand.toString(), finalPreviewPath);
+
+        Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
+
+        isProcessing = true;
+        setButtonsEnabled(false);
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Generating preview...");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+
+        executor.execute(() -> {
+            FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+
+                    if (ReturnCode.isSuccess(session.getReturnCode())) {
+                        File previewFile = new File(finalPreviewPath);
+                        if (previewFile.exists() && previewFile.length() > 0) {
+                            Log.d(TAG, "✅ Preview generated successfully");
+                            videoView.stopPlayback();
+                            videoView.setVideoPath(finalPreviewPath);
+                            videoView.start();
+                            isPlaying = true;
+                            btnPlayPause.setImageResource(R.drawable.ic_pause);
+                            
+                            String previewText = String.format("Preview: %d° rotation", rotation);
+                            if (isFlippedHorizontal) previewText += ", H-Flip";
+                            if (isFlippedVertical) previewText += ", V-Flip";
+                            tvPreview.setText(previewText);
+                            
+                        } else {
+                            Log.e(TAG, "❌ Preview file not created properly");
+                            showToast("Preview generation failed");
+                        }
+                    } else {
+                        Log.e(TAG, "❌ FFmpeg preview failed: " + session.getFailStackTrace());
+                        showToast("Preview generation failed");
+                    }
+
+                    // Cleanup temp input file
+                    if (!finalInputPath.equals(videoPath)) {
+                        new File(finalInputPath).delete();
+                    }
+                });
+            });
+        });
+    }
+
+    // 🔧 FIXED: Apply changes with actual FFmpeg processing
     @Override
     protected void applyChanges() {
         if (isProcessing) {
@@ -353,74 +429,115 @@ public class RotateActivity extends BaseEditActivity {
         }
         
         if (rotation == 0 && !isFlippedHorizontal && !isFlippedVertical) {
-            showToast("No changes to apply");
+            Log.d(TAG, "No changes to apply, returning current video");
+            returnResult(videoPath);
             return;
         }
         
         isProcessing = true;
-        btnApply.setEnabled(false);
+        setButtonsEnabled(false);
         btnApply.setText("PROCESSING...");
-        
-        showToast("Processing video with premium quality...");
-        
-        // Simulate processing with progress
-        previewHandler.postDelayed(() -> {
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Applying rotation transformations...");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+
+        executor.execute(() -> {
             try {
                 String outputPath = generateOutputPath("rotated");
+                String tempInputPath = videoPath;
                 
-                // Build comprehensive FFmpeg command
-                StringBuilder filterComplex = new StringBuilder();
+                if (videoPath.startsWith("content://")) {
+                    tempInputPath = copyVideoToInternalStorage(videoPath);
+                    if (tempInputPath == null) throw new Exception("Failed to prepare video");
+                }
+
+                final String finalTempInputPath = tempInputPath;
+                final String finalOutputPath = outputPath;
+
+                // Build filter command (same as preview but without time limit)
+                StringBuilder filterCommand = new StringBuilder();
                 
-                // Add rotation
-                if (rotation != 0) {
-                    filterComplex.append(String.format("rotate=%f*PI/180", (double)rotation));
+                if (rotation == 90) {
+                    filterCommand.append("transpose=1");
+                } else if (rotation == 180) {
+                    filterCommand.append("transpose=2,transpose=2");
+                } else if (rotation == 270 || rotation == -90) {
+                    filterCommand.append("transpose=2");
+                } else if (rotation != 0) {
+                    filterCommand.append(String.format("rotate=%f*PI/180", (double)rotation));
                 }
                 
-                // Add horizontal flip
                 if (isFlippedHorizontal) {
-                    if (filterComplex.length() > 0) filterComplex.append(",");
-                    filterComplex.append("hflip");
+                    if (filterCommand.length() > 0) filterCommand.append(",");
+                    filterCommand.append("hflip");
                 }
                 
-                // Add vertical flip  
                 if (isFlippedVertical) {
-                    if (filterComplex.length() > 0) filterComplex.append(",");
-                    filterComplex.append("vflip");
+                    if (filterCommand.length() > 0) filterCommand.append(",");
+                    filterCommand.append("vflip");
                 }
-                
-                String ffmpegCommand = String.format(
-                    "-i \"%s\" -vf \"%s\" -c:a copy -preset fast \"%s\"",
-                    videoPath, filterComplex.toString(), outputPath
-                );
-                
-                Log.d(TAG, "FFmpeg command: " + ffmpegCommand);
-                
-                // Simulate successful processing
-                returnResult(outputPath);
-                
+
+                String ffmpegCmd = String.format("-y -i %s -vf %s -c:a copy %s",
+                        finalTempInputPath, filterCommand.toString(), finalOutputPath);
+
+                Log.d(TAG, "Final FFmpeg command: " + ffmpegCmd);
+
+                FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                    uiHandler.post(() -> {
+                        progressDialog.dismiss();
+                        isProcessing = false;
+                        setButtonsEnabled(true);
+                        btnApply.setText("APPLY ROTATION");
+
+                        if (ReturnCode.isSuccess(session.getReturnCode())) {
+                            File outputFile = new File(finalOutputPath);
+                            if (outputFile.exists() && outputFile.length() > 0) {
+                                Log.d(TAG, "✅ Rotation applied successfully");
+                                showToast("Rotation applied successfully!");
+                                returnResult(finalOutputPath);
+                            } else {
+                                Log.e(TAG, "Output file creation failed");
+                                showToast("Processing failed");
+                                returnResult(videoPath);
+                            }
+                        } else {
+                            Log.e(TAG, "FFmpeg processing failed: " + session.getFailStackTrace());
+                            showToast("Failed to apply rotation");
+                            returnResult(videoPath);
+                        }
+
+                        // Cleanup
+                        if (!finalTempInputPath.equals(videoPath)) {
+                            new File(finalTempInputPath).delete();
+                        }
+                        if (previewPath != null) {
+                            new File(previewPath).delete();
+                        }
+                    });
+                });
+
             } catch (Exception e) {
-                Log.e(TAG, "Error processing video", e);
-                showToast("Error processing video: " + e.getMessage());
-                
-                isProcessing = false;
-                btnApply.setEnabled(true);
-                btnApply.setText("APPLY ROTATION");
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    btnApply.setText("APPLY ROTATION");
+                    showToast("Error: " + e.getMessage());
+                });
             }
-        }, 2000);
+        });
     }
 
-    @Override
-    protected void returnResult(String editedVideoPath) {
-        Intent resultIntent = new Intent();
-        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, editedVideoPath);
-        resultIntent.putExtra("rotation_applied", rotation);
-        resultIntent.putExtra("h_flip_applied", isFlippedHorizontal);
-        resultIntent.putExtra("v_flip_applied", isFlippedVertical);
-        resultIntent.putExtra("editing_success", true);
-        setResult(RESULT_OK, resultIntent);
-        
-        showToast("Video rotated successfully!");
-        finish();
+    private void setButtonsEnabled(boolean enabled) {
+        btnRotate90.setEnabled(enabled);
+        btnRotate180.setEnabled(enabled);
+        btnRotate270.setEnabled(enabled);
+        btnApply.setEnabled(enabled);
+        btnReset.setEnabled(enabled);
+        btnFlipHorizontal.setEnabled(enabled);
+        btnFlipVertical.setEnabled(enabled);
+        btnBack.setEnabled(enabled);
     }
 
     @Override
@@ -429,5 +546,12 @@ public class RotateActivity extends BaseEditActivity {
         if (previewHandler != null) {
             previewHandler.removeCallbacksAndMessages(null);
         }
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
+        }
+        if (previewPath != null) {
+            new File(previewPath).delete();
+        }
+        executor.shutdownNow();
     }
 }
