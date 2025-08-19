@@ -1142,29 +1142,6 @@ private void cleanupTempFiles() {
 
 // 🔧 IMPROVED: Better activity result handling
 @Override
-protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-    super.onActivityResult(requestCode, resultCode, data);
-    
-    Log.d(TAG, "onActivityResult - requestCode: " + requestCode + ", resultCode: " + resultCode);
-    
-    try {
-        if (requestCode == REQUEST_EDIT_VIDEO) {
-            handleEditActivityResult(resultCode, data);
-        } else if (requestCode == VIDEO_PICK_REQUEST) {
-            handleVideoPickResult(resultCode, data);
-        } else if (requestCode == REQUEST_PERMISSION_SETTING) {
-            handlePermissionSettingResult();
-        }
-    } catch (Exception e) {
-        Log.e(TAG, "Error in onActivityResult: " + e.getMessage(), e);
-        if (currentVideoPath != null) {
-            loadVideo(currentVideoPath);
-        } else {
-            showVideoSelectionPrompt();
-        }
-    }
-}
-
 private void handleEditActivityResult(int resultCode, Intent data) {
     if (resultCode == RESULT_OK && data != null) {
         String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
@@ -1233,11 +1210,3 @@ private void handlePermissionSettingResult() {
     checkStoragePermission();
 }
 
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        Log.d(TAG, "New intent received");
-        handleIncomingVideo();
-    }
-}
