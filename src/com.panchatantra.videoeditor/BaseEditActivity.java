@@ -197,54 +197,99 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         }
     }
 
-    protected void setupVideo() {
-        if (videoPath == null) return;
-        try {
-            Uri videoUri;
-            if (videoPath.startsWith("content://")) {
-                videoUri = Uri.parse(videoPath);
-            } else {
-                videoUri = Uri.fromFile(new File(videoPath));
+    // Fixed setupVideo method in BaseEditActivity.java
+protected void setupVideo() {
+    if (videoPath == null) {
+        Log.e(TAG, "Cannot setup video - path is null");
+        return;
+    }
+    
+    // Validate video path before proceeding
+    if (!validateVideoPath(videoPath)) {
+        Log.e(TAG, "Video validation failed, cannot setup video");
+        Toast.makeText(this, "Video file is not accessible", Toast.LENGTH_LONG).show();
+        finish();
+        return;
+    }
+    
+    try {
+        // Stop any existing playback first
+        if (videoView != null) {
+            try {
+                videoView.stopPlayback();
+            } catch (Exception e) {
+                Log.w(TAG, "Error stopping previous playback: " + e.getMessage());
             }
-            
-            Log.d(TAG, "Setting video URI: " + videoUri);
-            videoView.setVideoURI(videoUri);
+        }
+        
+        Uri videoUri;
+        if (videoPath.startsWith("content://")) {
+            videoUri = Uri.parse(videoPath);
+        } else {
+            videoUri = Uri.fromFile(new File(videoPath));
+        }
+        
+        Log.d(TAG, "Setting video URI: " + videoUri);
+        videoView.setVideoURI(videoUri);
 
-            videoView.setOnPreparedListener(mp -> {
+        videoView.setOnPreparedListener(mp -> {
+            try {
                 mp.setLooping(true);
                 isVideoReady = true;
                 onVideoPrepared();
                 
+                // Start video after a short delay
                 uiHandler.postDelayed(() -> {
-                    if (videoView != null && isVideoReady) {
-                        videoView.start();
-                        isPlaying = true;
-                        btnPlayPause.setImageResource(R.drawable.ic_pause);
-                        Log.d(TAG, "Video started successfully");
+                    try {
+                        if (videoView != null && isVideoReady) {
+                            videoView.start();
+                            isPlaying = true;
+                            if (btnPlayPause != null) {
+                                btnPlayPause.setImageResource(R.drawable.ic_pause);
+                            }
+                            Log.d(TAG, "Video started successfully");
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error starting video: " + e.getMessage(), e);
                     }
                 }, 100);
-            });
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error in onPreparedListener: " + e.getMessage(), e);
+                Toast.makeText(this, "Error preparing video", Toast.LENGTH_SHORT).show();
+            }
+        });
 
-            videoView.setOnErrorListener((mp, what, extra) -> {
-                String errorMessage = getVideoErrorMessage(what);
-                Log.e(TAG, "VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
-                Toast.makeText(this, errorMessage, Toast.LENGTH_LONG).show();
+        videoView.setOnErrorListener((mp, what, extra) -> {
+            String errorMessage = getVideoErrorMessage(what);
+            Log.e(TAG, "VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
+            Log.e(TAG, "Error with video path: " + videoPath);
+            
+            uiHandler.post(() -> {
+                Toast.makeText(this, "Video playback error: " + errorMessage, Toast.LENGTH_LONG).show();
                 finish();
-                return true;
             });
+            return true;
+        });
 
-            videoView.setOnCompletionListener(mp -> {
+        videoView.setOnCompletionListener(mp -> {
+            try {
                 isPlaying = false;
-                btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+                if (btnPlayPause != null) {
+                    btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+                }
                 videoView.seekTo(0);
-            });
+            } catch (Exception e) {
+                Log.e(TAG, "Error in onCompletionListener: " + e.getMessage());
+            }
+        });
 
-        } catch (Exception e) {
-            Log.e(TAG, "Exception setting up VideoView: " + e.getMessage(), e);
-            Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            finish();
-        }
+    } catch (Exception e) {
+        Log.e(TAG, "Exception setting up VideoView: " + e.getMessage(), e);
+        Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        finish();
     }
+}
 
     private String getVideoErrorMessage(int what) {
         switch (what) {

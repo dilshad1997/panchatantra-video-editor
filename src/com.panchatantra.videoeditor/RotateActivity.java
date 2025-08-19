@@ -306,119 +306,153 @@ public class RotateActivity extends BaseEditActivity {
         previewHandler.postDelayed(this::applyRealTimePreview, 100);
     }
 
-    // 🔧 FIXED: Real-time preview with actual FFmpeg processing
-    @Override
-    protected void applyRealTimePreview() {
-        if (isDragging || !isVideoReady) return;
-        
-        // Check if any changes exist
-        if (rotation == 0 && !isFlippedHorizontal && !isFlippedVertical) {
+    // Fixed applyRealTimePreview method in RotateActivity.java
+@Override
+protected void applyRealTimePreview() {
+    if (isDragging || !isVideoReady) return;
+    
+    // Check if any changes exist
+    if (rotation == 0 && !isFlippedHorizontal && !isFlippedVertical) {
+        // Reset to original video without generating preview
+        if (videoView != null) {
             videoView.stopPlayback();
-            videoView.setVideoPath(videoPath);
-            videoView.start();
-            isPlaying = true;
-            btnPlayPause.setImageResource(R.drawable.ic_pause);
-            showToast("Preview: No changes applied");
-            return;
+            setupVideo(); // This will reload the original video properly
         }
+        tvPreview.setText("Preview: Original video");
+        return;
+    }
 
+    // Only generate preview if we have significant changes
+    if (Math.abs(rotation) >= 5 || isFlippedHorizontal || isFlippedVertical) {
         generatePreview();
     }
+}
 
-    private void generatePreview() {
-        previewPath = generateOutputPath("rotate_preview");
-        String inputPath = videoPath;
-        
-        if (videoPath.startsWith("content://")) {
-            inputPath = copyVideoToInternalStorage(videoPath);
-            if (inputPath == null) {
-                showToast("Failed to prepare video for preview");
-                return;
-            }
+// Improved generatePreview method
+private void generatePreview() {
+    // Don't generate new preview if one is already being processed
+    if (isProcessing) {
+        Log.d(TAG, "Preview generation already in progress");
+        return;
+    }
+    
+    // Clean up previous preview
+    if (previewPath != null) {
+        try {
+            new File(previewPath).delete();
+        } catch (Exception e) {
+            Log.w(TAG, "Could not delete previous preview", e);
         }
-
-        final String finalInputPath = inputPath;
-        final String finalPreviewPath = previewPath;
-
-        // 🔧 Build FFmpeg filter command
-        StringBuilder filterCommand = new StringBuilder();
-        
-        // Add rotation filter (using transpose for 90-degree rotations for better performance)
-        if (rotation == 90) {
-            filterCommand.append("transpose=1"); // 90° clockwise
-        } else if (rotation == 180) {
-            filterCommand.append("transpose=2,transpose=2"); // 180°
-        } else if (rotation == 270 || rotation == -90) {
-            filterCommand.append("transpose=2"); // 90° counter-clockwise
-        } else if (rotation != 0) {
-            // For arbitrary angles, use rotate filter
-            filterCommand.append(String.format("rotate=%f*PI/180", (double)rotation));
+    }
+    
+    previewPath = generateOutputPath("rotate_preview");
+    String inputPath = videoPath;
+    
+    // Copy content URI to temporary file
+    if (videoPath.startsWith("content://")) {
+        inputPath = copyVideoToInternalStorage(videoPath);
+        if (inputPath == null) {
+            Log.e(TAG, "Failed to prepare video for preview");
+            showToast("Failed to prepare video for preview");
+            return;
         }
-        
-        // Add horizontal flip
-        if (isFlippedHorizontal) {
-            if (filterCommand.length() > 0) filterCommand.append(",");
-            filterCommand.append("hflip");
-        }
-        
-        // Add vertical flip
-        if (isFlippedVertical) {
-            if (filterCommand.length() > 0) filterCommand.append(",");
-            filterCommand.append("vflip");
-        }
+    }
 
-        // 🔧 Official FFmpeg command format
-        String ffmpegCmd = String.format("-y -i %s -vf %s -t 3 -c:a copy %s",
-                finalInputPath, filterCommand.toString(), finalPreviewPath);
+    final String finalInputPath = inputPath;
+    final String finalPreviewPath = previewPath;
 
-        Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
+    // Build FFmpeg filter command
+    StringBuilder filterCommand = new StringBuilder();
+    
+    // Add rotation filter (using transpose for 90-degree rotations for better performance)
+    if (rotation == 90) {
+        filterCommand.append("transpose=1"); // 90° clockwise
+    } else if (rotation == 180) {
+        filterCommand.append("transpose=2,transpose=2"); // 180°
+    } else if (rotation == 270 || rotation == -90) {
+        filterCommand.append("transpose=2"); // 90° counter-clockwise
+    } else if (rotation != 0) {
+        // For arbitrary angles, use rotate filter with black fill
+        double radians = Math.toRadians(rotation);
+        filterCommand.append(String.format("rotate=%.6f:fillcolor=black:ow=rotw(%.6f):oh=roth(%.6f)", 
+                                          radians, radians, radians));
+    }
+    
+    // Add horizontal flip
+    if (isFlippedHorizontal) {
+        if (filterCommand.length() > 0) filterCommand.append(",");
+        filterCommand.append("hflip");
+    }
+    
+    // Add vertical flip
+    if (isFlippedVertical) {
+        if (filterCommand.length() > 0) filterCommand.append(",");
+        filterCommand.append("vflip");
+    }
 
-        isProcessing = true;
-        setButtonsEnabled(false);
-        progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Generating preview...");
-        progressDialog.setCancelable(false);
-        progressDialog.show();
+    // Create preview command with shorter duration for faster processing
+    String ffmpegCmd = String.format("-y -i \"%s\" -vf %s -t 2 -c:v libx264 -preset ultrafast -crf 28 -c:a copy \"%s\"",
+            finalInputPath, filterCommand.toString(), finalPreviewPath);
 
-        executor.execute(() -> {
-            FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                uiHandler.post(() -> {
-                    progressDialog.dismiss();
-                    isProcessing = false;
-                    setButtonsEnabled(true);
+    Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
 
-                    if (ReturnCode.isSuccess(session.getReturnCode())) {
-                        File previewFile = new File(finalPreviewPath);
-                        if (previewFile.exists() && previewFile.length() > 0) {
-                            Log.d(TAG, "✅ Preview generated successfully");
+    // Show loading state
+    isProcessing = true;
+    tvPreview.setText("Generating preview...");
+
+    executor.execute(() -> {
+        FFmpegKit.executeAsync(ffmpegCmd, session -> {
+            uiHandler.post(() -> {
+                isProcessing = false;
+
+                if (ReturnCode.isSuccess(session.getReturnCode())) {
+                    File previewFile = new File(finalPreviewPath);
+                    if (previewFile.exists() && previewFile.length() > 0) {
+                        Log.d(TAG, "✅ Preview generated successfully: " + finalPreviewPath);
+                        
+                        // Load preview without affecting original video path
+                        try {
                             videoView.stopPlayback();
-                            videoView.setVideoPath(finalPreviewPath);
-                            videoView.start();
-                            isPlaying = true;
-                            btnPlayPause.setImageResource(R.drawable.ic_pause);
+                            videoView.setVideoURI(android.net.Uri.fromFile(previewFile));
+                            videoView.setOnPreparedListener(mp -> {
+                                mp.setLooping(true);
+                                videoView.start();
+                                isPlaying = true;
+                                if (btnPlayPause != null) {
+                                    btnPlayPause.setImageResource(R.drawable.ic_pause);
+                                }
+                            });
                             
-                            String previewText = String.format("Preview: %d° rotation", rotation);
-                            if (isFlippedHorizontal) previewText += ", H-Flip";
-                            if (isFlippedVertical) previewText += ", V-Flip";
+                            String previewText = String.format("Preview: %d°", rotation);
+                            if (isFlippedHorizontal) previewText += " H-Flip";
+                            if (isFlippedVertical) previewText += " V-Flip";
                             tvPreview.setText(previewText);
                             
-                        } else {
-                            Log.e(TAG, "❌ Preview file not created properly");
-                            showToast("Preview generation failed");
+                        } catch (Exception e) {
+                            Log.e(TAG, "Error loading preview: " + e.getMessage(), e);
+                            tvPreview.setText("Preview failed to load");
                         }
                     } else {
-                        Log.e(TAG, "❌ FFmpeg preview failed: " + session.getFailStackTrace());
-                        showToast("Preview generation failed");
+                        Log.e(TAG, "❌ Preview file not created properly");
+                        tvPreview.setText("Preview generation failed");
                     }
+                } else {
+                    Log.e(TAG, "❌ FFmpeg preview failed: " + session.getFailStackTrace());
+                    tvPreview.setText("Preview generation failed");
+                }
 
-                    // Cleanup temp input file
-                    if (!finalInputPath.equals(videoPath)) {
+                // Cleanup temp input file
+                if (!finalInputPath.equals(videoPath)) {
+                    try {
                         new File(finalInputPath).delete();
+                    } catch (Exception e) {
+                        Log.w(TAG, "Could not delete temp input file", e);
                     }
-                });
+                }
             });
         });
-    }
+    });
+}
 
     // 🔧 FIXED: Apply changes with actual FFmpeg processing
     @Override

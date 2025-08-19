@@ -374,75 +374,107 @@ public class MainActivity extends AppCompatActivity {
     }
 }
 
-    private void loadVideo(String videoPath) {
-        if (videoPath == null || videoPath.isEmpty()) {
-            Log.w(TAG, "Cannot load video - path is null or empty");
-            showVideoSelectionPrompt();
-            return;
-        }
-        
-        if (!validateVideoPath(videoPath)) {
-            Log.e(TAG, "Video path validation failed for: " + videoPath);
-            Toast.makeText(this, "Video file is no longer available", Toast.LENGTH_LONG).show();
-            showVideoSelectionPrompt();
-            return;
-        }
-        
-        Log.d(TAG, "Loading video: " + videoPath);
-        
-        setCurrentVideoPath(videoPath);
-        
-        progressBar.setVisibility(View.VISIBLE);
-        playIcon.setVisibility(View.GONE);
-        isVideoLoaded = false;
-        
-        try {
-            Uri videoUri;
-            if (videoPath.startsWith("content://")) {
-                videoUri = Uri.parse(videoPath);
-                Log.d(TAG, "Using content URI: " + videoUri);
-            } else {
-                File videoFile = new File(videoPath);
-                if (!videoFile.exists()) {
-                    throw new Exception("Video file does not exist: " + videoPath);
-                }
-                videoUri = Uri.fromFile(videoFile);
-                Log.d(TAG, "Using file URI: " + videoUri);
-            }
-            
+    // Fixed loadVideo method in MainActivity.java
+private void loadVideo(String videoPath) {
+    if (videoPath == null || videoPath.isEmpty()) {
+        Log.w(TAG, "Cannot load video - path is null or empty");
+        showVideoSelectionPrompt();
+        return;
+    }
+    
+    // First validate the video path
+    if (!validateVideoPath(videoPath)) {
+        Log.e(TAG, "Video path validation failed for: " + videoPath);
+        Toast.makeText(this, "Video file is no longer available", Toast.LENGTH_LONG).show();
+        showVideoSelectionPrompt();
+        return;
+    }
+    
+    Log.d(TAG, "Loading video: " + videoPath);
+    
+    // Update current video path only after validation
+    setCurrentVideoPath(videoPath);
+    
+    // Show loading state
+    progressBar.setVisibility(View.VISIBLE);
+    playIcon.setVisibility(View.GONE);
+    isVideoLoaded = false;
+    
+    // Stop any existing playback
+    try {
+        if (videoView != null) {
             videoView.stopPlayback();
-            videoView.setVideoURI(videoUri);
-            
-            videoView.setOnPreparedListener(mp -> {
+        }
+    } catch (Exception e) {
+        Log.w(TAG, "Error stopping previous playback: " + e.getMessage());
+    }
+    
+    try {
+        Uri videoUri;
+        if (videoPath.startsWith("content://")) {
+            videoUri = Uri.parse(videoPath);
+            Log.d(TAG, "Using content URI: " + videoUri);
+        } else {
+            File videoFile = new File(videoPath);
+            if (!videoFile.exists()) {
+                throw new Exception("Video file does not exist: " + videoPath);
+            }
+            videoUri = Uri.fromFile(videoFile);
+            Log.d(TAG, "Using file URI: " + videoUri);
+        }
+        
+        videoView.setVideoURI(videoUri);
+        
+        videoView.setOnPreparedListener(mp -> {
+            try {
                 progressBar.setVisibility(View.GONE);
                 playIcon.setVisibility(View.VISIBLE);
                 isVideoLoaded = true;
                 
                 mp.setLooping(true);
+                
+                // Update UI
                 updateVideoInfo();
                 generateThumbnails();
                 updateEditingStatus();
                 
+                // Auto-start video after a short delay
                 uiHandler.postDelayed(() -> {
-                    if (videoView != null && isVideoLoaded && currentVideoPath != null) {
-                        videoView.start();
-                        isPlaying = true;
-                        updatePlayPauseButton();
-                        startTimeUpdates();
-                        Log.d(TAG, "Video started successfully: " + currentVideoPath);
+                    try {
+                        if (videoView != null && isVideoLoaded && currentVideoPath != null && 
+                            currentVideoPath.equals(videoPath)) { // Check if path hasn't changed
+                            videoView.start();
+                            isPlaying = true;
+                            updatePlayPauseButton();
+                            startTimeUpdates();
+                            Log.d(TAG, "Video started successfully: " + videoPath);
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error starting video: " + e.getMessage(), e);
                     }
-                }, 500);
+                }, 300);
                 
                 Log.d(TAG, "Video prepared and ready: " + videoPath);
-            });
-            
-            videoView.setOnCompletionListener(mp -> {
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error in onPreparedListener: " + e.getMessage(), e);
+                progressBar.setVisibility(View.GONE);
+                showVideoSelectionPrompt();
+            }
+        });
+        
+        videoView.setOnCompletionListener(mp -> {
+            try {
                 isPlaying = false;
                 updatePlayPauseButton();
                 stopTimeUpdates();
-            });
-            
-            videoView.setOnErrorListener((mp, what, extra) -> {
+            } catch (Exception e) {
+                Log.e(TAG, "Error in onCompletionListener: " + e.getMessage());
+            }
+        });
+        
+        videoView.setOnErrorListener((mp, what, extra) -> {
+            try {
                 progressBar.setVisibility(View.GONE);
                 String errorMessage = getVideoErrorMessage(what);
                 Log.e(TAG, "VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
@@ -450,30 +482,44 @@ public class MainActivity extends AppCompatActivity {
                 
                 Toast.makeText(this, "Error loading video: " + errorMessage, Toast.LENGTH_LONG).show();
                 
-                if (!videoPath.equals(originalVideoPath) && originalVideoPath != null && validateVideoPath(originalVideoPath)) {
+                // Try to recover with original video if this isn't the original
+                if (!videoPath.equals(originalVideoPath) && originalVideoPath != null && 
+                    validateVideoPath(originalVideoPath)) {
                     Log.d(TAG, "Attempting to recover with original video: " + originalVideoPath);
-                    setCurrentVideoPath(originalVideoPath);
-                    loadVideo(originalVideoPath);
+                    uiHandler.postDelayed(() -> {
+                        setCurrentVideoPath(originalVideoPath);
+                        loadVideo(originalVideoPath);
+                    }, 1000);
                 } else {
                     showVideoSelectionPrompt();
                 }
                 return true;
-            });
-            
-        } catch (Exception e) {
-            progressBar.setVisibility(View.GONE);
-            Log.e(TAG, "Exception loading video: " + e.getMessage(), e);
-            Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            
-            if (!videoPath.equals(originalVideoPath) && originalVideoPath != null && validateVideoPath(originalVideoPath)) {
-                Log.d(TAG, "Attempting to recover with original video: " + originalVideoPath);
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error in onErrorListener: " + e.getMessage(), e);
+                showVideoSelectionPrompt();
+                return true;
+            }
+        });
+        
+    } catch (Exception e) {
+        progressBar.setVisibility(View.GONE);
+        Log.e(TAG, "Exception loading video: " + e.getMessage(), e);
+        Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        
+        // Try to recover with original video
+        if (!videoPath.equals(originalVideoPath) && originalVideoPath != null && 
+            validateVideoPath(originalVideoPath)) {
+            Log.d(TAG, "Attempting to recover with original video: " + originalVideoPath);
+            uiHandler.postDelayed(() -> {
                 setCurrentVideoPath(originalVideoPath);
                 loadVideo(originalVideoPath);
-            } else {
-                showVideoSelectionPrompt();
-            }
+            }, 1000);
+        } else {
+            showVideoSelectionPrompt();
         }
     }
+}
 
     private String getVideoErrorMessage(int what) {
         switch (what) {
