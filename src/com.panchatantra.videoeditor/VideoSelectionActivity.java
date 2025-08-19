@@ -73,7 +73,6 @@ public class VideoSelectionActivity extends AppCompatActivity {
         });
     }
 
-    // FIXED: Better permission checking
     private void checkPermissions() {
         String[] permissions;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -165,103 +164,152 @@ public class VideoSelectionActivity extends AppCompatActivity {
         }
     }
 
-    // FIXED: Better video URI handling
+    // 🔧 FIXED: Much better video URI handling with proper validation
     private void handleSelectedVideoUri(Uri videoUri) {
-        try {
-            Log.d(TAG, "Handling selected video URI: " + videoUri);
-            
-            // Take persistable permission for content URIs
-            getContentResolver().takePersistableUriPermission(videoUri, 
-                Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            
-            String videoPath = videoUri.toString();
-            Log.d(TAG, "Video path to pass: " + videoPath);
-            
-            // Validate the URI before proceeding
-            if (validateVideoUri(videoUri)) {
-                openMainActivity(videoPath);
-            } else {
-                Toast.makeText(this, "Invalid video file selected", Toast.LENGTH_LONG).show();
+        Log.d(TAG, "Handling selected video URI: " + videoUri);
+        
+        // Show loading message
+        Toast.makeText(this, "Loading video...", Toast.LENGTH_SHORT).show();
+        
+        // Run validation in background thread to avoid ANR
+        new Thread(() -> {
+            try {
+                // First, try to take persistable permission
+                try {
+                    getContentResolver().takePersistableUriPermission(videoUri, 
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    Log.d(TAG, "✅ Persistable URI permission granted");
+                } catch (SecurityException e) {
+                    Log.w(TAG, "⚠️ Could not take persistable permission: " + e.getMessage());
+                    // Continue anyway, some URIs don't support persistent permissions
+                }
+                
+                // Validate the video URI
+                boolean isValid = false;
+                try (java.io.InputStream stream = getContentResolver().openInputStream(videoUri)) {
+                    if (stream != null) {
+                        // Try to read a few bytes to ensure stream works
+                        byte[] buffer = new byte[1024];
+                        int bytesRead = stream.read(buffer);
+                        isValid = bytesRead > 0;
+                        Log.d(TAG, "✅ Video URI validation successful, bytes read: " + bytesRead);
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "❌ Video URI validation failed: " + e.getMessage());
+                }
+                
+                final boolean finalIsValid = isValid;
+                final String videoPath = videoUri.toString();
+                
+                // Update UI on main thread
+                runOnUiThread(() -> {
+                    if (finalIsValid) {
+                        Log.d(TAG, "✅ Opening MainActivity with validated video path: " + videoPath);
+                        openMainActivity(videoPath);
+                    } else {
+                        Log.e(TAG, "❌ Invalid video file, cannot proceed");
+                        Toast.makeText(this, "Invalid video file selected. Please try another video.", Toast.LENGTH_LONG).show();
+                    }
+                });
+                
+            } catch (Exception e) {
+                Log.e(TAG, "❌ Error in background validation: " + e.getMessage(), e);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                });
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Error handling selected video: " + e.getMessage(), e);
-            Toast.makeText(this, "Failed to load video: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
+        }).start();
     }
 
-    // FIXED: Add video URI validation
-    private boolean validateVideoUri(Uri videoUri) {
-        try {
-            getContentResolver().openInputStream(videoUri).close();
-            return true;
-        } catch (Exception e) {
-            Log.e(TAG, "Video URI validation failed: " + e.getMessage());
-            return false;
-        }
-    }
-
-    // FIXED: Better video loading from MediaStore
     private void loadVideos() {
         Log.d(TAG, "Loading videos from MediaStore");
-        videoList.clear();
         
-        String[] projection = {
-            MediaStore.Video.Media._ID,
-            MediaStore.Video.Media.DISPLAY_NAME,
-            MediaStore.Video.Media.DURATION,
-            MediaStore.Video.Media.SIZE,
-            MediaStore.Video.Media.DATA
-        };
-        
-        String selection = MediaStore.Video.Media.DURATION + " >= ?";
-        String[] selectionArgs = new String[]{"1000"}; // Videos longer than 1 second
-        String sortOrder = MediaStore.Video.Media.DATE_ADDED + " DESC";
-        
-        try (Cursor cursor = getContentResolver().query(
-                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                projection,
-                selection,
-                selectionArgs,
-                sortOrder)) {
+        // Run video loading in background thread to avoid ANR
+        new Thread(() -> {
+            List<VideoItem> tempVideoList = new ArrayList<>();
             
-            if (cursor != null) {
-                int idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID);
-                int nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
-                int durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION);
-                int sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE);
-                int dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA);
+            String[] projection = {
+                MediaStore.Video.Media._ID,
+                MediaStore.Video.Media.DISPLAY_NAME,
+                MediaStore.Video.Media.DURATION,
+                MediaStore.Video.Media.SIZE,
+                MediaStore.Video.Media.DATA
+            };
+            
+            String selection = MediaStore.Video.Media.DURATION + " >= ? AND " + 
+                             MediaStore.Video.Media.SIZE + " > ?";
+            String[] selectionArgs = new String[]{"1000", "10240"}; // >1 second and >10KB
+            String sortOrder = MediaStore.Video.Media.DATE_ADDED + " DESC LIMIT 50";
+            
+            try (Cursor cursor = getContentResolver().query(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    projection,
+                    selection,
+                    selectionArgs,
+                    sortOrder)) {
                 
-                while (cursor.moveToNext()) {
-                    long id = cursor.getLong(idColumn);
-                    String name = cursor.getString(nameColumn);
-                    long duration = cursor.getLong(durationColumn);
-                    long size = cursor.getLong(sizeColumn);
-                    String path = cursor.getString(dataColumn);
+                if (cursor != null) {
+                    int idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID);
+                    int nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
+                    int durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION);
+                    int sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE);
+                    int dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA);
                     
-                    Uri contentUri = Uri.withAppendedPath(
-                            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                            String.valueOf(id));
-                    
-                    VideoItem videoItem = new VideoItem(id, name, contentUri.toString(), 
-                                                      path, duration, size);
-                    videoList.add(videoItem);
+                    while (cursor.moveToNext() && tempVideoList.size() < 50) { // Limit to 50 videos
+                        long id = cursor.getLong(idColumn);
+                        String name = cursor.getString(nameColumn);
+                        long duration = cursor.getLong(durationColumn);
+                        long size = cursor.getLong(sizeColumn);
+                        String path = cursor.getString(dataColumn);
+                        
+                        // Skip videos that are too small or have no duration
+                        if (duration <= 0 || size <= 10240) continue;
+                        
+                        Uri contentUri = Uri.withAppendedPath(
+                                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                                String.valueOf(id));
+                        
+                        VideoItem videoItem = new VideoItem(id, name, contentUri.toString(), 
+                                                          path, duration, size);
+                        tempVideoList.add(videoItem);
+                    }
+                    Log.d(TAG, "✅ Loaded " + tempVideoList.size() + " videos from MediaStore");
                 }
-                Log.d(TAG, "Loaded " + videoList.size() + " videos");
+            } catch (Exception e) {
+                Log.e(TAG, "❌ Error loading videos: " + e.getMessage(), e);
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Error loading videos: " + e.getMessage(), e);
-            Toast.makeText(this, "Error loading videos: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
-        
-        videoAdapter.notifyDataSetChanged();
-        findViewById(R.id.emptyState).setVisibility(videoList.isEmpty() ? View.VISIBLE : View.GONE);
+            
+            // Update UI on main thread
+            runOnUiThread(() -> {
+                videoList.clear();
+                videoList.addAll(tempVideoList);
+                videoAdapter.notifyDataSetChanged();
+                
+                View emptyState = findViewById(R.id.emptyState);
+                if (emptyState != null) {
+                    emptyState.setVisibility(videoList.isEmpty() ? View.VISIBLE : View.GONE);
+                }
+                
+                if (tempVideoList.isEmpty()) {
+                    Toast.makeText(this, "No videos found. Use Gallery or Camera to select/record a video.", Toast.LENGTH_LONG).show();
+                }
+            });
+        }).start();
     }
 
     private void openGallery() {
         Log.d(TAG, "Opening gallery picker");
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        Intent intent = new Intent(Intent.ACTION_PICK);
         intent.setType("video/*");
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+        
+        // Fallback to OPEN_DOCUMENT if PICK fails
+        if (intent.resolveActivity(getPackageManager()) == null) {
+            intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.setType("video/*");
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+        }
+        
         startActivityForResult(intent, REQUEST_PICK_VIDEO);
     }
 
@@ -280,18 +328,46 @@ public class VideoSelectionActivity extends AppCompatActivity {
 
     private void onVideoSelected(VideoItem videoItem) {
         Log.d(TAG, "Video selected from list: " + videoItem.getName());
-        openMainActivity(videoItem.getContentUri());
+        
+        // Show loading message
+        Toast.makeText(this, "Loading selected video...", Toast.LENGTH_SHORT).show();
+        
+        // Validate and open the video
+        Uri videoUri = Uri.parse(videoItem.getContentUri());
+        handleSelectedVideoUri(videoUri);
     }
 
-    // FIXED: Better MainActivity opening with proper extras
+    // 🔧 FIXED: Better MainActivity opening with validation
     private void openMainActivity(String videoPath) {
-        Log.d(TAG, "Opening MainActivity with video path: " + videoPath);
-        
-        Intent intent = new Intent(this, MainActivity.class);
-        intent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
-        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        
-        startActivity(intent);
+        try {
+            Log.d(TAG, "✅ Opening MainActivity with video path: " + videoPath);
+            
+            Intent intent = new Intent(this, MainActivity.class);
+            intent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            
+            startActivity(intent);
+            
+            // Add small delay before finishing to ensure MainActivity starts properly
+            new Thread(() -> {
+                try {
+                    Thread.sleep(500);
+                    runOnUiThread(this::finish);
+                } catch (InterruptedException e) {
+                    runOnUiThread(this::finish);
+                }
+            }).start();
+            
+        } catch (Exception e) {
+            Log.e(TAG, "❌ Error opening MainActivity: " + e.getMessage(), e);
+            Toast.makeText(this, "Error opening video editor: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        super.onBackPressed();
+        Log.d(TAG, "Back pressed, finishing VideoSelectionActivity");
         finish();
     }
 
