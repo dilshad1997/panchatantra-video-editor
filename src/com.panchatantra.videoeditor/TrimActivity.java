@@ -62,7 +62,7 @@ public class TrimActivity extends BaseEditActivity {
 
     @Override
     protected int getLayoutResId() {
-        return R.layout.activity_trim_gl; // <-- use a layout having GLSurfaceView instead of VideoView
+        return R.layout.activity_trim; // <-- use a layout having GLSurfaceView instead of VideoView
     }
 
     @Override
