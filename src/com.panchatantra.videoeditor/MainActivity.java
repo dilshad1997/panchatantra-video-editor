@@ -1208,7 +1208,7 @@ private void handlePermissionSettingResult() {
     permissionRequested = false;
     // Re-check permissions after user returns from settings
     checkStoragePermission();
-       } 
+        
        
     }     
 }
