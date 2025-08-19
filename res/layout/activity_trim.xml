@@ -1,75 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/rootLayout"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context=".TrimActivity">
+    android:orientation="vertical"
+    android:background="#000000">
 
-    <!-- GLSurfaceView for video rendering -->
-    <android.opengl.GLSurfaceView
-        android:id="@+id/glSurfaceView"
+    <!-- Video Player -->
+    <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="250dp"
-        android:layout_alignParentTop="true"
-        android:background="#000" />
-
-    <!-- Play/Pause button -->
-    <ImageButton
-        android:id="@+id/btnPlayPause"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
-        android:layout_below="@id/glSurfaceView"
-        android:layout_centerHorizontal="true"
-        android:layout_marginTop="16dp"
-        android:background="@android:color/transparent"
-        android:src="@android:drawable/ic_media_play"
-        android:contentDescription="Play/Pause" />
-
-    <!-- Trim Start Time -->
-    <TextView
-        android:id="@+id/txtStartTime"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/btnPlayPause"
-        android:layout_alignParentStart="true"
+        android:layout_height="300dp"
         android:layout_margin="16dp"
-        android:text="Start: 00:00"
-        android:textColor="#000"
-        android:textSize="16sp" />
+        android:background="#2A2A2A">
 
-    <!-- Trim End Time -->
-    <TextView
-        android:id="@+id/txtEndTime"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/btnPlayPause"
-        android:layout_alignParentEnd="true"
-        android:layout_margin="16dp"
-        android:text="End: 00:00"
-        android:textColor="#000"
-        android:textSize="16sp" />
+        <VideoView
+            android:id="@+id/videoView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
 
-    <!-- SeekBar for trimming -->
-    <SeekBar
-        android:id="@+id/seekBar"
+        <ImageButton
+            android:id="@+id/btnPlayPause"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:layout_centerInParent="true"
+            android:background="@drawable/play_button_bg"
+            android:src="@drawable/ic_play_arrow"
+            android:tint="#FFFFFF" />
+
+    </RelativeLayout>
+
+    <!-- Trim Controls -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/txtStartTime"
-        android:layout_marginTop="20dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp" />
+        android:orientation="vertical"
+        android:padding="20dp"
+        android:background="#1A1A1A">
 
-    <!-- Trim Button -->
-    <Button
-        android:id="@+id/btnTrim"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/seekBar"
-        android:layout_centerHorizontal="true"
-        android:layout_marginTop="20dp"
-        android:padding="10dp"
-        android:text="Trim Video"
-        android:textAllCaps="false" />
+        <!-- Duration Info -->
+        <TextView
+            android:id="@+id/tvDuration"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Duration: 00:00"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:layout_gravity="center"
+            android:layout_marginBottom="20dp" />
 
-</RelativeLayout>
+        <!-- Start Time Control -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="15dp">
+
+            <TextView
+                android:id="@+id/tvStartTime"
+                android:layout_width="100dp"
+                android:layout_height="wrap_content"
+                android:text="Start: 00:00"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+
+            <SeekBar
+                android:id="@+id/seekBarStart"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:progressTint="#FF6B35"
+                android:thumbTint="#FF6B35" />
+
+        </LinearLayout>
+
+        <!-- End Time Control -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="20dp">
+
+            <TextView
+                android:id="@+id/tvEndTime"
+                android:layout_width="100dp"
+                android:layout_height="wrap_content"
+                android:text="End: 00:00"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+
+            <SeekBar
+                android:id="@+id/seekBarEnd"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:progressTint="#FF6B35"
+                android:thumbTint="#FF6B35" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</LinearLayout>
