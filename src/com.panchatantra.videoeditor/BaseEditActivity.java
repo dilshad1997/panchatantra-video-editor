@@ -1,6 +1,7 @@
 package com.panchatantra.videoeditor.fragments;
 
 import android.Manifest;
+import android.app.ProgressDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -19,6 +20,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import com.arthenica.ffmpegkit.FFmpegKit;
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 import java.io.File;
@@ -26,6 +28,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public abstract class BaseEditActivity extends AppCompatActivity {
 
@@ -36,6 +40,11 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     protected boolean isPlaying = false;
     protected boolean isVideoReady = false;
     protected Handler uiHandler;
+    
+    // 🔧 Added fields for proper cleanup and processing management
+    protected boolean isProcessing = false;
+    protected ProgressDialog progressDialog;
+    protected ExecutorService executor = Executors.newSingleThreadExecutor();
     
     private static final int REQUEST_STORAGE_PERMISSION = 100;
     private static final int REQUEST_PERMISSION_SETTING = 101;
@@ -272,12 +281,23 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     }
 
     private void setupBaseClickListeners() {
-        btnBack.setOnClickListener(v -> {
-            Log.d(TAG, "Back button pressed, returning current video path: " + videoPath);
-            returnToMainActivity(videoPath, RESULT_CANCELED);
-        });
-        
+        btnBack.setOnClickListener(v -> handleBackPress());
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
+    }
+
+    // 🔧 Separated back press handling to avoid duplication
+    private void handleBackPress() {
+        // Cancel any ongoing FFmpeg operations
+        if (isProcessing) {
+            FFmpegKit.cancel();
+            if (progressDialog != null && progressDialog.isShowing()) {
+                progressDialog.dismiss();
+            }
+            isProcessing = false;
+        }
+        
+        Log.d(TAG, "Back button pressed, returning current video path: " + videoPath);
+        returnToMainActivity(videoPath, RESULT_CANCELED);
     }
 
     protected void togglePlayPause() {
@@ -383,67 +403,50 @@ public abstract class BaseEditActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        Log.d(TAG, "Hardware back button pressed, returning current video path: " + videoPath);
-        returnToMainActivity(videoPath, RESULT_CANCELED);
+        handleBackPress();
     }
-}
 
-
-@Override
-protected void onDestroy() {
-    super.onDestroy();
-    
-    // 🔧 CLEANUP ALL TEMP FILES ON DESTROY
-    cleanupAllTempFiles();
-    
-    if (progressDialog != null && progressDialog.isShowing()) {
-        progressDialog.dismiss();
-    }
-    
-    if (executor != null) {
-        executor.shutdownNow();
-    }
-}
-
-private void cleanupAllTempFiles() {
-    try {
-        File appDir = getExternalFilesDir(null);
-        if (appDir != null && appDir.exists()) {
-            File[] files = appDir.listFiles((dir, name) -> 
-                name.startsWith("temp_") || 
-                name.startsWith("preview_") || 
-                name.startsWith("rotate_preview_")
-            );
-            
-            if (files != null) {
-                for (File file : files) {
-                    if (file.delete()) {
-                        Log.d(TAG, "Cleaned up temp file: " + file.getName());
-                    }
-                }
-            }
-        }
-    } catch (Exception e) {
-        Log.w(TAG, "Error cleaning temp files: " + e.getMessage());
-    }
-}
-
-@Override
-public void onBackPressed() {
-    // 🔧 CANCEL ANY ONGOING FFMPEG OPERATIONS
-    if (isProcessing) {
-        FFmpegKit.cancel();
+    // 🔧 Fixed onDestroy with proper cleanup
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        
+        // Cleanup temp files
+        cleanupAllTempFiles();
+        
+        // Dismiss progress dialog
         if (progressDialog != null && progressDialog.isShowing()) {
             progressDialog.dismiss();
         }
-        isProcessing = false;
+        
+        // Shutdown executor
+        if (executor != null) {
+            executor.shutdownNow();
+        }
     }
-    
-    super.onBackPressed();
+
+    // 🔧 Temp files cleanup method
+    private void cleanupAllTempFiles() {
+        try {
+            File appDir = getExternalFilesDir(null);
+            if (appDir != null && appDir.exists()) {
+                File[] files = appDir.listFiles((dir, name) -> 
+                    name.startsWith("temp_") || 
+                    name.startsWith("preview_") || 
+                    name.startsWith("rotate_preview_") ||
+                    name.startsWith("flipped_")
+                );
+                
+                if (files != null) {
+                    for (File file : files) {
+                        if (file.delete()) {
+                            Log.d(TAG, "Cleaned up temp file: " + file.getName());
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Error cleaning temp files: " + e.getMessage());
+        }
+    }
 }
-
-
-
-
-
-
