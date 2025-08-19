@@ -100,6 +100,17 @@ public class TrimActivity extends BaseEditActivity {
     protected void onVideoPrepared() {
         // Not used here (VideoView path), but BaseEditActivity calls it after setupVideo()
     }
+    
+    
+    private void setIsVideoReady(boolean ready) {
+    // yaha par aap UI update kar sakte ho, jaise play button enable karna
+    // ya Toast show karna
+    if (ready) {
+        Toast.makeText(this, "Video Ready for Trimming!", Toast.LENGTH_SHORT).show();
+    }
+}
+    
+    
 
     @Override
     protected void setupSpecificListeners() {
@@ -177,7 +188,7 @@ public class TrimActivity extends BaseEditActivity {
         return String.format("%02d:%02d", minutes, seconds);
     }
 
-    private void togglePlayPause() {
+    protected void togglePlayPause() {
         if (isPlaying) {
             pausePlaybackInternal();
         } else {
