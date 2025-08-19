@@ -1141,7 +1141,7 @@ private void cleanupTempFiles() {
 
 
 // 🔧 IMPROVED: Better activity result handling
-@Override
+
 private void handleEditActivityResult(int resultCode, Intent data) {
     if (resultCode == RESULT_OK && data != null) {
         String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
