@@ -387,3 +387,63 @@ public abstract class BaseEditActivity extends AppCompatActivity {
         returnToMainActivity(videoPath, RESULT_CANCELED);
     }
 }
+
+
+@Override
+protected void onDestroy() {
+    super.onDestroy();
+    
+    // 🔧 CLEANUP ALL TEMP FILES ON DESTROY
+    cleanupAllTempFiles();
+    
+    if (progressDialog != null && progressDialog.isShowing()) {
+        progressDialog.dismiss();
+    }
+    
+    if (executor != null) {
+        executor.shutdownNow();
+    }
+}
+
+private void cleanupAllTempFiles() {
+    try {
+        File appDir = getExternalFilesDir(null);
+        if (appDir != null && appDir.exists()) {
+            File[] files = appDir.listFiles((dir, name) -> 
+                name.startsWith("temp_") || 
+                name.startsWith("preview_") || 
+                name.startsWith("rotate_preview_")
+            );
+            
+            if (files != null) {
+                for (File file : files) {
+                    if (file.delete()) {
+                        Log.d(TAG, "Cleaned up temp file: " + file.getName());
+                    }
+                }
+            }
+        }
+    } catch (Exception e) {
+        Log.w(TAG, "Error cleaning temp files: " + e.getMessage());
+    }
+}
+
+@Override
+public void onBackPressed() {
+    // 🔧 CANCEL ANY ONGOING FFMPEG OPERATIONS
+    if (isProcessing) {
+        FFmpegKit.cancel();
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
+        }
+        isProcessing = false;
+    }
+    
+    super.onBackPressed();
+}
+
+
+
+
+
+
