@@ -108,7 +108,7 @@
             android:fontFamily="sans-serif-medium"
             android:elevation="4dp" />
 
-        <!-- ✅ NEW: Filter Description (Added for Java compatibility) -->
+        <!-- ✅ Filter Description (Added for Java compatibility) -->
         <TextView
             android:id="@+id/tvFilterDescription"
             android:layout_width="match_parent"
@@ -120,12 +120,12 @@
             android:gravity="center"
             android:fontFamily="sans-serif" />
 
-        <!-- ✅ NEW: Filter Status (Added for Java compatibility) -->
+        <!-- ✅ Filter Status (REQUIRED ID - Fixed) -->
         <TextView
             android:id="@+id/tvFilterStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Filter: Original ready to apply"
+            android:text="Selected Filter: Original"
             android:textColor="#B0BEC5"
             android:textSize="13sp"
             android:layout_marginBottom="15dp"
@@ -159,12 +159,13 @@
                 android:layout_marginBottom="20dp"
                 android:fontFamily="sans-serif-medium" />
 
-            <!-- Filter Grid Container -->
+            <!-- ✅ Filter Buttons Container (REQUIRED ID - Fixed) -->
             <LinearLayout
-                android:id="@+id/filterContainer"
+                android:id="@+id/filterButtonsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:padding="8dp">
                 <!-- 19 Filter buttons will be added programmatically -->
             </LinearLayout>
 
@@ -214,7 +215,7 @@
             android:layout_width="0dp"
             android:layout_height="60dp"
             android:layout_weight="1"
-            android:layout_marginRight="15dp"
+            android:layout_marginRight="10dp"
             android:background="@drawable/premium_reset_button"
             android:text="RESET"
             android:textColor="#FFFFFF"
@@ -223,7 +224,7 @@
             android:elevation="4dp"
             android:fontFamily="sans-serif-medium" />
 
-        <!-- ✅ NEW: Preview Button (Added for Java compatibility) -->
+        <!-- ✅ Preview Button (Added as requested) -->
         <Button
             android:id="@+id/btnPreview"
             android:layout_width="0dp"
@@ -244,7 +245,7 @@
             android:layout_width="0dp"
             android:layout_height="60dp"
             android:layout_weight="2"
-            android:layout_marginLeft="15dp"
+            android:layout_marginLeft="10dp"
             android:background="@drawable/premium_apply_button"
             android:text="APPLY FILTER"
             android:textColor="#FFFFFF"
