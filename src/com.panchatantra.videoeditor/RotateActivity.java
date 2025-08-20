@@ -13,13 +13,10 @@ import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.Toast;
-import android.widget.VideoView;
 
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.ReturnCode;
@@ -368,17 +365,18 @@ public class RotateActivity extends BaseEditActivity {
         return Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), matrix, true);
     }
 
-    // 🔧 FIXED: Apply changes with proper result handling
+    // 🔧 FIXED: Apply changes with proper error handling and result passing
     @Override
     protected void applyChanges() {
         if (isProcessing) {
-            showToast("Processing in progress...");
+            showToast("Processing in progress... Please wait");
             return;
         }
 
+        // Check if any changes need to be applied
         if (rotation == 0 && !isFlippedHorizontal && !isFlippedVertical) {
-            Log.d(TAG, "No changes to apply, returning current video");
-            returnToMainActivityWithResult(videoPath, RESULT_CANCELED);
+            Log.d(TAG, "No changes detected, returning original video");
+            returnResult(videoPath);
             return;
         }
 
@@ -394,7 +392,7 @@ public class RotateActivity extends BaseEditActivity {
 
         executor.execute(() -> {
             String outputPath = generateOutputPath("rotated");
-            Log.d(TAG, "🎯 Output path: " + outputPath);
+            Log.d(TAG, "🎯 Processing rotation - Output: " + outputPath);
             
             try {
                 // Prepare input path
@@ -404,10 +402,10 @@ public class RotateActivity extends BaseEditActivity {
                     if (inputPath == null) {
                         throw new Exception("Failed to prepare video for processing");
                     }
-                    Log.d(TAG, "📁 Copied content URI to: " + inputPath);
+                    Log.d(TAG, "📁 Copied content URI to temp file: " + inputPath);
                 }
                 
-                // 🔧 CREATE FINAL COPIES for lambda usage - THIS FIXES THE ERROR
+                // 🔧 CREATE FINAL COPIES for lambda usage
                 final String finalInputPath = inputPath;
                 final String finalOutputPath = outputPath;
                 final String finalVideoPath = videoPath;
@@ -415,7 +413,7 @@ public class RotateActivity extends BaseEditActivity {
                 // Build FFmpeg filter command
                 StringBuilder filterCommand = new StringBuilder();
                 
-                // Add rotation filter
+                // Add rotation filter (using transpose for standard rotations)
                 if (rotation == 90) {
                     filterCommand.append("transpose=1"); // 90° clockwise
                 } else if (rotation == 180) {
@@ -423,7 +421,7 @@ public class RotateActivity extends BaseEditActivity {
                 } else if (rotation == 270 || rotation == -90) {
                     filterCommand.append("transpose=2"); // 90° counter-clockwise  
                 } else if (rotation != 0) {
-                    // For arbitrary angles
+                    // For arbitrary angles, use rotate filter
                     double radians = Math.toRadians(rotation);
                     filterCommand.append(String.format("rotate=%.6f:fillcolor=black", radians));
                 }
@@ -442,14 +440,22 @@ public class RotateActivity extends BaseEditActivity {
                 
                 // Build complete FFmpeg command
                 String ffmpegCmd = String.format(
-                    "-y -i \"%s\" -vf %s -c:v libx264 -preset fast -crf 23 -c:a copy \"%s\"",
+                    "-y -i \"%s\" -vf \"%s\" -c:v libx264 -preset fast -crf 23 -c:a copy \"%s\"",
                     finalInputPath, filterCommand.toString(), finalOutputPath
                 );
                 
-                Log.d(TAG, "🚀 FFmpeg command: " + ffmpegCmd);
+                Log.d(TAG, "🚀 Executing FFmpeg: " + ffmpegCmd);
                 
-                // Execute FFmpeg command synchronously
+                // Execute FFmpeg command
                 FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                    int returnCode = session.getReturnCode().getValue();
+                    String failStackTrace = session.getFailStackTrace();
+                    
+                    Log.d(TAG, "🔍 FFmpeg completed with return code: " + returnCode);
+                    if (failStackTrace != null && !failStackTrace.isEmpty()) {
+                        Log.e(TAG, "❌ FFmpeg error details: " + failStackTrace);
+                    }
+                    
                     uiHandler.post(() -> {
                         try {
                             progressDialog.dismiss();
@@ -460,23 +466,34 @@ public class RotateActivity extends BaseEditActivity {
                             if (ReturnCode.isSuccess(session.getReturnCode())) {
                                 File outputFile = new File(finalOutputPath);
                                 if (outputFile.exists() && outputFile.length() > 0) {
-                                    Log.d(TAG, "✅ Rotation applied successfully! Size: " + outputFile.length());
+                                    Log.d(TAG, "✅ Rotation applied successfully! File size: " + outputFile.length());
                                     showToast("Rotation applied successfully!");
                                     
-                                    // 🔧 FIXED: Return the rotated video path with RESULT_OK
-                                    returnToMainActivityWithResult(finalOutputPath, RESULT_OK);
+                                    // 🔧 FIXED: Return result with proper intent
+                                    Intent resultIntent = new Intent();
+                                    resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalOutputPath);
+                                    setResult(RESULT_OK, resultIntent);
+                                    finish();
                                 } else {
                                     Log.e(TAG, "❌ Output file not created or empty");
                                     showToast("Processing failed - output file issue");
-                                    returnToMainActivityWithResult(finalVideoPath, RESULT_CANCELED);
+                                    
+                                    Intent resultIntent = new Intent();
+                                    resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalVideoPath);
+                                    setResult(RESULT_CANCELED, resultIntent);
+                                    finish();
                                 }
                             } else {
-                                Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
-                                showToast("Failed to apply rotation");
-                                returnToMainActivityWithResult(finalVideoPath, RESULT_CANCELED);
+                                Log.e(TAG, "❌ FFmpeg processing failed with code: " + returnCode);
+                                showToast("Failed to apply rotation - FFmpeg error");
+                                
+                                Intent resultIntent = new Intent();
+                                resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalVideoPath);
+                                setResult(RESULT_CANCELED, resultIntent);
+                                finish();
                             }
                             
-                            // 🔧 FIXED: Cleanup temp input file using final variable
+                            // 🔧 Cleanup temp input file
                             if (!finalInputPath.equals(finalVideoPath)) {
                                 try {
                                     new File(finalInputPath).delete();
@@ -487,39 +504,33 @@ public class RotateActivity extends BaseEditActivity {
                             }
                             
                         } catch (Exception e) {
-                            Log.e(TAG, "Error in FFmpeg callback: " + e.getMessage(), e);
+                            Log.e(TAG, "Error in FFmpeg result callback: " + e.getMessage(), e);
                             showToast("Processing error occurred");
-                            returnToMainActivityWithResult(finalVideoPath, RESULT_CANCELED);
+                            
+                            Intent resultIntent = new Intent();
+                            resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalVideoPath);
+                            setResult(RESULT_CANCELED, resultIntent);
+                            finish();
                         }
                     });
                 });
                 
             } catch (Exception e) {
+                Log.e(TAG, "❌ Exception during rotation processing: " + e.getMessage(), e);
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
                     btnApply.setText("APPLY ROTATION");
-                    Log.e(TAG, "❌ Exception during processing: " + e.getMessage(), e);
                     showToast("Error: " + e.getMessage());
-                    returnToMainActivityWithResult(videoPath, RESULT_CANCELED);
+                    
+                    Intent resultIntent = new Intent();
+                    resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
+                    setResult(RESULT_CANCELED, resultIntent);
+                    finish();
                 });
             }
         });
-    }
-
-    // 🔧 FIXED: Proper result handling method
-    private void returnToMainActivityWithResult(String videoPath, int resultCode) {
-        Log.d(TAG, "🔄 Returning to MainActivity with result - Path: " + videoPath + ", ResultCode: " + resultCode);
-        
-        Intent resultIntent = new Intent();
-        if (videoPath != null) {
-            resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
-            Log.d(TAG, "✅ Added video path to result intent: " + videoPath);
-        }
-        
-        setResult(resultCode, resultIntent);
-        finish();
     }
 
     private void setButtonsEnabled(boolean enabled) {
