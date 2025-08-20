@@ -5,7 +5,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#000000">
+    android:background="#000000"
+    tools:context=".fragments.CropActivity">
 
     <!-- Top Bar -->
     <LinearLayout
@@ -23,7 +24,8 @@
             android:layout_height="40dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_arrow_back"
-            android:tint="#FFFFFF" />
+            android:tint="#FFFFFF"
+            android:contentDescription="Go back" />
 
         <TextView
             android:layout_width="0dp"
@@ -55,7 +57,12 @@
         android:background="@drawable/video_container_bg"
         android:elevation="2dp">
 
-        <!-- ExoPlayer PlayerView will be added programmatically here -->
+        <!-- VideoView - This will be used by BaseEditActivity -->
+        <VideoView
+            android:id="@+id/videoView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_centerInParent="true" />
         
         <!-- Play/Pause Button Overlay -->
         <ImageButton
@@ -67,7 +74,8 @@
             android:src="@drawable/ic_play_arrow"
             android:tint="#FFFFFF"
             android:elevation="5dp"
-            android:alpha="0.8" />
+            android:alpha="0.8"
+            android:contentDescription="Play/Pause video" />
 
         <!-- Crop overlay will be added programmatically -->
         

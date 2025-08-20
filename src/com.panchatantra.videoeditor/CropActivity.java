@@ -24,15 +24,6 @@ import android.animation.ValueAnimator;
 
 import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.ReturnCode;
-// Media3 के सही imports ✅
-import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.common.MediaItem;
-import androidx.media3.ui.PlayerView;
-import androidx.media3.ui.AspectRatioFrameLayout;
-import androidx.media3.common.Player;
-import androidx.media3.common.util.UnstableApi;
-
-
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
@@ -43,9 +34,7 @@ import java.util.concurrent.Executors;
 public class CropActivity extends BaseEditActivity {
     private static final String TAG = "CropActivity";
     
-    // UI Components - Updated with ExoPlayer
-    private PlayerView playerView;
-    private ExoPlayer exoPlayer;
+    // UI Components
     private SeekBar cropTopSeekBar, cropBottomSeekBar, cropLeftSeekBar, cropRightSeekBar;
     private TextView tvCropInfo, tvAspectRatio, tvResolution;
     private Button btnApply, btnReset, btnPresetSquare, btnPreset169, btnPreset43, btnPresetPortrait;
@@ -54,6 +43,12 @@ public class CropActivity extends BaseEditActivity {
     private View cropOverlay;
     private Switch switchPreview;
     
+    // 🔧 NEW: Processing variables like FlipActivity
+    private boolean isProcessing = false;
+    private ProgressDialog progressDialog;
+    private String previewPath;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    
     // Crop values
     private int cropTop = 0, cropBottom = 0, cropLeft = 0, cropRight = 0;
     private int originalWidth = 1920, originalHeight = 1080; // Default values
@@ -61,12 +56,7 @@ public class CropActivity extends BaseEditActivity {
     
     // Processing and preview
     private Handler previewHandler;
-    private ProgressDialog progressDialog;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private boolean isRealTimePreview = true;
-    private boolean isProcessing = false;
-    private String previewPath;
-    private String tempInputPath;
     
     // Preset ratios
     private static final float RATIO_SQUARE = 1.0f;
@@ -81,15 +71,25 @@ public class CropActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
+        Log.d(TAG, "Initializing CropActivity with video: " + videoPath);
+        
         initCropControls();
         initPresetButtons();
-        initExoPlayer();
         setupSeekBars();
         updateCropInfo();
         
         previewHandler = new Handler(Looper.getMainLooper());
         
-        // Get video dimensions after ExoPlayer is ready
+        // 🔧 VALIDATION: Check if all required views are found
+        if (cropTopSeekBar == null || cropBottomSeekBar == null || cropLeftSeekBar == null || 
+            cropRightSeekBar == null || btnApply == null || btnReset == null || tvCropInfo == null) {
+            Log.e(TAG, "Required views not found in layout");
+            showToast("Error: Invalid layout configuration");
+            finish();
+            return;
+        }
+        
+        // Get video dimensions after video is ready
         setupVideoDimensionDetection();
     }
 
@@ -104,13 +104,18 @@ public class CropActivity extends BaseEditActivity {
         btnApply = findViewById(R.id.btnApply);
         btnReset = findViewById(R.id.btnReset);
         switchPreview = findViewById(R.id.switchPreview);
+        videoContainer = findViewById(R.id.videoPlayerContainer);
         
         // Set initial switch state
-        switchPreview.setChecked(true);
-        switchPreview.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            isRealTimePreview = isChecked;
-            showToast(isChecked ? "Real-time preview enabled" : "Real-time preview disabled");
-        });
+        if (switchPreview != null) {
+            switchPreview.setChecked(true);
+            switchPreview.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (!isProcessing) {
+                    isRealTimePreview = isChecked;
+                    showToast(isChecked ? "Real-time preview enabled" : "Real-time preview disabled");
+                }
+            });
+        }
     }
 
     private void initPresetButtons() {
@@ -121,99 +126,27 @@ public class CropActivity extends BaseEditActivity {
         btnPresetPortrait = findViewById(R.id.btnPresetPortrait);
     }
 
-    private void initExoPlayer() {
-        // Replace VideoView with ExoPlayer
-        videoContainer = findViewById(R.id.videoPlayerContainer);
-        
-        // Remove existing VideoView if present
-        if (videoView != null) {
-            ((ViewGroup) videoView.getParent()).removeView(videoView);
-        }
-        
-        // Create PlayerView for ExoPlayer
-        playerView = new PlayerView(this);
-        playerView.setId(R.id.videoView); // Keep same ID for compatibility
-        
-        // Set layout params to center the video
-        RelativeLayout.LayoutParams playerParams = new RelativeLayout.LayoutParams(
-            RelativeLayout.LayoutParams.MATCH_PARENT,
-            RelativeLayout.LayoutParams.MATCH_PARENT
-        );
-        playerParams.addRule(RelativeLayout.CENTER_IN_PARENT);
-        playerView.setLayoutParams(playerParams);
-        
-        // Configure player view settings
-        playerView.setUseController(true);
-        playerView.setControllerAutoShow(false);
-        playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
-        
-        // Add to container
-        videoContainer.addView(playerView, 0);
-        
-        // Initialize ExoPlayer
-        exoPlayer = new ExoPlayer.Builder(this).build();
-        playerView.setPlayer(exoPlayer);
-        
-        // Set up player listener
-        exoPlayer.addListener(new Player.Listener() {
-            @Override
-            public void onPlaybackStateChanged(int playbackState) {
-                if (playbackState == Player.STATE_READY) {
-                    isVideoReady = true;
-                    onVideoPrepared();
-                    Log.d(TAG, "ExoPlayer ready");
-                }
-            }
-        });
-        
-        // Load video
-        loadVideoInExoPlayer();
-    }
-
-    private void loadVideoInExoPlayer() {
-        if (videoPath != null) {
-            Uri videoUri;
-            if (videoPath.startsWith("content://")) {
-                videoUri = Uri.parse(videoPath);
-            } else {
-                videoUri = Uri.fromFile(new File(videoPath));
-            }
-            
-            MediaItem mediaItem = MediaItem.fromUri(videoUri);
-            exoPlayer.setMediaItem(mediaItem);
-            exoPlayer.prepare();
-            exoPlayer.setPlayWhenReady(true);
-            exoPlayer.setRepeatMode(Player.REPEAT_MODE_ALL);
-            
-            Log.d(TAG, "Video loaded in ExoPlayer: " + videoPath);
-        }
-    }
-
     private void setupVideoDimensionDetection() {
-        // Use a runnable to detect video dimensions after ExoPlayer is ready
+        // Use a runnable to detect video dimensions after video is ready
         previewHandler.postDelayed(() -> {
             try {
-                if (exoPlayer != null && exoPlayer.getVideoFormat() != null) {
-                    originalWidth = exoPlayer.getVideoFormat().width;
-                    originalHeight = exoPlayer.getVideoFormat().height;
+                // Try to get dimensions from MediaMetadataRetriever
+                android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+                if (videoPath.startsWith("content://")) {
+                    retriever.setDataSource(this, Uri.parse(videoPath));
                 } else {
-                    // Fallback: Try to get dimensions from MediaMetadataRetriever
-                    android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
-                    if (videoPath.startsWith("content://")) {
-                        retriever.setDataSource(this, Uri.parse(videoPath));
-                    } else {
-                        retriever.setDataSource(videoPath);
-                    }
-                    
-                    String width = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
-                    String height = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
-                    
-                    if (width != null && height != null) {
-                        originalWidth = Integer.parseInt(width);
-                        originalHeight = Integer.parseInt(height);
-                    }
-                    retriever.release();
+                    String filePath = videoPath.startsWith("file://") ? videoPath.substring(7) : videoPath;
+                    retriever.setDataSource(filePath);
                 }
+                
+                String width = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+                String height = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+                
+                if (width != null && height != null) {
+                    originalWidth = Integer.parseInt(width);
+                    originalHeight = Integer.parseInt(height);
+                }
+                retriever.release();
                 
                 Log.d(TAG, "Video dimensions: " + originalWidth + "x" + originalHeight);
                 updateResolutionInfo();
@@ -224,37 +157,63 @@ public class CropActivity extends BaseEditActivity {
                 // Use default dimensions
                 originalWidth = 1920;
                 originalHeight = 1080;
+                updateResolutionInfo();
+                setupCropOverlay();
             }
         }, 1000);
     }
 
     @Override
     protected void setupSpecificListeners() {
+        // 🔧 FIXED: Add processing state checks like FlipActivity
         btnApply.setOnClickListener(v -> {
             if (!isProcessing && validateCropValues()) {
                 applyChanges();
             }
         });
         
-        btnReset.setOnClickListener(v -> resetCrop());
+        btnReset.setOnClickListener(v -> {
+            if (!isProcessing) {
+                resetCrop();
+            }
+        });
         
         // Preset buttons with animations
-        btnPresetSquare.setOnClickListener(v -> {
-            animateButtonPress(v);
-            applyPresetRatio(RATIO_SQUARE, "Square (1:1)");
-        });
-        btnPreset169.setOnClickListener(v -> {
-            animateButtonPress(v);
-            applyPresetRatio(RATIO_16_9, "Wide (16:9)");
-        });
-        btnPreset43.setOnClickListener(v -> {
-            animateButtonPress(v);
-            applyPresetRatio(RATIO_4_3, "Standard (4:3)");
-        });
-        btnPresetPortrait.setOnClickListener(v -> {
-            animateButtonPress(v);
-            applyPresetRatio(RATIO_PORTRAIT, "Portrait (9:16)");
-        });
+        if (btnPresetSquare != null) {
+            btnPresetSquare.setOnClickListener(v -> {
+                if (!isProcessing) {
+                    animateButtonPress(v);
+                    applyPresetRatio(RATIO_SQUARE, "Square (1:1)");
+                }
+            });
+        }
+        
+        if (btnPreset169 != null) {
+            btnPreset169.setOnClickListener(v -> {
+                if (!isProcessing) {
+                    animateButtonPress(v);
+                    applyPresetRatio(RATIO_16_9, "Wide (16:9)");
+                }
+            });
+        }
+        
+        if (btnPreset43 != null) {
+            btnPreset43.setOnClickListener(v -> {
+                if (!isProcessing) {
+                    animateButtonPress(v);
+                    applyPresetRatio(RATIO_4_3, "Standard (4:3)");
+                }
+            });
+        }
+        
+        if (btnPresetPortrait != null) {
+            btnPresetPortrait.setOnClickListener(v -> {
+                if (!isProcessing) {
+                    animateButtonPress(v);
+                    applyPresetRatio(RATIO_PORTRAIT, "Portrait (9:16)");
+                }
+            });
+        }
     }
 
     private void animateButtonPress(View button) {
@@ -282,7 +241,7 @@ public class CropActivity extends BaseEditActivity {
         SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) {
+                if (fromUser && !isProcessing) {
                     updateCropValues();
                     updateCropInfo();
                     updateResolutionInfo();
@@ -297,14 +256,18 @@ public class CropActivity extends BaseEditActivity {
             
             @Override
             public void onStartTrackingTouch(SeekBar seekBar) {
-                animateSeekBar(seekBar, true);
+                if (!isProcessing) {
+                    animateSeekBar(seekBar, true);
+                }
             }
             
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                animateSeekBar(seekBar, false);
-                if (isRealTimePreview) {
-                    applyRealTimePreview();
+                if (!isProcessing) {
+                    animateSeekBar(seekBar, false);
+                    if (isRealTimePreview) {
+                        applyRealTimePreview();
+                    }
                 }
             }
         };
@@ -316,15 +279,19 @@ public class CropActivity extends BaseEditActivity {
     }
 
     private void schedulePreview() {
-        previewHandler.removeCallbacksAndMessages(null);
-        previewHandler.postDelayed(() -> {
-            if (isRealTimePreview && !isProcessing) {
-                generateQuickPreview();
-            }
-        }, 300);
+        if (previewHandler != null && !isProcessing) {
+            previewHandler.removeCallbacksAndMessages(null);
+            previewHandler.postDelayed(() -> {
+                if (isRealTimePreview && !isProcessing) {
+                    generateQuickPreview();
+                }
+            }, 500);
+        }
     }
 
     private void setupCropOverlay() {
+        if (videoContainer == null) return;
+        
         if (cropOverlay != null) {
             videoContainer.removeView(cropOverlay);
         }
@@ -390,28 +357,30 @@ public class CropActivity extends BaseEditActivity {
         int cropWidth = cropRect.width();
         int cropHeight = cropRect.height();
         
-        // Vertical grid lines
-        canvas.drawLine(cropRect.left + cropWidth / 3, cropRect.top, 
-                       cropRect.left + cropWidth / 3, cropRect.bottom, gridPaint);
-        canvas.drawLine(cropRect.left + 2 * cropWidth / 3, cropRect.top, 
-                       cropRect.left + 2 * cropWidth / 3, cropRect.bottom, gridPaint);
-        
-        // Horizontal grid lines
-        canvas.drawLine(cropRect.left, cropRect.top + cropHeight / 3, 
-                       cropRect.right, cropRect.top + cropHeight / 3, gridPaint);
-        canvas.drawLine(cropRect.left, cropRect.top + 2 * cropHeight / 3, 
-                       cropRect.right, cropRect.top + 2 * cropHeight / 3, gridPaint);
-        
-        // Draw corner handles
-        int handleSize = 20;
-        canvas.drawRect(cropRect.left - handleSize/2, cropRect.top - handleSize/2,
-                       cropRect.left + handleSize/2, cropRect.top + handleSize/2, cornerPaint);
-        canvas.drawRect(cropRect.right - handleSize/2, cropRect.top - handleSize/2,
-                       cropRect.right + handleSize/2, cropRect.top + handleSize/2, cornerPaint);
-        canvas.drawRect(cropRect.left - handleSize/2, cropRect.bottom - handleSize/2,
-                       cropRect.left + handleSize/2, cropRect.bottom + handleSize/2, cornerPaint);
-        canvas.drawRect(cropRect.right - handleSize/2, cropRect.bottom - handleSize/2,
-                       cropRect.right + handleSize/2, cropRect.bottom + handleSize/2, cornerPaint);
+        if (cropWidth > 0 && cropHeight > 0) {
+            // Vertical grid lines
+            canvas.drawLine(cropRect.left + cropWidth / 3, cropRect.top, 
+                           cropRect.left + cropWidth / 3, cropRect.bottom, gridPaint);
+            canvas.drawLine(cropRect.left + 2 * cropWidth / 3, cropRect.top, 
+                           cropRect.left + 2 * cropWidth / 3, cropRect.bottom, gridPaint);
+            
+            // Horizontal grid lines
+            canvas.drawLine(cropRect.left, cropRect.top + cropHeight / 3, 
+                           cropRect.right, cropRect.top + cropHeight / 3, gridPaint);
+            canvas.drawLine(cropRect.left, cropRect.top + 2 * cropHeight / 3, 
+                           cropRect.right, cropRect.top + 2 * cropHeight / 3, gridPaint);
+            
+            // Draw corner handles
+            int handleSize = 20;
+            canvas.drawRect(cropRect.left - handleSize/2, cropRect.top - handleSize/2,
+                           cropRect.left + handleSize/2, cropRect.top + handleSize/2, cornerPaint);
+            canvas.drawRect(cropRect.right - handleSize/2, cropRect.top - handleSize/2,
+                           cropRect.right + handleSize/2, cropRect.top + handleSize/2, cornerPaint);
+            canvas.drawRect(cropRect.left - handleSize/2, cropRect.bottom - handleSize/2,
+                           cropRect.left + handleSize/2, cropRect.bottom + handleSize/2, cornerPaint);
+            canvas.drawRect(cropRect.right - handleSize/2, cropRect.bottom - handleSize/2,
+                           cropRect.right + handleSize/2, cropRect.bottom + handleSize/2, cornerPaint);
+        }
     }
 
     private void updateCropValues() {
@@ -424,23 +393,29 @@ public class CropActivity extends BaseEditActivity {
     private void updateCropInfo() {
         String info = String.format("Crop: T:%d%% B:%d%% L:%d%% R:%d%%", 
             cropTop, cropBottom, cropLeft, cropRight);
-        tvCropInfo.setText(info);
+        if (tvCropInfo != null) {
+            tvCropInfo.setText(info);
+        }
         
         // Calculate and display aspect ratio
         if (originalWidth > 0 && originalHeight > 0) {
             croppedWidth = originalWidth - (originalWidth * (cropLeft + cropRight) / 100);
             croppedHeight = originalHeight - (originalHeight * (cropTop + cropBottom) / 100);
             
-            float aspectRatio = (float) croppedWidth / croppedHeight;
-            String ratioText = String.format("Aspect Ratio: %.2f:1", aspectRatio);
-            
-            // Add ratio type indication
-            if (Math.abs(aspectRatio - 1.0f) < 0.1f) ratioText += " (Square)";
-            else if (Math.abs(aspectRatio - RATIO_16_9) < 0.1f) ratioText += " (16:9)";
-            else if (Math.abs(aspectRatio - RATIO_4_3) < 0.1f) ratioText += " (4:3)";
-            else if (Math.abs(aspectRatio - RATIO_PORTRAIT) < 0.1f) ratioText += " (9:16)";
-            
-            tvAspectRatio.setText(ratioText);
+            if (croppedWidth > 0 && croppedHeight > 0) {
+                float aspectRatio = (float) croppedWidth / croppedHeight;
+                String ratioText = String.format("Aspect Ratio: %.2f:1", aspectRatio);
+                
+                // Add ratio type indication
+                if (Math.abs(aspectRatio - 1.0f) < 0.1f) ratioText += " (Square)";
+                else if (Math.abs(aspectRatio - RATIO_16_9) < 0.1f) ratioText += " (16:9)";
+                else if (Math.abs(aspectRatio - RATIO_4_3) < 0.1f) ratioText += " (4:3)";
+                else if (Math.abs(aspectRatio - RATIO_PORTRAIT) < 0.1f) ratioText += " (9:16)";
+                
+                if (tvAspectRatio != null) {
+                    tvAspectRatio.setText(ratioText);
+                }
+            }
         }
     }
 
@@ -449,7 +424,9 @@ public class CropActivity extends BaseEditActivity {
             float reductionPercent = 100f - (float)(croppedWidth * croppedHeight) / (originalWidth * originalHeight) * 100f;
             String resolution = String.format("Resolution: %dx%d → %dx%d (%.1f%% smaller)", 
                 originalWidth, originalHeight, croppedWidth, croppedHeight, reductionPercent);
-            tvResolution.setText(resolution);
+            if (tvResolution != null) {
+                tvResolution.setText(resolution);
+            }
         }
     }
 
@@ -512,7 +489,7 @@ public class CropActivity extends BaseEditActivity {
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
-                if (isRealTimePreview) {
+                if (isRealTimePreview && !isProcessing) {
                     applyRealTimePreview();
                 }
                 showToast("Applied " + ratioName + " ratio");
@@ -576,10 +553,12 @@ public class CropActivity extends BaseEditActivity {
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(android.animation.Animator animation) {
-                // Load original video back
-                if (exoPlayer != null) {
-                    loadVideoInExoPlayer();
-                }
+                // Reset to original video
+                videoView.stopPlayback();
+                videoView.setVideoPath(videoPath);
+                videoView.start();
+                isPlaying = true;
+                btnPlayPause.setImageResource(R.drawable.ic_pause);
                 showToast("Crop values reset to original");
             }
         });
@@ -588,7 +567,7 @@ public class CropActivity extends BaseEditActivity {
     }
 
     private void generateQuickPreview() {
-        if (isProcessing || cropTop == 0 && cropBottom == 0 && cropLeft == 0 && cropRight == 0) {
+        if (isProcessing || (cropTop == 0 && cropBottom == 0 && cropLeft == 0 && cropRight == 0)) {
             return;
         }
         
@@ -598,16 +577,25 @@ public class CropActivity extends BaseEditActivity {
             (float)(croppedWidth * croppedHeight) / (originalWidth * originalHeight) * 100);
         
         // Show preview info briefly
-        Toast.makeText(this, previewText, Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "👁️ " + previewText, Toast.LENGTH_SHORT).show();
     }
 
+    // 🔧 NEW: Real-time preview like FlipActivity
     @Override
     protected void applyRealTimePreview() {
-        if (isProcessing || !isVideoReady) return;
+        if (isProcessing || !isVideoReady) {
+            showToast("Video not ready for preview");
+            return;
+        }
         
         // Check if any changes exist
         if (cropTop == 0 && cropBottom == 0 && cropLeft == 0 && cropRight == 0) {
-            loadVideoInExoPlayer(); // Load original
+            videoView.stopPlayback();
+            videoView.setVideoPath(videoPath);
+            videoView.start();
+            isPlaying = true;
+            btnPlayPause.setImageResource(R.drawable.ic_pause);
+            showToast("Preview: No crop applied");
             return;
         }
 
@@ -628,7 +616,6 @@ public class CropActivity extends BaseEditActivity {
             }
         }
 
-        tempInputPath = inputPath;
         final String finalInputPath = inputPath;
         final String finalPreviewPath = previewPath;
 
@@ -638,8 +625,12 @@ public class CropActivity extends BaseEditActivity {
         int actualCroppedWidth = originalWidth - (originalWidth * (cropLeft + cropRight) / 100);
         int actualCroppedHeight = originalHeight - (originalHeight * (cropTop + cropBottom) / 100);
 
-        // FFmpeg crop command: crop=w:h:x:y
-        String ffmpegCmd = String.format("-y -i %s -vf crop=%d:%d:%d:%d -t 5 -c:a copy %s",
+        // Ensure dimensions are even (required for some codecs)
+        actualCroppedWidth = actualCroppedWidth % 2 == 0 ? actualCroppedWidth : actualCroppedWidth - 1;
+        actualCroppedHeight = actualCroppedHeight % 2 == 0 ? actualCroppedHeight : actualCroppedHeight - 1;
+
+        // 🔧 OFFICIAL FFMPEG-KIT COMMAND FORMAT (No quotes around paths)
+        String ffmpegCmd = String.format("-y -i %s -vf crop=%d:%d:%d:%d -t 3 -c:a copy %s",
                 finalInputPath, 
                 actualCroppedWidth, actualCroppedHeight,
                 actualCropLeft, actualCropTop,
@@ -650,45 +641,50 @@ public class CropActivity extends BaseEditActivity {
         isProcessing = true;
         setButtonsEnabled(false);
 
-        executor.execute(() -> {
-            FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                uiHandler.post(() -> {
-                    isProcessing = false;
-                    setButtonsEnabled(true);
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Generating crop preview...");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
 
-                    if (ReturnCode.isSuccess(session.getReturnCode())) {
-                        File previewFile = new File(finalPreviewPath);
-                        if (previewFile.exists() && previewFile.length() > 0) {
-                            Log.d(TAG, "✅ Preview generated successfully");
-                            
-                            // Load preview in ExoPlayer
-                            Uri previewUri = Uri.fromFile(previewFile);
-                            MediaItem previewItem = MediaItem.fromUri(previewUri);
-                            exoPlayer.setMediaItem(previewItem);
-                            exoPlayer.prepare();
-                            exoPlayer.setPlayWhenReady(true);
-                            
-                            showToast("Preview updated");
-                        } else {
-                            Log.e(TAG, "❌ Preview file not created properly");
-                        }
+        // 🔧 OFFICIAL FFMPEG-KIT ASYNC EXECUTION
+        FFmpegKit.executeAsync(ffmpegCmd, session -> {
+            uiHandler.post(() -> {
+                progressDialog.dismiss();
+                isProcessing = false;
+                setButtonsEnabled(true);
+                
+                if (ReturnCode.isSuccess(session.getReturnCode())) {
+                    File previewFile = new File(finalPreviewPath);
+                    if (previewFile.exists() && previewFile.length() > 0) {
+                        Log.d(TAG, "✅ Preview generated successfully");
+                        videoView.stopPlayback();
+                        videoView.setVideoPath(finalPreviewPath);
+                        videoView.start();
+                        isPlaying = true;
+                        btnPlayPause.setImageResource(R.drawable.ic_pause);
+                        showToast("Preview: Crop applied");
                     } else {
-                        Log.e(TAG, "❌ FFmpeg preview failed: " + session.getFailStackTrace());
+                        Log.e(TAG, "❌ Preview file not created properly");
+                        showToast("Preview file creation failed");
                     }
-
-                    // Cleanup temp input file
-                    if (!finalInputPath.equals(videoPath)) {
-                        new File(finalInputPath).delete();
-                    }
-                });
+                } else {
+                    Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
+                    showToast("Preview generation failed");
+                }
+                
+                // Cleanup
+                if (!finalInputPath.equals(videoPath)) {
+                    new File(finalInputPath).delete();
+                }
             });
         });
     }
 
+    // 🔧 COMPLETELY REWRITTEN: Real FFmpeg processing like FlipActivity
     @Override
     protected void applyChanges() {
         if (isProcessing) {
-            showToast("Processing already in progress...");
+            showToast("Please wait, processing in progress...");
             return;
         }
         
@@ -696,31 +692,30 @@ public class CropActivity extends BaseEditActivity {
         
         // Check if no changes to apply
         if (cropTop == 0 && cropBottom == 0 && cropLeft == 0 && cropRight == 0) {
-            Log.d(TAG, "No changes to apply, returning original video");
+            Log.d(TAG, "No crop changes selected, returning current video");
             returnResult(videoPath);
             return;
         }
         
         isProcessing = true;
         setButtonsEnabled(false);
-        btnApply.setText("PROCESSING...");
         
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Applying crop transformation...\nThis may take a few moments.");
+        progressDialog.setMessage("Applying crop transformation...");
         progressDialog.setCancelable(false);
         progressDialog.show();
 
         executor.execute(() -> {
             try {
                 String outputPath = generateOutputPath("cropped");
-                String inputPath = videoPath;
+                String tempInputPath = videoPath;
                 
                 if (videoPath.startsWith("content://")) {
-                    inputPath = copyVideoToInternalStorage(videoPath);
-                    if (inputPath == null) throw new Exception("Failed to prepare video for processing");
+                    tempInputPath = copyVideoToInternalStorage(videoPath);
+                    if (tempInputPath == null) throw new Exception("Failed to prepare video");
                 }
 
-                final String finalInputPath = inputPath;
+                final String finalTempInputPath = tempInputPath;
                 final String finalOutputPath = outputPath;
 
                 // Calculate actual pixel values for FFmpeg
@@ -733,9 +728,9 @@ public class CropActivity extends BaseEditActivity {
                 actualCroppedWidth = actualCroppedWidth % 2 == 0 ? actualCroppedWidth : actualCroppedWidth - 1;
                 actualCroppedHeight = actualCroppedHeight % 2 == 0 ? actualCroppedHeight : actualCroppedHeight - 1;
 
-                // FFmpeg crop command: crop=width:height:x:y
+                // 🔧 OFFICIAL COMMAND FORMAT
                 String ffmpegCmd = String.format("-y -i %s -vf crop=%d:%d:%d:%d -c:a copy %s",
-                        finalInputPath, 
+                        finalTempInputPath, 
                         actualCroppedWidth, actualCroppedHeight,
                         actualCropLeft, actualCropTop,
                         finalOutputPath);
@@ -749,7 +744,6 @@ public class CropActivity extends BaseEditActivity {
                         progressDialog.dismiss();
                         isProcessing = false;
                         setButtonsEnabled(true);
-                        btnApply.setText("APPLY CROP");
 
                         if (ReturnCode.isSuccess(session.getReturnCode())) {
                             File outputFile = new File(finalOutputPath);
@@ -759,19 +753,20 @@ public class CropActivity extends BaseEditActivity {
                                 returnResult(finalOutputPath);
                             } else {
                                 Log.e(TAG, "Output file creation failed");
-                                showToast("Processing failed - output file not created");
+                                showToast("Processing failed");
                                 returnResult(videoPath);
                             }
                         } else {
                             Log.e(TAG, "FFmpeg processing failed: " + session.getFailStackTrace());
-                            showToast("Failed to apply crop transformation");
+                            showToast("Failed to apply crop");
                             returnResult(videoPath);
                         }
 
-                        // Cleanup temp files
-                        if (!finalInputPath.equals(videoPath)) {
-                            new File(finalInputPath).delete();
+                        // Cleanup
+                        if (!finalTempInputPath.equals(videoPath)) {
+                            new File(finalTempInputPath).delete();
                         }
+                        
                         if (previewPath != null) {
                             new File(previewPath).delete();
                         }
@@ -783,52 +778,30 @@ public class CropActivity extends BaseEditActivity {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
-                    btnApply.setText("APPLY CROP");
-                    Log.e(TAG, "Error during crop processing: " + e.getMessage(), e);
                     showToast("Error: " + e.getMessage());
-                    returnResult(videoPath);
+                    Log.e(TAG, "Exception in applyChanges: " + e.getMessage(), e);
                 });
             }
         });
     }
 
+    // 🔧 NEW: Enable/disable buttons during processing
     private void setButtonsEnabled(boolean enabled) {
         btnApply.setEnabled(enabled);
         btnReset.setEnabled(enabled);
-        btnPresetSquare.setEnabled(enabled);
-        btnPreset169.setEnabled(enabled);
-        btnPreset43.setEnabled(enabled);
-        btnPresetPortrait.setEnabled(enabled);
         btnBack.setEnabled(enabled);
+        
+        if (btnPresetSquare != null) btnPresetSquare.setEnabled(enabled);
+        if (btnPreset169 != null) btnPreset169.setEnabled(enabled);
+        if (btnPreset43 != null) btnPreset43.setEnabled(enabled);
+        if (btnPresetPortrait != null) btnPresetPortrait.setEnabled(enabled);
         
         cropTopSeekBar.setEnabled(enabled);
         cropBottomSeekBar.setEnabled(enabled);
         cropLeftSeekBar.setEnabled(enabled);
         cropRightSeekBar.setEnabled(enabled);
-    }
-
-    @Override
-    protected void togglePlayPause() {
-        if (exoPlayer != null && isVideoReady) {
-            if (exoPlayer.isPlaying()) {
-                exoPlayer.pause();
-                isPlaying = false;
-            } else {
-                exoPlayer.play();
-                isPlaying = true;
-            }
-            btnPlayPause.setImageResource(isPlaying ? R.drawable.ic_pause : R.drawable.ic_play_arrow);
-        }
-    }
-
-    @Override
-    protected void onVideoPrepared() {
-        // Override from BaseEditActivity
-        Log.d(TAG, "Video prepared in CropActivity");
-        if (playerView != null) {
-            // Configure PlayerView for better display
-            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
-        }
+        
+        if (switchPreview != null) switchPreview.setEnabled(enabled);
     }
 
     @Override
@@ -837,78 +810,39 @@ public class CropActivity extends BaseEditActivity {
         if (previewHandler != null) {
             previewHandler.removeCallbacksAndMessages(null);
         }
-        if (exoPlayer != null) {
-            exoPlayer.pause();
-            isPlaying = false;
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (exoPlayer != null && !isPlaying && isVideoReady) {
-            // Auto-resume playback
-            previewHandler.postDelayed(() -> {
-                if (exoPlayer != null) {
-                    exoPlayer.play();
-                    isPlaying = true;
-                }
-            }, 100);
-        }
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         
-        // Cleanup handlers
-        if (previewHandler != null) {
-            previewHandler.removeCallbacksAndMessages(null);
-        }
-        
-        // Cleanup ExoPlayer
-        if (exoPlayer != null) {
-            exoPlayer.release();
-            exoPlayer = null;
-        }
-        
-        // Cleanup progress dialog
+        // Clean up progress dialog
         if (progressDialog != null && progressDialog.isShowing()) {
             progressDialog.dismiss();
         }
         
-        // Cleanup temp files
+        // Clean up preview file
         if (previewPath != null) {
-            try {
-                new File(previewPath).delete();
-            } catch (Exception e) {
-                Log.w(TAG, "Could not delete preview file: " + previewPath);
+            File previewFile = new File(previewPath);
+            if (previewFile.exists() && previewFile.delete()) {
+                Log.d(TAG, "Cleaned up preview file on destroy: " + previewPath);
             }
         }
         
-        if (tempInputPath != null && !tempInputPath.equals(videoPath)) {
-            try {
-                new File(tempInputPath).delete();
-            } catch (Exception e) {
-                Log.w(TAG, "Could not delete temp input file: " + tempInputPath);
-            }
+        // Clean up handlers
+        if (previewHandler != null) {
+            previewHandler.removeCallbacksAndMessages(null);
         }
         
         // Shutdown executor
         executor.shutdownNow();
         
-        Log.d(TAG, "CropActivity destroyed and resources cleaned up");
+        Log.d(TAG, "CropActivity destroyed");
     }
 
-    // Additional utility methods for better user experience
-    
-    private void showProcessingToast(String message) {
-        Toast.makeText(this, "🎬 " + message, Toast.LENGTH_SHORT).show();
-    }
-    
+    // 🔧 Enhanced toast messages
     @Override
     protected void showToast(String message) {
-        // Enhanced toast with emoji for better UX
         if (message.contains("successfully") || message.contains("Applied")) {
             Toast.makeText(this, "✅ " + message, Toast.LENGTH_SHORT).show();
         } else if (message.contains("Error") || message.contains("Failed")) {
