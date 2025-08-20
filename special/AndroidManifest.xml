@@ -126,6 +126,12 @@
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar" />
             
+         <activity
+            android:name=".fragments.MergerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme.NoActionBar" />   
+            
             
             
         <provider

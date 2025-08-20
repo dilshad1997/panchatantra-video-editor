@@ -46,6 +46,12 @@ import com.panchatantra.videoeditor.fragments.RecordActivity;
 import com.panchatantra.videoeditor.fragments.RotateActivity;
 import com.panchatantra.videoeditor.fragments.FlipActivity;
 import com.panchatantra.videoeditor.fragments.CropActivity;
+import com.panchatantra.videoeditor.fragments.MergerActivity;
+
+
+
+
+
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -478,6 +484,7 @@ public class MainActivity extends AppCompatActivity {
         btnRotate.setOnClickListener(v -> openEditingActivity(RotateActivity.class, "ROTATE"));
         btnFlip.setOnClickListener(v -> openEditingActivity(FlipActivity.class, "FLIP"));
         btnCrop.setOnClickListener(v -> openEditingActivity(CropActivity.class, "CROP"));
+        btnCrop.setOnClickListener(v -> openEditingActivity(MergerActivity.class, "MERGE"));
 
         btnHome.setOnClickListener(v -> goToVideoSelection());
         btnExport.setOnClickListener(v -> exportVideo());
