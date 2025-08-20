@@ -27,9 +27,6 @@ import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -57,7 +54,6 @@ public class RotateActivity extends BaseEditActivity {
     private Handler previewHandler;
     private ProgressDialog progressDialog;
     private ExecutorService executor = Executors.newSingleThreadExecutor();
-    private String previewPath;
 
     // Animation
     private float lastX = 0;
@@ -257,8 +253,10 @@ public class RotateActivity extends BaseEditActivity {
     }
 
     private void updateAngleDisplay() {
-        tvAngleDisplay.setText(String.format("Angle: %d° | Direction: %s",
-                Math.abs(rotation), getRotationDirection(rotation)));
+        if (tvAngleDisplay != null) {
+            tvAngleDisplay.setText(String.format("Angle: %d° | Direction: %s",
+                    Math.abs(rotation), getRotationDirection(rotation)));
+        }
     }
 
     private void updateFlipButtons() {
@@ -370,7 +368,7 @@ public class RotateActivity extends BaseEditActivity {
         return Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), matrix, true);
     }
 
-    // 🔧 FIXED: Apply changes with proper variable handling for lambdas
+    // 🔧 FIXED: Apply changes with proper result handling
     @Override
     protected void applyChanges() {
         if (isProcessing) {
@@ -380,7 +378,7 @@ public class RotateActivity extends BaseEditActivity {
 
         if (rotation == 0 && !isFlippedHorizontal && !isFlippedVertical) {
             Log.d(TAG, "No changes to apply, returning current video");
-            returnResult(videoPath);
+            returnToMainActivityWithResult(videoPath, RESULT_CANCELED);
             return;
         }
 
@@ -465,17 +463,17 @@ public class RotateActivity extends BaseEditActivity {
                                     Log.d(TAG, "✅ Rotation applied successfully! Size: " + outputFile.length());
                                     showToast("Rotation applied successfully!");
                                     
-                                    // Return the rotated video path
-                                    returnResult(finalOutputPath);
+                                    // 🔧 FIXED: Return the rotated video path with RESULT_OK
+                                    returnToMainActivityWithResult(finalOutputPath, RESULT_OK);
                                 } else {
                                     Log.e(TAG, "❌ Output file not created or empty");
                                     showToast("Processing failed - output file issue");
-                                    returnResult(finalVideoPath);
+                                    returnToMainActivityWithResult(finalVideoPath, RESULT_CANCELED);
                                 }
                             } else {
                                 Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
                                 showToast("Failed to apply rotation");
-                                returnResult(finalVideoPath);
+                                returnToMainActivityWithResult(finalVideoPath, RESULT_CANCELED);
                             }
                             
                             // 🔧 FIXED: Cleanup temp input file using final variable
@@ -488,20 +486,10 @@ public class RotateActivity extends BaseEditActivity {
                                 }
                             }
                             
-                            // Clean up preview path
-                            if (previewPath != null) {
-                                try {
-                                    new File(previewPath).delete();
-                                    Log.d(TAG, "🧹 Cleaned up preview file");
-                                } catch (Exception e) {
-                                    Log.w(TAG, "Could not delete preview file", e);
-                                }
-                            }
-                            
                         } catch (Exception e) {
                             Log.e(TAG, "Error in FFmpeg callback: " + e.getMessage(), e);
                             showToast("Processing error occurred");
-                            returnResult(finalVideoPath);
+                            returnToMainActivityWithResult(finalVideoPath, RESULT_CANCELED);
                         }
                     });
                 });
@@ -514,10 +502,24 @@ public class RotateActivity extends BaseEditActivity {
                     btnApply.setText("APPLY ROTATION");
                     Log.e(TAG, "❌ Exception during processing: " + e.getMessage(), e);
                     showToast("Error: " + e.getMessage());
-                    returnResult(videoPath);
+                    returnToMainActivityWithResult(videoPath, RESULT_CANCELED);
                 });
             }
         });
+    }
+
+    // 🔧 FIXED: Proper result handling method
+    private void returnToMainActivityWithResult(String videoPath, int resultCode) {
+        Log.d(TAG, "🔄 Returning to MainActivity with result - Path: " + videoPath + ", ResultCode: " + resultCode);
+        
+        Intent resultIntent = new Intent();
+        if (videoPath != null) {
+            resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, videoPath);
+            Log.d(TAG, "✅ Added video path to result intent: " + videoPath);
+        }
+        
+        setResult(resultCode, resultIntent);
+        finish();
     }
 
     private void setButtonsEnabled(boolean enabled) {
@@ -542,14 +544,6 @@ public class RotateActivity extends BaseEditActivity {
         
         if (progressDialog != null && progressDialog.isShowing()) {
             progressDialog.dismiss();
-        }
-        
-        if (previewPath != null) {
-            try {
-                new File(previewPath).delete();
-            } catch (Exception e) {
-                Log.w(TAG, "Could not delete preview file on destroy", e);
-            }
         }
         
         // Clean up preview bitmap
