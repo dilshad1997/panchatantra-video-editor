@@ -1,9 +1,11 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.app.ProgressDialog;
 import android.content.Intent;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
@@ -12,28 +14,35 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
-
+import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
-
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MusicActivity extends BaseEditActivity {
-
-    private VideoView videoView;
+    
+    private static final String TAG = "MusicActivity";
+    private static final int REQUEST_SELECT_MUSIC = 200;
+    
+    // UI Components
     private SeekBar volumeSeekBar;
     private TextView tvSelectedMusic, tvVolume;
     private Button btnSelectMusic, btnApply, btnRemoveMusic;
-    private ImageButton btnBack, btnPlayPause;
     private LinearLayout musicListContainer;
     
+    // Data
     private String selectedMusicPath;
     private MediaPlayer musicPlayer;
-    private boolean isPlaying = false;
     private int currentVolume = 50;
-    
     private List<MusicItem> musicList;
+    private boolean isProcessing = false;
+    private ProgressDialog progressDialog;
+    private ExecutorService executor = Executors.newSingleThreadExecutor();
 
     @Override
     protected int getLayoutResId() {
@@ -42,15 +51,12 @@ public class MusicActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
-        videoView = findViewById(R.id.videoView);
         volumeSeekBar = findViewById(R.id.volumeSeekBar);
         tvSelectedMusic = findViewById(R.id.tvSelectedMusic);
         tvVolume = findViewById(R.id.tvVolume);
         btnSelectMusic = findViewById(R.id.btnSelectMusic);
         btnApply = findViewById(R.id.btnApply);
         btnRemoveMusic = findViewById(R.id.btnRemoveMusic);
-        btnBack = findViewById(R.id.btnBack);
-        btnPlayPause = findViewById(R.id.btnPlayPause);
         musicListContainer = findViewById(R.id.musicListContainer);
         
         setupMusicList();
@@ -60,17 +66,6 @@ public class MusicActivity extends BaseEditActivity {
     @Override
     protected void setupSpecificListeners() {
         setupClickListeners();
-    }
-
-    private void getVideoPath() {
-        // No @Override needed as it's already implemented in BaseEditActivity
-        Intent intent = getIntent();
-        videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
-        
-        if (videoPath == null) {
-            Toast.makeText(this, "No video selected", Toast.LENGTH_SHORT).show();
-            finish();
-        }
     }
 
     private void setupMusicList() {
@@ -123,21 +118,17 @@ public class MusicActivity extends BaseEditActivity {
                     applyRealTimePreview();
                 }
             }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
     }
 
     private void setupClickListeners() {
-        btnBack.setOnClickListener(v -> onBackPressed());
-        btnPlayPause.setOnClickListener(v -> togglePlayPause());
         btnSelectMusic.setOnClickListener(v -> selectCustomMusic());
         btnRemoveMusic.setOnClickListener(v -> removeMusic());
-        btnApply.setOnClickListener(v -> applyChanges());
+        btnApply.setOnClickListener(v -> {
+            if (!isProcessing) applyChanges();
+        });
     }
 
     private void previewMusic(MusicItem music) {
@@ -145,11 +136,12 @@ public class MusicActivity extends BaseEditActivity {
             if (musicPlayer != null) {
                 musicPlayer.release();
             }
-            // Placeholder: Actual music file path needed
-            Toast.makeText(this, "Previewing: " + music.getName() + " with volume: " + currentVolume + "%", Toast.LENGTH_SHORT).show();
+            // Placeholder for actual music preview
+            showToast("Previewing: " + music.getName() + " with volume: " + currentVolume + "%");
             applyRealTimePreview();
         } catch (Exception e) {
-            Toast.makeText(this, "Error playing music: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            Log.e(TAG, "Error playing music preview: " + e.getMessage(), e);
+            showToast("Error playing music: " + e.getMessage());
         }
     }
 
@@ -162,33 +154,26 @@ public class MusicActivity extends BaseEditActivity {
     private void selectCustomMusic() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.setType("audio/*");
-        startActivityForResult(intent, 200);
+        startActivityForResult(intent, REQUEST_SELECT_MUSIC);
     }
 
     @Override
-protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-    super.onActivityResult(requestCode, resultCode, data);
-    
-    if (requestCode == REQUEST_ROTATE && data != null) {
-        String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
         
-        if (resultCode == RESULT_OK && editedVideoPath != null) {
-            // Update current video path
-            currentVideoPath = editedVideoPath;
-            
-            // Update UI
-            runOnUiThread(() -> {
-                setupVideoPlayer(editedVideoPath);
-                Toast.makeText(this, "Video rotated successfully!", Toast.LENGTH_SHORT).show();
-            });
-            
-            Log.d(TAG, "Received rotated video: " + editedVideoPath);
-        } else {
-            Log.d(TAG, "Rotation cancelled or failed");
+        if (requestCode == REQUEST_SELECT_MUSIC && resultCode == RESULT_OK && data != null) {
+            selectedMusicPath = data.getData().toString();
+            try {
+                getContentResolver().takePersistableUriPermission(data.getData(), 
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                tvSelectedMusic.setText("Selected: Custom Music");
+                applyRealTimePreview();
+            } catch (Exception e) {
+                Log.e(TAG, "Error selecting music: " + e.getMessage(), e);
+                showToast("Error selecting music: " + e.getMessage());
+            }
         }
     }
-}
-
 
     private void removeMusic() {
         selectedMusicPath = null;
@@ -200,44 +185,226 @@ protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         applyRealTimePreview();
     }
 
+    @Override
     protected void applyRealTimePreview() {
         String status = selectedMusicPath == null ? "No music" : "Selected music";
-        Toast.makeText(this, "Preview: " + status + ", Volume: " + currentVolume + "%", Toast.LENGTH_SHORT).show();
-        // Actual implementation would mix audio with video for preview using FFmpeg/OpenGL
+        // Real-time preview would be implemented here using FFmpeg/OpenGL
+        Log.d(TAG, "Preview: " + status + ", Volume: " + currentVolume + "%");
     }
 
     @Override
     protected void applyChanges() {
+        if (isProcessing) {
+            showToast("Processing in progress... Please wait");
+            return;
+        }
+
         if (selectedMusicPath == null) {
             showToast("Please select music first");
             return;
         }
+
+        isProcessing = true;
+        setButtonsEnabled(false);
+        btnApply.setText("PROCESSING...");
         
-        String outputPath = getExternalFilesDir(null) + "/music_video_" + System.currentTimeMillis() + ".mp4";
-        String ffmpegCommand = String.format(
-            "-i %s -i %s -filter_complex [1:a]volume=%f[a];[0:a][a]amix=inputs=2:duration=first -c:v copy %s",
-            videoPath, selectedMusicPath, currentVolume / 100.0f, outputPath
-        );
+        // Show progress dialog
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Adding music... Please wait");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
 
-        // Placeholder for FFmpeg execution
-        showToast("Adding music with volume: " + currentVolume + "%");
+        executor.execute(() -> {
+            try {
+                String outputPath = generateOutputPath("music");
+                String inputPath = videoPath;
+                
+                // Handle content URI - copy to temp location if needed
+                if (videoPath.startsWith("content://")) {
+                    inputPath = copyVideoToInternalStorage(videoPath);
+                    if (inputPath == null) {
+                        throw new Exception("Failed to prepare video for processing");
+                    }
+                    Log.d(TAG, "Temp video file created: " + inputPath);
+                }
 
-        Intent resultIntent = new Intent();
-        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
-        resultIntent.putExtra("music_path", selectedMusicPath);
-        resultIntent.putExtra("music_volume", currentVolume);
-        setResult(RESULT_OK, resultIntent);
-        finish();
+                String musicInputPath = selectedMusicPath;
+                // Handle music content URI
+                if (selectedMusicPath.startsWith("content://")) {
+                    musicInputPath = copyMusicToInternalStorage(selectedMusicPath);
+                    if (musicInputPath == null) {
+                        throw new Exception("Failed to prepare music for processing");
+                    }
+                    Log.d(TAG, "Temp music file created: " + musicInputPath);
+                }
+
+                final String finalVideoPath = inputPath;
+                final String finalMusicPath = musicInputPath;
+                final String finalOutputPath = outputPath;
+                final String originalPath = videoPath;
+
+                // Build FFmpeg command for audio mixing
+                String ffmpegCmd = String.format(
+                    "-y -i \"%s\" -i \"%s\" -filter_complex \"[1:a]volume=%f[a];[0:a][a]amix=inputs=2:duration=first:dropout_transition=2\" -c:v copy -c:a aac \"%s\"",
+                    finalVideoPath, finalMusicPath, currentVolume / 100.0f, finalOutputPath);
+
+                Log.d(TAG, "Executing FFmpeg: " + ffmpegCmd);
+
+                // Execute FFmpeg
+                FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                    try {
+                        int returnCode = session.getReturnCode().getValue();
+                        Log.d(TAG, "FFmpeg return code: " + returnCode);
+                        
+                        uiHandler.post(() -> {
+                            try {
+                                if (progressDialog != null && progressDialog.isShowing()) {
+                                    progressDialog.dismiss();
+                                }
+                                
+                                isProcessing = false;
+                                setButtonsEnabled(true);
+                                btnApply.setText("APPLY MUSIC");
+
+                                if (ReturnCode.isSuccess(session.getReturnCode())) {
+                                    File outputFile = new File(finalOutputPath);
+                                    if (outputFile.exists() && outputFile.length() > 0) {
+                                        Log.d(TAG, "Success! Output file size: " + outputFile.length());
+                                        showToast("Music added successfully!");
+                                        
+                                        // Return to MainActivity
+                                        Intent resultIntent = new Intent();
+                                        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalOutputPath);
+                                        resultIntent.putExtra("music_path", selectedMusicPath);
+                                        resultIntent.putExtra("music_volume", currentVolume);
+                                        setResult(RESULT_OK, resultIntent);
+                                        finish();
+                                    } else {
+                                        Log.e(TAG, "Output file not created");
+                                        showToast("Processing failed - no output");
+                                        returnResult(originalPath);
+                                    }
+                                } else {
+                                    Log.e(TAG, "FFmpeg failed with code: " + returnCode);
+                                    showToast("Music addition failed");
+                                    returnResult(originalPath);
+                                }
+
+                                // Cleanup temp files
+                                cleanupTempFiles(finalVideoPath, finalMusicPath, originalPath);
+
+                            } catch (Exception e) {
+                                Log.e(TAG, "Error in UI callback: " + e.getMessage(), e);
+                                returnResult(originalPath);
+                            }
+                        });
+                        
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error in FFmpeg callback: " + e.getMessage(), e);
+                        uiHandler.post(() -> {
+                            if (progressDialog != null && progressDialog.isShowing()) {
+                                progressDialog.dismiss();
+                            }
+                            isProcessing = false;
+                            setButtonsEnabled(true);
+                            btnApply.setText("APPLY MUSIC");
+                            showToast("Processing error");
+                            returnResult(originalPath);
+                        });
+                    }
+                });
+
+            } catch (Exception e) {
+                Log.e(TAG, "Exception in applyChanges: " + e.getMessage(), e);
+                uiHandler.post(() -> {
+                    if (progressDialog != null && progressDialog.isShowing()) {
+                        progressDialog.dismiss();
+                    }
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    btnApply.setText("APPLY MUSIC");
+                    showToast("Error: " + e.getMessage());
+                    returnResult(videoPath);
+                });
+            }
+        });
+    }
+
+    private String copyMusicToInternalStorage(String musicPath) {
+        try {
+            String outputPath = getExternalFilesDir("temp") + "/temp_music_" + System.currentTimeMillis() + ".mp3";
+            File outputFile = new File(outputPath);
+            
+            // Ensure parent directory exists
+            File parentDir = outputFile.getParentFile();
+            if (parentDir != null && !parentDir.exists()) {
+                parentDir.mkdirs();
+            }
+
+            Uri musicUri = Uri.parse(musicPath);
+            try (java.io.InputStream inStream = getContentResolver().openInputStream(musicUri);
+                 java.io.FileOutputStream outStream = new java.io.FileOutputStream(outputFile)) {
+                
+                if (inStream != null) {
+                    byte[] buffer = new byte[8192];
+                    int bytesRead;
+                    
+                    while ((bytesRead = inStream.read(buffer)) != -1) {
+                        outStream.write(buffer, 0, bytesRead);
+                    }
+                    
+                    outStream.flush();
+                    Log.d(TAG, "Music copied to: " + outputPath);
+                    return outputPath;
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error copying music: " + e.getMessage(), e);
+        }
+        return null;
+    }
+
+    private void cleanupTempFiles(String videoPath, String musicPath, String originalPath) {
+        try {
+            if (!videoPath.equals(originalPath)) {
+                new File(videoPath).delete();
+                Log.d(TAG, "Cleaned up temp video file");
+            }
+            if (!musicPath.equals(selectedMusicPath)) {
+                new File(musicPath).delete();
+                Log.d(TAG, "Cleaned up temp music file");
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Error cleaning temp files: " + e.getMessage());
+        }
+    }
+
+    private void setButtonsEnabled(boolean enabled) {
+        btnSelectMusic.setEnabled(enabled);
+        btnRemoveMusic.setEnabled(enabled);
+        btnApply.setEnabled(enabled);
+        volumeSeekBar.setEnabled(enabled);
+        btnBack.setEnabled(enabled);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        
         if (musicPlayer != null) {
             musicPlayer.release();
         }
+        
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
+        }
+        
+        if (executor != null && !executor.isShutdown()) {
+            executor.shutdownNow();
+        }
     }
 
+    // Music item data class
     private static class MusicItem {
         private String name;
         private String path;
