@@ -1,257 +1,358 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#000000">
+    android:background="#1a1a1a"
+    android:fillViewport="true">
 
-    <!-- Header Controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:padding="10dp"
-        android:background="#1A1A1A">
+        android:orientation="vertical"
+        android:padding="8dp">
 
-        <ImageButton
-            android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:src="@drawable/ic_arrow_back"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Back" />
-
-        <ImageButton
-            android:id="@+id/btnPlayPause"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="10dp"
-            android:src="@drawable/ic_play_arrow"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Play/Pause" />
-
-        <View
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/tvBgStatus"
-            android:layout_width="wrap_content"
+        <!-- Header with status and back button -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Status: Ready"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp"
-            android:layout_gravity="center_vertical" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingVertical="8dp">
 
-    </LinearLayout>
+            <ImageButton
+                android:id="@+id/btnBack"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_arrow_back"
+                android:contentDescription="Back"
+                android:tint="#ffffff" />
 
-    <!-- Video Container with Overlay -->
-    <FrameLayout
-        android:id="@+id/videoContainer"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="#000000">
+            <TextView
+                android:id="@+id/tvBgStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="12dp"
+                android:text="Status: Green screen overlay ready"
+                android:textColor="#ffffff"
+                android:textSize="14sp"
+                android:gravity="center" />
 
-        <!-- Main Video (Hidden initially) -->
-        <VideoView
-            android:id="@+id/videoView"
+        </LinearLayout>
+
+        <!-- Video Container for overlaying videos -->
+        <FrameLayout
+            android:id="@+id/videoContainer"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="280dp"
+            android:layout_margin="8dp"
+            android:background="#000000"
+            android:elevation="4dp">
 
-        <!-- Background Video -->
-        <VideoView
-            android:id="@+id/backgroundVideoView"
+            <!-- Background Video View -->
+            <VideoView
+                android:id="@+id/backgroundVideoView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center" />
+
+            <!-- Green Screen Video View (overlay) -->
+            <VideoView
+                android:id="@+id/greenScreenVideoView"
+                android:layout_width="320dp"
+                android:layout_height="240dp"
+                android:layout_gravity="center"
+                android:background="#00ff00"
+                android:alpha="0.9" />
+
+        </FrameLayout>
+
+        <!-- Video Controls -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:padding="8dp">
 
-        <!-- Green Screen Overlay Video -->
-        <VideoView
-            android:id="@+id/greenScreenVideoView"
-            android:layout_width="240dp"
-            android:layout_height="180dp"
-            android:layout_gravity="center"
-            android:background="#AA000000" />
+            <ImageButton
+                android:id="@+id/btnPlayPause"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_play_arrow"
+                android:contentDescription="Play/Pause"
+                android:tint="#ffffff" />
 
-    </FrameLayout>
+            <TextView
+                android:id="@+id/tvCurrentTime"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:text="00:00"
+                android:textColor="#ffffff"
+                android:textSize="12sp" />
 
-    <!-- Control Panel -->
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:fillViewport="true">
+            <SeekBar
+                android:id="@+id/seekBarProgress"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="8dp"
+                android:progressTint="#4CAF50"
+                android:thumbTint="#4CAF50" />
 
+            <TextView
+                android:id="@+id/tvDuration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:text="00:00"
+                android:textColor="#ffffff"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <!-- Overlay Selection -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:padding="8dp"
+            android:background="#2a2a2a"
+            android:layout_margin="4dp"
+            android:elevation="2dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Green Screen Video:"
+                android:textColor="#ffffff"
+                android:textSize="14sp"
+                android:layout_marginEnd="8dp" />
+
+            <Button
+                android:id="@+id/btnSelectOverlay"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:text="Select Video"
+                android:textColor="#ffffff"
+                android:background="@drawable/button_selector"
+                android:backgroundTint="#4CAF50"
+                android:minWidth="120dp"
+                android:textSize="12sp" />
+
+        </LinearLayout>
+
+        <!-- Chroma Key Controls -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="15dp"
-            android:background="#1A1A1A">
+            android:padding="12dp"
+            android:background="#2a2a2a"
+            android:layout_margin="4dp"
+            android:elevation="2dp">
 
-            <!-- Video Selection -->
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="📹 Green Screen Video"
-                android:textColor="#FFFFFF"
+                android:text="Chroma Key Settings"
+                android:textColor="#ffffff"
                 android:textSize="16sp"
                 android:textStyle="bold"
-                android:layout_marginBottom="10dp" />
-
-            <ImageButton
-    android:id="@+id/btnSelectOverlay"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:src="@drawable/ic_video_add"
-    android:contentDescription="Select Overlay Video" />
-
-
-            <!-- Chroma Key Controls -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="🎨 Chroma Key Settings"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="10dp" />
+                android:gravity="center"
+                android:paddingBottom="8dp" />
 
             <!-- Similarity Control -->
-            <TextView
-                android:id="@+id/tvSimilarity"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Similarity: 10%"
-                android:textColor="#CCCCCC"
-                android:textSize="14sp" />
-
-            <SeekBar
-                android:id="@+id/seekBarSimilarity"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100"
-                android:progress="10"
-                android:layout_marginBottom="15dp" />
-
-            <!-- Blend Control -->
-            <TextView
-                android:id="@+id/tvBlend"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Blend: 0%"
-                android:textColor="#CCCCCC"
-                android:textSize="14sp" />
-
-            <SeekBar
-                android:id="@+id/seekBarBlend"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:max="100"
-                android:progress="0"
-                android:layout_marginBottom="20dp" />
-
-            <!-- Background Selection -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="🌈 Background Options"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="10dp" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:layout_marginBottom="20dp">
+                android:gravity="center_vertical"
+                android:paddingVertical="4dp">
 
-                <Button
-                    android:id="@+id/btnBgNone"
-                    android:layout_width="0dp"
-                    android:layout_height="45dp"
-                    android:layout_weight="1"
-                    android:text="None"
-                    android:textSize="12sp"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/edit_button_bg"
-                    android:layout_marginEnd="5dp" />
+                <TextView
+                    android:id="@+id/tvSimilarity"
+                    android:layout_width="120dp"
+                    android:layout_height="wrap_content"
+                    android:text="Similarity: 10%"
+                    android:textColor="#ffffff"
+                    android:textSize="14sp" />
 
-                <Button
-                    android:id="@+id/btnBgColor1"
+                <SeekBar
+                    android:id="@+id/seekBarSimilarity"
                     android:layout_width="0dp"
-                    android:layout_height="45dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Red"
-                    android:textSize="12sp"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/edit_button_bg"
-                    android:layout_marginEnd="5dp" />
-
-                <Button
-                    android:id="@+id/btnBgColor2"
-                    android:layout_width="0dp"
-                    android:layout_height="45dp"
-                    android:layout_weight="1"
-                    android:text="Blue"
-                    android:textSize="12sp"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/edit_button_bg"
-                    android:layout_marginEnd="5dp" />
-
-                <Button
-                    android:id="@+id/btnBgColor3"
-                    android:layout_width="0dp"
-                    android:layout_height="45dp"
-                    android:layout_weight="1"
-                    android:text="Green"
-                    android:textSize="12sp"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/edit_button_bg" />
+                    android:layout_marginHorizontal="8dp"
+                    android:max="100"
+                    android:progress="10"
+                    android:progressTint="#FF5722"
+                    android:thumbTint="#FF5722" />
 
             </LinearLayout>
 
-            <!-- Action Buttons -->
+            <!-- Blend Control -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingVertical="4dp">
 
-                <Button
-                    android:id="@+id/btnReset"
-                    android:layout_width="0dp"
-                    android:layout_height="50dp"
-                    android:layout_weight="1"
-                    android:text="Reset"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/edit_button_bg"
-                    android:layout_marginEnd="5dp" />
+                <TextView
+                    android:id="@+id/tvBlend"
+                    android:layout_width="120dp"
+                    android:layout_height="wrap_content"
+                    android:text="Blend: 0%"
+                    android:textColor="#ffffff"
+                    android:textSize="14sp" />
 
-                <Button
-                    android:id="@+id/btnPreview"
+                <SeekBar
+                    android:id="@+id/seekBarBlend"
                     android:layout_width="0dp"
-                    android:layout_height="50dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Preview"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/edit_button_bg"
-                    android:layout_marginEnd="5dp" />
-
-                <Button
-                    android:id="@+id/btnApply"
-                    android:layout_width="0dp"
-                    android:layout_height="50dp"
-                    android:layout_weight="1"
-                    android:text="Apply"
-                    android:textColor="#FFFFFF"
-                    android:background="@drawable/edit_button_bg" />
+                    android:layout_marginHorizontal="8dp"
+                    android:max="100"
+                    android:progress="0"
+                    android:progressTint="#2196F3"
+                    android:thumbTint="#2196F3" />
 
             </LinearLayout>
 
         </LinearLayout>
 
-    </ScrollView>
+        <!-- Background Selection -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:background="#2a2a2a"
+            android:layout_margin="4dp"
+            android:elevation="2dp">
 
-</LinearLayout>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Background Selection"
+                android:textColor="#ffffff"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:paddingBottom="8dp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center">
+
+                <ImageButton
+                    android:id="@+id/btnBgNone"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:layout_margin="4dp"
+                    android:background="@drawable/bg_selector"
+                    android:src="@drawable/ic_close"
+                    android:contentDescription="No Background"
+                    android:tint="#ffffff"
+                    android:backgroundTint="#666666" />
+
+                <ImageButton
+                    android:id="@+id/btnBgColor1"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:layout_margin="4dp"
+                    android:background="@drawable/bg_selector"
+                    android:contentDescription="Red Background"
+                    android:backgroundTint="#FF5722" />
+
+                <ImageButton
+                    android:id="@+id/btnBgColor2"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:layout_margin="4dp"
+                    android:background="@drawable/bg_selector"
+                    android:contentDescription="Blue Background"
+                    android:backgroundTint="#2196F3" />
+
+                <ImageButton
+                    android:id="@+id/btnBgColor3"
+                    android:layout_width="60dp"
+                    android:layout_height="60dp"
+                    android:layout_margin="4dp"
+                    android:background="@drawable/bg_selector"
+                    android:contentDescription="Green Background"
+                    android:backgroundTint="#4CAF50" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Action Buttons -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:padding="12dp"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/btnReset"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:text="Reset"
+                android:textColor="#ffffff"
+                android:background="@drawable/button_selector"
+                android:backgroundTint="#FF9800"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnPreview"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginHorizontal="4dp"
+                android:text="Preview"
+                android:textColor="#ffffff"
+                android:background="@drawable/button_selector"
+                android:backgroundTint="#2196F3"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/btnApply"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginStart="4dp"
+                android:text="Apply"
+                android:textColor="#ffffff"
+                android:background="@drawable/button_selector"
+                android:backgroundTint="#4CAF50"
+                android:textSize="14sp" />
+
+        </LinearLayout>
+
+        <!-- Instructions -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="• Drag and pinch to resize green screen video\n• Double tap to reset position\n• Adjust similarity to fine-tune chroma key\n• Use blend to soften edges"
+            android:textColor="#cccccc"
+            android:textSize="12sp"
+            android:padding="12dp"
+            android:background="#1a1a1a"
+            android:layout_margin="4dp" />
+
+    </LinearLayout>
+
+</ScrollView>
