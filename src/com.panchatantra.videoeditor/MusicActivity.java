@@ -166,19 +166,29 @@ public class MusicActivity extends BaseEditActivity {
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 200 && resultCode == RESULT_OK && data != null) {
-            selectedMusicPath = data.getData().toString();
-            try {
-                getContentResolver().takePersistableUriPermission(data.getData(), Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                tvSelectedMusic.setText("Selected: Custom Music");
-                applyRealTimePreview();
-            } catch (Exception e) {
-                Toast.makeText(this, "Error selecting music: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            }
+protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    super.onActivityResult(requestCode, resultCode, data);
+    
+    if (requestCode == REQUEST_ROTATE && data != null) {
+        String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
+        
+        if (resultCode == RESULT_OK && editedVideoPath != null) {
+            // Update current video path
+            currentVideoPath = editedVideoPath;
+            
+            // Update UI
+            runOnUiThread(() -> {
+                setupVideoPlayer(editedVideoPath);
+                Toast.makeText(this, "Video rotated successfully!", Toast.LENGTH_SHORT).show();
+            });
+            
+            Log.d(TAG, "Received rotated video: " + editedVideoPath);
+        } else {
+            Log.d(TAG, "Rotation cancelled or failed");
         }
     }
+}
+
 
     private void removeMusic() {
         selectedMusicPath = null;

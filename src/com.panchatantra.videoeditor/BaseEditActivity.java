@@ -411,84 +411,77 @@ public abstract class BaseEditActivity extends AppCompatActivity {
 
     // 🔧 ULTRA OPTIMIZED: Fastest file copying with chunked I/O
     protected String copyVideoToInternalStorage(String inputPath) {
-        if (inputPath == null || isDestroyed) return null;
+    if (inputPath == null || isDestroyed) return null;
+    
+    try {
+        // Create output file in app's external files directory
+        File outputDir = getExternalFilesDir("temp");
+        if (outputDir != null && !outputDir.exists()) {
+            outputDir.mkdirs();
+        }
         
-        try {
-            String outputPath = getExternalFilesDir(null) + "/temp_video_" + System.currentTimeMillis() + ".mp4";
-            File outputFile = new File(outputPath);
-            
-            // Ensure parent directory exists
-            File parentDir = outputFile.getParentFile();
-            if (parentDir != null && !parentDir.exists()) {
-                parentDir.mkdirs();
-            }
-            
-            if (inputPath.startsWith("content://")) {
-                Uri inputUri = Uri.parse(inputPath);
-                try (InputStream inStream = getContentResolver().openInputStream(inputUri);
-                     FileOutputStream outStream = new FileOutputStream(outputFile)) {
-                    
-                    if (inStream != null) {
-                        // Use larger buffer for better performance
-                        byte[] buffer = new byte[16384]; // 16KB buffer
-                        int bytesRead;
-                        long totalCopied = 0;
-                        
-                        while ((bytesRead = inStream.read(buffer)) != -1) {
-                            outStream.write(buffer, 0, bytesRead);
-                            totalCopied += bytesRead;
-                            
-                            // Check if activity is destroyed during copy
-                            if (isDestroyed) {
-                                Log.d(TAG, "Copy cancelled - activity destroyed");
-                                outputFile.delete();
-                                return null;
-                            }
-                        }
-                        outStream.flush();
-                        Log.d(TAG, "Copied " + totalCopied + " bytes from content URI");
-                    }
-                }
-            } else {
-                String filePath = inputPath.startsWith("file://") ? 
-                    inputPath.substring(7) : inputPath;
-                File inputFile = new File(filePath);
+        String outputPath = outputDir + "/temp_video_" + System.currentTimeMillis() + ".mp4";
+        File outputFile = new File(outputPath);
+
+        if (inputPath.startsWith("content://")) {
+            Uri inputUri = Uri.parse(inputPath);
+            try (InputStream inStream = getContentResolver().openInputStream(inputUri);
+                 FileOutputStream outStream = new FileOutputStream(outputFile)) {
                 
-                try (FileInputStream inStream = new FileInputStream(inputFile);
-                     FileOutputStream outStream = new FileOutputStream(outputFile)) {
+                if (inStream != null) {
+                    byte[] buffer = new byte[8192]; // 8KB buffer
+                    int bytesRead;
+                    long totalCopied = 0;
                     
-                    FileChannel inChannel = inStream.getChannel();
-                    FileChannel outChannel = outStream.getChannel();
-                    
-                    // Transfer in chunks to allow cancellation
-                    long size = inChannel.size();
-                    long position = 0;
-                    long chunkSize = 1024 * 1024; // 1MB chunks
-                    
-                    while (position < size) {
+                    while ((bytesRead = inStream.read(buffer)) != -1) {
+                        outStream.write(buffer, 0, bytesRead);
+                        totalCopied += bytesRead;
+                        
+                        // Check if activity is destroyed
                         if (isDestroyed) {
-                            Log.d(TAG, "Copy cancelled - activity destroyed");
                             outputFile.delete();
                             return null;
                         }
-                        
-                        long transferred = inChannel.transferTo(position, 
-                            Math.min(chunkSize, size - position), outChannel);
-                        position += transferred;
-                        
-                        if (transferred == 0) break; // Avoid infinite loop
                     }
-                    Log.d(TAG, "Copied " + position + " bytes from file");
+                    
+                    outStream.flush();
+                    Log.d(TAG, "Copied " + totalCopied + " bytes successfully");
                 }
             }
-
-            Log.d(TAG, "Video copied to: " + outputPath);
-            return outputPath;
-        } catch (IOException e) {
-            Log.e(TAG, "Error copying video: " + e.getMessage(), e);
-            return null;
+        } else {
+            // Handle file path
+            String filePath = inputPath.startsWith("file://") ? 
+                inputPath.substring(7) : inputPath;
+            File inputFile = new File(filePath);
+            
+            try (FileInputStream inStream = new FileInputStream(inputFile);
+                 FileOutputStream outStream = new FileOutputStream(outputFile)) {
+                
+                byte[] buffer = new byte[8192];
+                int bytesRead;
+                
+                while ((bytesRead = inStream.read(buffer)) != -1) {
+                    outStream.write(buffer, 0, bytesRead);
+                    
+                    if (isDestroyed) {
+                        outputFile.delete();
+                        return null;
+                    }
+                }
+                
+                outStream.flush();
+            }
         }
+
+        Log.d(TAG, "Video copied to: " + outputPath);
+        return outputPath;
+        
+    } catch (IOException e) {
+        Log.e(TAG, "Error copying video: " + e.getMessage(), e);
+        return null;
     }
+}
+
 
     protected void returnResult(String editedVideoPath) {
         if (isDestroyed) return;
