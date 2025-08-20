@@ -1,6 +1,7 @@
 package com.panchatantra.videoeditor.fragments;
 
 import android.animation.ObjectAnimator;
+import android.app.ProgressDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -21,13 +22,19 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.Switch;
 
+import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
+
+import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class TextActivity extends BaseEditActivity {
 
     private static final String TAG = "TextActivity";
-    
+
     // UI Components
     private EditText etTextInput;
     private TextView tvPreview, tvTextSize, tvTextColor, tvTextFont, tvTextOpacity, tvTextStroke, tvTextShadow;
@@ -36,7 +43,7 @@ public class TextActivity extends BaseEditActivity {
     private Switch switchBold, switchItalic, switchUnderline, switchShadow, switchStroke, switchAnimation;
     private Button btnApply, btnReset, btnPreview;
     private RelativeLayout textPreviewContainer;
-    
+
     // Text properties
     private String inputText = "";
     private int textSize = 32;
@@ -55,30 +62,36 @@ public class TextActivity extends BaseEditActivity {
     private boolean hasShadow = false;
     private boolean hasStroke = false;
     private boolean hasAnimation = false;
-    
+
+    // 🔧 NEW: Processing variables like FlipActivity
+    private boolean isProcessing = false;
+    private ProgressDialog progressDialog;
+    private String previewPath;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
     // Animation and preview
     private Handler previewHandler;
     private ObjectAnimator textAnimator;
-    
+
     // Color palettes
     private int[] textColors = {
-        Color.WHITE, Color.BLACK, Color.RED, Color.GREEN, 
-        Color.BLUE, Color.YELLOW, Color.CYAN, Color.MAGENTA,
-        Color.parseColor("#FF6B35"), Color.parseColor("#4ECDC4"),
-        Color.parseColor("#45B7D1"), Color.parseColor("#96CEB4"),
-        Color.parseColor("#FECA57"), Color.parseColor("#FF9FF3"),
-        Color.parseColor("#54A0FF"), Color.parseColor("#5F27CD")
+            Color.WHITE, Color.BLACK, Color.RED, Color.GREEN,
+            Color.BLUE, Color.YELLOW, Color.CYAN, Color.MAGENTA,
+            Color.parseColor("#FF6B35"), Color.parseColor("#4ECDC4"),
+            Color.parseColor("#45B7D1"), Color.parseColor("#96CEB4"),
+            Color.parseColor("#FECA57"), Color.parseColor("#FF9FF3"),
+            Color.parseColor("#54A0FF"), Color.parseColor("#5F27CD")
     };
-    
+
     private int[] backgroundColors = {
-        Color.TRANSPARENT, Color.parseColor("#80000000"), Color.parseColor("#80FFFFFF"),
-        Color.parseColor("#80FF0000"), Color.parseColor("#8000FF00"), Color.parseColor("#800000FF"),
-        Color.parseColor("#80FFFF00"), Color.parseColor("#8000FFFF"), Color.parseColor("#80FF00FF")
+            Color.TRANSPARENT, Color.parseColor("#80000000"), Color.parseColor("#80FFFFFF"),
+            Color.parseColor("#80FF0000"), Color.parseColor("#8000FF00"), Color.parseColor("#800000FF"),
+            Color.parseColor("#80FFFF00"), Color.parseColor("#8000FFFF"), Color.parseColor("#80FF00FF")
     };
-    
+
     private String[] fontFamilies = {"Default", "Serif", "Sans-Serif", "Monospace"};
-    private String[] positions = {"Top-Left", "Top-Center", "Top-Right", "Center-Left", 
-                                  "Center", "Center-Right", "Bottom-Left", "Bottom-Center", "Bottom-Right"};
+    private String[] positions = {"Top-Left", "Top-Center", "Top-Right", "Center-Left",
+            "Center", "Center-Right", "Bottom-Left", "Bottom-Center", "Bottom-Right"};
 
     @Override
     protected int getLayoutResId() {
@@ -98,7 +111,6 @@ public class TextActivity extends BaseEditActivity {
         setupFontOptions();
         setupPositionButtons();
         updateAllDisplays();
-        
         previewHandler = new Handler(Looper.getMainLooper());
     }
 
@@ -115,6 +127,15 @@ public class TextActivity extends BaseEditActivity {
         btnReset = findViewById(R.id.btnReset);
         btnPreview = findViewById(R.id.btnPreview);
         textPreviewContainer = findViewById(R.id.textPreviewContainer);
+
+        // 🔧 VALIDATION: Check if all required views are found
+        if (etTextInput == null || tvPreview == null || btnApply == null || 
+            btnReset == null || textPreviewContainer == null) {
+            Log.e(TAG, "Required views not found in layout");
+            showToast("Error: Invalid layout configuration");
+            finish();
+            return;
+        }
     }
 
     private void initSeekBars() {
@@ -123,7 +144,7 @@ public class TextActivity extends BaseEditActivity {
         seekBarStroke = findViewById(R.id.seekBarStroke);
         seekBarShadow = findViewById(R.id.seekBarShadow);
         seekBarRotation = findViewById(R.id.seekBarRotation);
-        
+
         // Set ranges
         seekBarTextSize.setMax(72);
         seekBarTextSize.setProgress(textSize);
@@ -153,10 +174,25 @@ public class TextActivity extends BaseEditActivity {
 
     @Override
     protected void setupSpecificListeners() {
-        btnApply.setOnClickListener(v -> applyChanges());
-        btnReset.setOnClickListener(v -> resetAllText());
-        btnPreview.setOnClickListener(v -> togglePreviewAnimation());
+        // 🔧 FIXED: Add processing state checks like FlipActivity
+        btnApply.setOnClickListener(v -> {
+            if (!isProcessing) {
+                applyChanges();
+            }
+        });
         
+        btnReset.setOnClickListener(v -> {
+            if (!isProcessing) {
+                resetAllText();
+            }
+        });
+        
+        btnPreview.setOnClickListener(v -> {
+            if (!isProcessing) {
+                togglePreviewAnimation();
+            }
+        });
+
         // Text input listener
         etTextInput.addTextChangedListener(new TextWatcher() {
             @Override
@@ -164,18 +200,19 @@ public class TextActivity extends BaseEditActivity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                inputText = s.toString();
-                updateTextPreview();
-                debouncedRealTimePreview();
+                if (!isProcessing) {
+                    inputText = s.toString();
+                    updateTextPreview();
+                    debouncedRealTimePreview();
+                }
             }
 
             @Override
             public void afterTextChanged(Editable s) {}
         });
-        
+
         // SeekBar listeners
         setupSeekBarListeners();
-        
         // Switch listeners
         setupSwitchListeners();
     }
@@ -184,7 +221,7 @@ public class TextActivity extends BaseEditActivity {
         seekBarTextSize.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) {
+                if (fromUser && !isProcessing) {
                     textSize = Math.max(12, progress); // Minimum size 12
                     updateTextSizeDisplay();
                     updateTextPreview();
@@ -198,7 +235,7 @@ public class TextActivity extends BaseEditActivity {
         seekBarOpacity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) {
+                if (fromUser && !isProcessing) {
                     textOpacity = progress / 100.0f;
                     updateOpacityDisplay();
                     updateTextPreview();
@@ -212,7 +249,7 @@ public class TextActivity extends BaseEditActivity {
         seekBarStroke.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) {
+                if (fromUser && !isProcessing) {
                     strokeWidth = progress;
                     updateStrokeDisplay();
                     updateTextPreview();
@@ -226,7 +263,7 @@ public class TextActivity extends BaseEditActivity {
         seekBarShadow.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) {
+                if (fromUser && !isProcessing) {
                     shadowRadius = progress;
                     updateShadowDisplay();
                     updateTextPreview();
@@ -240,7 +277,7 @@ public class TextActivity extends BaseEditActivity {
         seekBarRotation.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser) {
+                if (fromUser && !isProcessing) {
                     textRotation = progress - 180; // -180 to +180 degrees
                     updateTextPreview();
                     debouncedRealTimePreview();
@@ -253,47 +290,317 @@ public class TextActivity extends BaseEditActivity {
 
     private void setupSwitchListeners() {
         switchBold.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            isBold = isChecked;
-            updateTextPreview();
-            debouncedRealTimePreview();
+            if (!isProcessing) {
+                isBold = isChecked;
+                updateTextPreview();
+                debouncedRealTimePreview();
+            }
         });
 
         switchItalic.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            isItalic = isChecked;
-            updateTextPreview();
-            debouncedRealTimePreview();
+            if (!isProcessing) {
+                isItalic = isChecked;
+                updateTextPreview();
+                debouncedRealTimePreview();
+            }
         });
 
         switchUnderline.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            isUnderline = isChecked;
-            updateTextPreview();
-            debouncedRealTimePreview();
+            if (!isProcessing) {
+                isUnderline = isChecked;
+                updateTextPreview();
+                debouncedRealTimePreview();
+            }
         });
 
         switchShadow.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            hasShadow = isChecked;
-            findViewById(R.id.shadowControls).setVisibility(isChecked ? View.VISIBLE : View.GONE);
-            updateTextPreview();
-            debouncedRealTimePreview();
+            if (!isProcessing) {
+                hasShadow = isChecked;
+                findViewById(R.id.shadowControls).setVisibility(isChecked ? View.VISIBLE : View.GONE);
+                updateTextPreview();
+                debouncedRealTimePreview();
+            }
         });
 
         switchStroke.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            hasStroke = isChecked;
-            findViewById(R.id.strokeControls).setVisibility(isChecked ? View.VISIBLE : View.GONE);
-            updateTextPreview();
-            debouncedRealTimePreview();
+            if (!isProcessing) {
+                hasStroke = isChecked;
+                findViewById(R.id.strokeControls).setVisibility(isChecked ? View.VISIBLE : View.GONE);
+                updateTextPreview();
+                debouncedRealTimePreview();
+            }
         });
 
         switchAnimation.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            hasAnimation = isChecked;
-            if (isChecked) {
-                startTextAnimation();
-            } else {
-                stopTextAnimation();
+            if (!isProcessing) {
+                hasAnimation = isChecked;
+                if (isChecked) {
+                    startTextAnimation();
+                } else {
+                    stopTextAnimation();
+                }
             }
         });
     }
 
+    // 🔧 NEW: Real-time preview like FlipActivity
+    @Override
+    protected void applyRealTimePreview() {
+        if (!isVideoReady || isProcessing) {
+            showToast("Video not ready for preview");
+            return;
+        }
+
+        if (inputText.isEmpty()) {
+            // Reset to original video if no text
+            videoView.stopPlayback();
+            videoView.setVideoPath(videoPath);
+            videoView.start();
+            isPlaying = true;
+            btnPlayPause.setImageResource(R.drawable.ic_pause);
+            showToast("Preview: No text overlay");
+            return;
+        }
+
+        // Generate preview path
+        previewPath = generateOutputPath("text_preview");
+        
+        // Prepare input path
+        String inputPath = videoPath;
+        if (videoPath.startsWith("content://")) {
+            inputPath = copyVideoToInternalStorage(videoPath);
+            if (inputPath == null) {
+                showToast("Failed to prepare video for preview");
+                return;
+            }
+        }
+
+        final String finalInputPath = inputPath;
+        final String finalPreviewPath = previewPath;
+        
+        // Build FFmpeg command for text overlay
+        String ffmpegCmd = buildTextOverlayCommand(finalInputPath, finalPreviewPath, true);
+        Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
+
+        isProcessing = true;
+        setButtonsEnabled(false);
+        
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Generating text preview...");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+
+        // Execute FFmpeg command
+        FFmpegKit.executeAsync(ffmpegCmd, session -> {
+            uiHandler.post(() -> {
+                progressDialog.dismiss();
+                isProcessing = false;
+                setButtonsEnabled(true);
+                
+                if (ReturnCode.isSuccess(session.getReturnCode())) {
+                    File previewFile = new File(finalPreviewPath);
+                    if (previewFile.exists() && previewFile.length() > 0) {
+                        Log.d(TAG, "✅ Text preview generated successfully");
+                        videoView.stopPlayback();
+                        videoView.setVideoPath(finalPreviewPath);
+                        videoView.start();
+                        isPlaying = true;
+                        btnPlayPause.setImageResource(R.drawable.ic_pause);
+                        showToast("Preview: Text overlay applied");
+                    } else {
+                        Log.e(TAG, "❌ Preview file not created properly");
+                        showToast("Preview file creation failed");
+                    }
+                } else {
+                    Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
+                    showToast("Preview generation failed");
+                }
+                
+                // Cleanup
+                if (!finalInputPath.equals(videoPath)) {
+                    new File(finalInputPath).delete();
+                }
+            });
+        });
+    }
+
+    // 🔧 COMPLETELY REWRITTEN: Real FFmpeg processing like FlipActivity
+    @Override
+    protected void applyChanges() {
+        if (isProcessing) {
+            showToast("Please wait, processing in progress...");
+            return;
+        }
+
+        if (inputText.isEmpty()) {
+            showToast("Please enter some text");
+            return;
+        }
+
+        Log.d(TAG, "Applying text changes - Input: " + inputText + ", Original video: " + videoPath);
+
+        isProcessing = true;
+        setButtonsEnabled(false);
+        
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Applying text overlay...");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
+
+        executor.execute(() -> {
+            try {
+                String outputPath = generateOutputPath("texted_video");
+                String tempInputPath = videoPath;
+                
+                if (videoPath.startsWith("content://")) {
+                    tempInputPath = copyVideoToInternalStorage(videoPath);
+                    if (tempInputPath == null) throw new Exception("Failed to prepare video");
+                }
+
+                final String finalTempInputPath = tempInputPath;
+                final String finalOutputPath = outputPath;
+                
+                // Build final FFmpeg command
+                String ffmpegCmd = buildTextOverlayCommand(finalTempInputPath, finalOutputPath, false);
+                Log.d(TAG, "Final FFmpeg command: " + ffmpegCmd);
+
+                FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                    uiHandler.post(() -> {
+                        progressDialog.dismiss();
+                        isProcessing = false;
+                        setButtonsEnabled(true);
+                        
+                        if (ReturnCode.isSuccess(session.getReturnCode())) {
+                            File outputFile = new File(finalOutputPath);
+                            if (outputFile.exists() && outputFile.length() > 0) {
+                                Log.d(TAG, "✅ Text overlay applied successfully");
+                                showToast("Text overlay applied successfully!");
+                                returnResult(finalOutputPath);
+                            } else {
+                                Log.e(TAG, "Output file creation failed");
+                                showToast("Processing failed");
+                                returnResult(videoPath);
+                            }
+                        } else {
+                            Log.e(TAG, "FFmpeg processing failed: " + session.getFailStackTrace());
+                            showToast("Failed to apply text overlay");
+                            returnResult(videoPath);
+                        }
+                        
+                        // Cleanup
+                        if (!finalTempInputPath.equals(videoPath)) {
+                            new File(finalTempInputPath).delete();
+                        }
+                        
+                        if (previewPath != null) {
+                            new File(previewPath).delete();
+                        }
+                    });
+                });
+                
+            } catch (Exception e) {
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    showToast("Error: " + e.getMessage());
+                    Log.e(TAG, "Exception in applyChanges: " + e.getMessage(), e);
+                });
+            }
+        });
+    }
+
+    // 🔧 NEW: Build FFmpeg command for text overlay
+    private String buildTextOverlayCommand(String inputPath, String outputPath, boolean isPreview) {
+        // Build text style parameters
+        String fontPath = "/system/fonts/Roboto-Regular.ttf"; // Android default font
+        String fontColor = String.format("0x%06X", (0xFFFFFF & textColor));
+        String xPos = getXPositionForFFmpeg();
+        String yPos = getYPositionForFFmpeg();
+        
+        // Build text filter
+        StringBuilder textFilter = new StringBuilder();
+        textFilter.append("drawtext=");
+        textFilter.append("fontfile='").append(fontPath).append("':");
+        textFilter.append("text='").append(inputText.replace("'", "\\'")).append("':");
+        textFilter.append("fontcolor=").append(fontColor).append(":");
+        textFilter.append("fontsize=").append(textSize).append(":");
+        textFilter.append("x=").append(xPos).append(":");
+        textFilter.append("y=").append(yPos).append(":");
+        textFilter.append("alpha=").append(String.format("%.2f", textOpacity));
+        
+        // Add bold/italic support
+        if (isBold || isItalic) {
+            // Note: FFmpeg text styling is limited, but we can try different fonts
+            if (isBold && isItalic) {
+                textFilter.append(":fontfile='/system/fonts/Roboto-BoldItalic.ttf'");
+            } else if (isBold) {
+                textFilter.append(":fontfile='/system/fonts/Roboto-Bold.ttf'");
+            } else if (isItalic) {
+                textFilter.append(":fontfile='/system/fonts/Roboto-Italic.ttf'");
+            }
+        }
+        
+        // Add shadow if enabled
+        if (hasShadow && shadowRadius > 0) {
+            textFilter.append(":shadowx=2:shadowy=2:shadowcolor=black");
+        }
+        
+        // Build final command
+        String timeLimit = isPreview ? "-t 3" : "";
+        
+        return String.format("-y -i %s -vf \"%s\" %s -c:a copy %s",
+                inputPath, textFilter.toString(), timeLimit, outputPath);
+    }
+
+    private String getXPositionForFFmpeg() {
+        String[] parts = textPosition.split("-");
+        String horizontal = parts.length > 1 ? parts[1] : "Center";
+        
+        switch (horizontal) {
+            case "Left": return "10";
+            case "Center": return "(w-text_w)/2";
+            case "Right": return "w-text_w-10";
+            default: return "(w-text_w)/2";
+        }
+    }
+
+    private String getYPositionForFFmpeg() {
+        String[] parts = textPosition.split("-");
+        String vertical = parts[0];
+        
+        switch (vertical) {
+            case "Top": return "10";
+            case "Center": return "(h-text_h)/2";
+            case "Bottom": return "h-text_h-10";
+            default: return "(h-text_h)/2";
+        }
+    }
+
+    // 🔧 NEW: Enable/disable buttons during processing
+    private void setButtonsEnabled(boolean enabled) {
+        btnApply.setEnabled(enabled);
+        btnReset.setEnabled(enabled);
+        btnPreview.setEnabled(enabled);
+        btnBack.setEnabled(enabled);
+        etTextInput.setEnabled(enabled);
+        
+        // Disable seekbars and switches
+        seekBarTextSize.setEnabled(enabled);
+        seekBarOpacity.setEnabled(enabled);
+        seekBarStroke.setEnabled(enabled);
+        seekBarShadow.setEnabled(enabled);
+        seekBarRotation.setEnabled(enabled);
+        
+        switchBold.setEnabled(enabled);
+        switchItalic.setEnabled(enabled);
+        switchUnderline.setEnabled(enabled);
+        switchShadow.setEnabled(enabled);
+        switchStroke.setEnabled(enabled);
+        switchAnimation.setEnabled(enabled);
+    }
+
+    // Rest of the methods remain the same...
     private void setupTextPreview() {
         updateTextPreview();
     }
@@ -320,24 +627,26 @@ public class TextActivity extends BaseEditActivity {
     private Button createColorButton(int color, boolean isTextColor) {
         Button colorButton = new Button(this);
         colorButton.setBackgroundColor(color);
-        
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(60, 60);
         params.setMargins(5, 5, 5, 5);
         colorButton.setLayoutParams(params);
         
         colorButton.setOnClickListener(v -> {
-            if (isTextColor) {
-                textColor = color;
-                updateTextColorDisplay();
-            } else {
-                backgroundColor = color;
+            if (!isProcessing) {
+                if (isTextColor) {
+                    textColor = color;
+                    updateTextColorDisplay();
+                } else {
+                    backgroundColor = color;
+                }
+                
+                updateTextPreview();
+                debouncedRealTimePreview();
+                
+                // Visual feedback
+                ObjectAnimator.ofFloat(colorButton, "scaleX", 1.0f, 1.2f, 1.0f).setDuration(200).start();
+                ObjectAnimator.ofFloat(colorButton, "scaleY", 1.0f, 1.2f, 1.0f).setDuration(200).start();
             }
-            updateTextPreview();
-            debouncedRealTimePreview();
-            
-            // Visual feedback
-            ObjectAnimator.ofFloat(colorButton, "scaleX", 1.0f, 1.2f, 1.0f).setDuration(200).start();
-            ObjectAnimator.ofFloat(colorButton, "scaleY", 1.0f, 1.2f, 1.0f).setDuration(200).start();
         });
         
         return colorButton;
@@ -348,7 +657,7 @@ public class TextActivity extends BaseEditActivity {
         for (String font : fontFamilies) {
             Button fontButton = new Button(this);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f
             );
             params.setMargins(3, 3, 3, 3);
             fontButton.setLayoutParams(params);
@@ -357,11 +666,13 @@ public class TextActivity extends BaseEditActivity {
             fontButton.setBackgroundResource(R.drawable.edit_button_bg);
             
             fontButton.setOnClickListener(v -> {
-                fontFamily = font;
-                updateTextPreview();
-                updateFontDisplay();
-                debouncedRealTimePreview();
-                showToast("Font: " + font);
+                if (!isProcessing) {
+                    fontFamily = font;
+                    updateTextPreview();
+                    updateFontDisplay();
+                    debouncedRealTimePreview();
+                    showToast("Font: " + font);
+                }
             });
             
             fontContainer.addView(fontButton);
@@ -370,14 +681,13 @@ public class TextActivity extends BaseEditActivity {
 
     private void setupPositionButtons() {
         positionContainer.removeAllViews();
-        
         // Create 3x3 grid for positions
         for (int i = 0; i < 3; i++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
             ));
             
             for (int j = 0; j < 3; j++) {
@@ -385,7 +695,7 @@ public class TextActivity extends BaseEditActivity {
                 if (index < positions.length) {
                     Button positionButton = new Button(this);
                     LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                        0, 80, 1.0f
+                            0, 80, 1.0f
                     );
                     params.setMargins(2, 2, 2, 2);
                     positionButton.setLayoutParams(params);
@@ -395,10 +705,12 @@ public class TextActivity extends BaseEditActivity {
                     positionButton.setBackgroundResource(R.drawable.edit_button_bg);
                     
                     positionButton.setOnClickListener(v -> {
-                        textPosition = positions[index];
-                        updateTextPreview();
-                        debouncedRealTimePreview();
-                        showToast("Position: " + textPosition);
+                        if (!isProcessing) {
+                            textPosition = positions[index];
+                            updateTextPreview();
+                            debouncedRealTimePreview();
+                            showToast("Position: " + textPosition);
+                        }
                     });
                     
                     row.addView(positionButton);
@@ -414,13 +726,13 @@ public class TextActivity extends BaseEditActivity {
         tvPreview.setTextColor(applyOpacity(textColor, textOpacity));
         tvPreview.setTextSize(textSize);
         tvPreview.setRotation(textRotation);
-        
+
         // Apply font family
         Typeface typeface = getTypefaceForFamily(fontFamily);
         if (typeface != null) {
             tvPreview.setTypeface(typeface, getTextStyle());
         }
-        
+
         // Apply position
         updateTextPosition();
         
@@ -458,6 +770,8 @@ public class TextActivity extends BaseEditActivity {
 
     private void updateTextPosition() {
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) tvPreview.getLayoutParams();
+        
+        // Clear all rules
         params.removeRule(RelativeLayout.ALIGN_PARENT_TOP);
         params.removeRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         params.removeRule(RelativeLayout.ALIGN_PARENT_LEFT);
@@ -465,7 +779,7 @@ public class TextActivity extends BaseEditActivity {
         params.removeRule(RelativeLayout.CENTER_IN_PARENT);
         params.removeRule(RelativeLayout.CENTER_HORIZONTAL);
         params.removeRule(RelativeLayout.CENTER_VERTICAL);
-        
+
         switch (textPosition) {
             case "Top-Left":
                 params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
@@ -503,7 +817,7 @@ public class TextActivity extends BaseEditActivity {
                 params.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
                 break;
         }
-        
+
         tvPreview.setLayoutParams(params);
     }
 
@@ -517,27 +831,39 @@ public class TextActivity extends BaseEditActivity {
     }
 
     private void updateTextSizeDisplay() {
-        tvTextSize.setText("Size: " + textSize + "px");
+        if (tvTextSize != null) {
+            tvTextSize.setText("Size: " + textSize + "px");
+        }
     }
 
     private void updateTextColorDisplay() {
-        tvTextColor.setText("Color: " + getColorName(textColor));
+        if (tvTextColor != null) {
+            tvTextColor.setText("Color: " + getColorName(textColor));
+        }
     }
 
     private void updateFontDisplay() {
-        tvTextFont.setText("Font: " + fontFamily);
+        if (tvTextFont != null) {
+            tvTextFont.setText("Font: " + fontFamily);
+        }
     }
 
     private void updateOpacityDisplay() {
-        tvTextOpacity.setText("Opacity: " + (int)(textOpacity * 100) + "%");
+        if (tvTextOpacity != null) {
+            tvTextOpacity.setText("Opacity: " + (int)(textOpacity * 100) + "%");
+        }
     }
 
     private void updateStrokeDisplay() {
-        tvTextStroke.setText("Stroke: " + strokeWidth + "px");
+        if (tvTextStroke != null) {
+            tvTextStroke.setText("Stroke: " + strokeWidth + "px");
+        }
     }
 
     private void updateShadowDisplay() {
-        tvTextShadow.setText("Shadow: " + shadowRadius + "px");
+        if (tvTextShadow != null) {
+            tvTextShadow.setText("Shadow: " + shadowRadius + "px");
+        }
     }
 
     private String getColorName(int color) {
@@ -553,19 +879,10 @@ public class TextActivity extends BaseEditActivity {
     }
 
     private void debouncedRealTimePreview() {
-        previewHandler.removeCallbacksAndMessages(null);
-        previewHandler.postDelayed(() -> applyRealTimePreview(), 300);
-    }
-
-    @Override
-    protected void applyRealTimePreview() {
-        String previewText = inputText.isEmpty() ? "Sample Text" : inputText;
-        String info = String.format("Preview: '%s' at %s, Size: %dpx", 
-            previewText, textPosition, textSize);
-        
-        // Show subtle preview feedback
-        Toast toast = Toast.makeText(this, info, Toast.LENGTH_SHORT);
-        toast.show();
+        if (previewHandler != null && !isProcessing) {
+            previewHandler.removeCallbacksAndMessages(null);
+            previewHandler.postDelayed(() -> applyRealTimePreview(), 500);
+        }
     }
 
     private void togglePreviewAnimation() {
@@ -580,7 +897,7 @@ public class TextActivity extends BaseEditActivity {
         if (textAnimator != null) {
             textAnimator.cancel();
         }
-        
+
         textAnimator = ObjectAnimator.ofFloat(tvPreview, "alpha", 0.3f, 1.0f, 0.3f);
         textAnimator.setDuration(1500);
         textAnimator.setRepeatCount(ObjectAnimator.INFINITE);
@@ -611,7 +928,7 @@ public class TextActivity extends BaseEditActivity {
         hasShadow = false;
         hasStroke = false;
         hasAnimation = false;
-        
+
         // Reset UI
         etTextInput.setText("");
         seekBarTextSize.setProgress(textSize);
@@ -626,66 +943,10 @@ public class TextActivity extends BaseEditActivity {
         switchShadow.setChecked(false);
         switchStroke.setChecked(false);
         switchAnimation.setChecked(false);
-        
+
         updateAllDisplays();
         updateTextPreview();
         showToast("Text settings reset");
-    }
-
-    // FIXED: Critical fix for apply changes - proper result handling
-    @Override
-    protected void applyChanges() {
-        if (inputText.isEmpty()) {
-            showToast("Please enter some text");
-            return;
-        }
-        
-        Log.d(TAG, "Applying text changes - Input: " + inputText + ", Original video: " + videoPath);
-        
-        // Generate output path for edited video
-        String outputPath = generateOutputPath("texted_video");
-        
-        // Build complex FFmpeg command for text overlay
-        String fontPath = "/system/fonts/Roboto-Regular.ttf"; // Default Android font
-        String fontColor = String.format("0x%06X", (0xFFFFFF & textColor));
-        String xPos = getXPositionForFFmpeg();
-        String yPos = getYPositionForFFmpeg();
-        
-        String ffmpegCommand = String.format(
-            "-i \"%s\" -vf \"drawtext=fontfile='%s':text='%s':fontcolor=%s:fontsize=%d:x=%s:y=%s:alpha=%.2f\" -c:a copy \"%s\"",
-            videoPath, fontPath, inputText.replace("'", "\\'"), fontColor, textSize, 
-            xPos, yPos, textOpacity, outputPath
-        );
-
-        showToast("Adding text overlay... Please wait.");
-        Log.d(TAG, "FFmpeg command: " + ffmpegCommand);
-        
-        // Simulate processing with proper result return
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            Log.d(TAG, "Text overlay processing completed. Output: " + outputPath);
-            showToast("Text overlay applied successfully!");
-            
-            // FIXED: Return the edited video path to MainActivity
-            returnResult(outputPath);
-        }, 3000);
-    }
-
-    private String getXPositionForFFmpeg() {
-        switch (textPosition.split("-")[1]) {
-            case "Left": return "10";
-            case "Center": return "(w-text_w)/2";
-            case "Right": return "w-text_w-10";
-            default: return "(w-text_w)/2";
-        }
-    }
-
-    private String getYPositionForFFmpeg() {
-        switch (textPosition.split("-")[0]) {
-            case "Top": return "10";
-            case "Center": return "(h-text_h)/2";
-            case "Bottom": return "h-text_h-10";
-            default: return "(h-text_h)/2";
-        }
     }
 
     @Override
@@ -700,10 +961,29 @@ public class TextActivity extends BaseEditActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        
+        // Clean up progress dialog
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
+        }
+        
+        // Clean up preview file
+        if (previewPath != null) {
+            File previewFile = new File(previewPath);
+            if (previewFile.exists() && previewFile.delete()) {
+                Log.d(TAG, "Cleaned up preview file on destroy: " + previewPath);
+            }
+        }
+        
+        // Clean up handlers and animations
         if (previewHandler != null) {
             previewHandler.removeCallbacksAndMessages(null);
         }
         stopTextAnimation();
+        
+        // Shutdown executor
+        executor.shutdownNow();
+        
         Log.d(TAG, "TextActivity destroyed");
     }
 }
