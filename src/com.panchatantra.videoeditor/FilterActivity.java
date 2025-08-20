@@ -2,6 +2,7 @@ package com.panchatantra.videoeditor.fragments;
 
 import android.app.ProgressDialog;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -17,46 +18,27 @@ import java.util.concurrent.Executors;
 
 public class FilterActivity extends BaseEditActivity {
 
-    private Button btnApply, btnReset, btnPreview;
-    private LinearLayout filterContainer;
-    private TextView tvSelectedFilter, tvFilterDescription, tvFilterStatus;
-    
-    private String selectedFilter = "Original";
-    
-    private boolean isProcessing = false;
     private static final String TAG = "FilterActivity";
+
+    // UI Components
+    private LinearLayout filterButtonsContainer;
+    private TextView tvFilterStatus;
+    private Button btnApply, btnReset;
+
+    // Filter data
+    private String selectedFilter = "Original";
+    private boolean isProcessing = false;
+    
+    // Processing
     private ProgressDialog progressDialog;
     private String previewPath;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
-    // 🔧 ENHANCED: 19 Premium Filters
-    private String[] filters = {
-            "Original", "Vintage", "Black & White", "Sepia",
-            "Cold", "Warm", "Dramatic", "Soft", "Vivid",
-            "Cinematic", "Retro", "Neon", "Film Noir", "Sunset",
-            "Ocean", "Forest", "Desert", "Arctic", "Urban"
-    };
-
-    private String[] filterDescriptions = {
-            "No filter applied",
-            "Classic vintage film look",
-            "Timeless monochrome style", 
-            "Warm brown tones",
-            "Cool blue undertones",
-            "Enhanced warm colors",
-            "High contrast and saturation",
-            "Gentle and dreamy",
-            "Bright and colorful",
-            "Professional movie look",
-            "80s nostalgic vibes",
-            "Electric cyberpunk style",
-            "Classic detective movie",
-            "Golden hour warmth",
-            "Deep blue water tones",
-            "Natural green ambiance",
-            "Sandy warm atmosphere",
-            "Cool winter palette",
-            "Modern city aesthetic"
+    // 🔧 FIXED: All working filter names and commands
+    private final String[] filterNames = {
+        "Original", "Black & White", "Sepia", "Vintage", "Cold", "Warm",
+        "Dramatic", "Soft", "Vivid", "Cinematic", "Retro", "Neon",
+        "Film Noir", "Sunset", "Ocean", "Forest", "Desert", "Arctic", "Urban"
     };
 
     @Override
@@ -66,23 +48,20 @@ public class FilterActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
-        filterContainer = findViewById(R.id.filterContainer);
-        tvSelectedFilter = findViewById(R.id.tvSelectedFilter);
-        tvFilterDescription = findViewById(R.id.tvFilterDescription);
+        filterButtonsContainer = findViewById(R.id.filterButtonsContainer);
         tvFilterStatus = findViewById(R.id.tvFilterStatus);
         btnApply = findViewById(R.id.btnApply);
         btnReset = findViewById(R.id.btnReset);
-        btnPreview = findViewById(R.id.btnPreview);
 
-        if (filterContainer == null || btnApply == null || btnReset == null || 
-            tvSelectedFilter == null || tvFilterStatus == null) {
+        if (filterButtonsContainer == null || tvFilterStatus == null || 
+            btnApply == null || btnReset == null) {
             Log.e(TAG, "Required views not found in layout");
             showToast("Error: Invalid layout configuration");
             finish();
             return;
         }
 
-        setupFilterGrid();
+        setupFilterButtons();
         updateFilterStatus();
     }
 
@@ -99,98 +78,80 @@ public class FilterActivity extends BaseEditActivity {
                 resetFilter();
             }
         });
-
-        btnPreview.setOnClickListener(v -> {
-            if (!isProcessing) {
-                applyRealTimePreview();
-            }
-        });
     }
 
-    private void setupFilterGrid() {
-        filterContainer.removeAllViews();
-
+    private void setupFilterButtons() {
+        filterButtonsContainer.removeAllViews();
+        
+        // Create buttons in rows of 3
         LinearLayout currentRow = null;
-        for (int i = 0; i < filters.length; i++) {
-            // Create new row every 3 buttons
+        for (int i = 0; i < filterNames.length; i++) {
             if (i % 3 == 0) {
                 currentRow = new LinearLayout(this);
                 currentRow.setOrientation(LinearLayout.HORIZONTAL);
                 currentRow.setLayoutParams(new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 ));
-                filterContainer.addView(currentRow);
+                filterButtonsContainer.addView(currentRow);
             }
 
-            Button filterButton = createFilterButton(filters[i], filterDescriptions[i], i);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    0, 100, 1.0f
-            );
-            params.setMargins(3, 3, 3, 3);
-            filterButton.setLayoutParams(params);
+            Button filterButton = createFilterButton(filterNames[i]);
             currentRow.addView(filterButton);
         }
     }
 
-    private Button createFilterButton(String filterName, String description, int index) {
+    private Button createFilterButton(String filterName) {
         Button button = new Button(this);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.0f
+        );
+        params.setMargins(4, 4, 4, 4);
+        button.setLayoutParams(params);
         button.setText(filterName);
-        button.setTextSize(10);
+        button.setTextSize(12);
         button.setTextColor(0xFFFFFFFF);
-
-        // Different colors for filter categories
-        if (filterName.equals("Original")) {
-            button.setBackgroundColor(0xFF4CAF50); // Green
-        } else if (index >= 9) {
-            button.setBackgroundColor(0xFF9C27B0); // Purple for new filters
-        } else {
-            button.setBackgroundColor(0xFF666666); // Gray for classic
-        }
+        button.setBackgroundResource(R.drawable.edit_button_bg);
 
         button.setOnClickListener(v -> {
             if (!isProcessing) {
                 selectedFilter = filterName;
-                updateSelectedFilter();
-                updateFilterDescription(description);
                 updateFilterStatus();
-
-                // Visual feedback animation
-                button.animate()
-                        .scaleX(1.2f)
-                        .scaleY(1.2f)
-                        .setDuration(100)
-                        .withEndAction(() -> {
-                            button.animate()
-                                    .scaleX(1.0f)
-                                    .scaleY(1.0f)
-                                    .setDuration(100);
-                        });
-                
-                showToast("Filter: " + filterName + " selected");
+                applyRealTimePreview();
+                // Visual feedback
+                highlightSelectedButton(button);
             }
         });
 
         return button;
     }
 
-    private void updateSelectedFilter() {
-        tvSelectedFilter.setText("Selected: " + selectedFilter);
-    }
-
-    private void updateFilterDescription(String description) {
-        tvFilterDescription.setText(description);
+    private void highlightSelectedButton(Button selectedButton) {
+        // Reset all buttons
+        for (int i = 0; i < filterButtonsContainer.getChildCount(); i++) {
+            View row = filterButtonsContainer.getChildAt(i);
+            if (row instanceof LinearLayout) {
+                LinearLayout rowLayout = (LinearLayout) row;
+                for (int j = 0; j < rowLayout.getChildCount(); j++) {
+                    View child = rowLayout.getChildAt(j);
+                    if (child instanceof Button) {
+                        child.setBackgroundResource(R.drawable.edit_button_bg);
+                    }
+                }
+            }
+        }
+        // Highlight selected
+        selectedButton.setBackgroundColor(0xFF4CAF50);
     }
 
     private void updateFilterStatus() {
-        tvFilterStatus.setText("Filter: " + selectedFilter + " ready to apply");
+        tvFilterStatus.setText("Selected Filter: " + selectedFilter);
     }
 
     private void resetFilter() {
         selectedFilter = "Original";
-        updateSelectedFilter();
-        updateFilterDescription(filterDescriptions[0]);
         updateFilterStatus();
+        applyRealTimePreview();
         showToast("Filter reset to original");
     }
 
@@ -202,6 +163,7 @@ public class FilterActivity extends BaseEditActivity {
         }
 
         if (selectedFilter.equals("Original")) {
+            // Show original video
             videoView.stopPlayback();
             videoView.setVideoPath(videoPath);
             videoView.start();
@@ -211,7 +173,10 @@ public class FilterActivity extends BaseEditActivity {
             return;
         }
 
-        // 🔧 FIXED: Proper file path handling
+        generatePreview();
+    }
+
+    private void generatePreview() {
         previewPath = generateOutputPath("filter_preview");
         String inputPath = videoPath;
 
@@ -224,14 +189,18 @@ public class FilterActivity extends BaseEditActivity {
         }
 
         final String finalInputPath = inputPath;
-        final String finalPreviewPath = previewPath;
         final String filterCommand = getFilterFFmpegCommand(selectedFilter);
 
-        // 🔧 OFFICIAL FFMPEG-KIT COMMAND FORMAT (No quotes around paths)
-        String ffmpegCmd = String.format("-y -i %s -vf %s -t 5 -c:a copy %s",
-                finalInputPath, filterCommand, finalPreviewPath);
+        if (filterCommand.isEmpty()) {
+            showToast("Invalid filter selected");
+            return;
+        }
 
-        Log.d(TAG, "FFmpeg preview command: " + ffmpegCmd);
+        // 🔧 OFFICIAL FFMPEG-KIT COMMAND FORMAT
+        String ffmpegCmd = String.format("-y -i %s -vf %s -t 5 -c:a copy %s",
+                finalInputPath, filterCommand, previewPath);
+
+        Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
 
         isProcessing = true;
         setButtonsEnabled(false);
@@ -241,7 +210,6 @@ public class FilterActivity extends BaseEditActivity {
         progressDialog.setCancelable(false);
         progressDialog.show();
 
-        // 🔧 OFFICIAL FFMPEG-KIT ASYNC EXECUTION
         FFmpegKit.executeAsync(ffmpegCmd, session -> {
             uiHandler.post(() -> {
                 progressDialog.dismiss();
@@ -249,25 +217,25 @@ public class FilterActivity extends BaseEditActivity {
                 setButtonsEnabled(true);
 
                 if (ReturnCode.isSuccess(session.getReturnCode())) {
-                    File previewFile = new File(finalPreviewPath);
+                    File previewFile = new File(previewPath);
                     if (previewFile.exists() && previewFile.length() > 0) {
                         Log.d(TAG, "✅ Filter preview generated successfully");
                         videoView.stopPlayback();
-                        videoView.setVideoPath(finalPreviewPath);
+                        videoView.setVideoPath(previewPath);
                         videoView.start();
                         isPlaying = true;
                         btnPlayPause.setImageResource(R.drawable.ic_pause);
                         showToast("Preview: " + selectedFilter + " filter applied");
                     } else {
                         Log.e(TAG, "❌ Preview file not created properly");
-                        showToast("Preview file creation failed");
+                        showToast("Preview generation failed");
                     }
                 } else {
-                    Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
+                    Log.e(TAG, "❌ FFmpeg preview failed: " + session.getFailStackTrace());
                     showToast("Preview generation failed");
                 }
 
-                // Cleanup
+                // Cleanup temp input file
                 if (!finalInputPath.equals(videoPath)) {
                     new File(finalInputPath).delete();
                 }
@@ -292,7 +260,7 @@ public class FilterActivity extends BaseEditActivity {
         setButtonsEnabled(false);
 
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Applying filter transformations...");
+        progressDialog.setMessage("Applying " + selectedFilter + " filter...");
         progressDialog.setCancelable(false);
         progressDialog.show();
 
@@ -303,14 +271,20 @@ public class FilterActivity extends BaseEditActivity {
 
                 if (videoPath.startsWith("content://")) {
                     tempInputPath = copyVideoToInternalStorage(videoPath);
-                    if (tempInputPath == null) throw new Exception("Failed to prepare video");
+                    if (tempInputPath == null) {
+                        throw new Exception("Failed to prepare video");
+                    }
                 }
 
                 final String finalTempInputPath = tempInputPath;
-                final String finalOutputPath = outputPath;
                 final String filterCommand = getFilterFFmpegCommand(selectedFilter);
+                final String finalOutputPath = outputPath;
 
-                // 🔧 OFFICIAL COMMAND FORMAT
+                if (filterCommand.isEmpty()) {
+                    throw new Exception("Invalid filter command");
+                }
+
+                // 🔧 OFFICIAL FFMPEG-KIT COMMAND FORMAT
                 String ffmpegCmd = String.format("-y -i %s -vf %s -c:a copy %s",
                         finalTempInputPath, filterCommand, finalOutputPath);
 
@@ -361,59 +335,123 @@ public class FilterActivity extends BaseEditActivity {
         });
     }
 
-    // 🔧 ENHANCED: Professional FFmpeg filter commands for all 19 filters
+    // 🔧 COMPLETELY FIXED: Working FFmpeg filter commands
     private String getFilterFFmpegCommand(String filterName) {
+        Log.d(TAG, "Getting filter command for: " + filterName);
+        
+        String filterCmd = "";
+        
         switch (filterName) {
-            // Original 9 filters
-            case "Vintage": 
-                return "curves=vintage,eq=contrast=1.1:saturation=0.9";
-            case "Black & White": 
-                return "hue=s=0";
-            case "Sepia": 
-                return "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131";
-            case "Cold": 
-                return "eq=brightness=-0.05:saturation=0.8,colortemperature=temperature=9000";
-            case "Warm": 
-                return "eq=brightness=0.05:saturation=1.2,colortemperature=temperature=3200";
-            case "Dramatic": 
-                return "eq=contrast=1.5:saturation=1.3,unsharp=5:5:1.0";
-            case "Soft": 
-                return "eq=contrast=0.8:saturation=0.8,gblur=sigma=0.5";
-            case "Vivid": 
-                return "eq=contrast=1.2:saturation=1.8:brightness=0.05";
+            // ✅ BASIC WORKING FILTERS
+            case "Black & White":
+                filterCmd = "hue=s=0";
+                break;
+            
+            case "Sepia":
+                filterCmd = "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131";
+                break;
+            
+            // ✅ ENHANCED WORKING FILTERS
+            case "Vintage":
+                filterCmd = "eq=contrast=1.1:saturation=0.7:brightness=0.1";
+                break;
+            
+            case "Cold":
+                filterCmd = "eq=brightness=-0.1:saturation=0.8,hue=h=-15";
+                break;
+            
+            case "Warm":
+                filterCmd = "eq=brightness=0.1:saturation=1.2,hue=h=15";
+                break;
+            
+            case "Dramatic":
+                filterCmd = "eq=contrast=1.5:saturation=1.3:brightness=0.1";
+                break;
+            
+            case "Soft":
+                filterCmd = "eq=contrast=0.8:saturation=0.8,boxblur=1:1";
+                break;
+            
+            case "Vivid":
+                filterCmd = "eq=contrast=1.2:saturation=1.8:brightness=0.05";
+                break;
 
-            // 10 NEW PREMIUM FILTERS
-            case "Cinematic": 
-                return "curves=r='0/0.11 0.42/0.51 1/0.95':g='0/0 0.5/0.48 1/1':b='0/0.05 0.5/0.5 1/0.89',eq=contrast=1.2";
-            case "Retro": 
-                return "eq=contrast=1.3:saturation=1.4,colorchannelmixer=rr=1.1:gg=0.9:bb=0.7,vignette=angle=PI/3";
-            case "Neon": 
-                return "eq=contrast=1.5:saturation=2.0:brightness=0.1,colorbalance=ms=0.3:bs=-0.2";
-            case "Film Noir": 
-                return "hue=s=0,eq=contrast=1.8:brightness=-0.2,vignette=angle=PI/4";
-            case "Sunset": 
-                return "colortemperature=temperature=2700,eq=saturation=1.3:brightness=0.1,colorbalance=rs=0.3";
-            case "Ocean": 
-                return "colorbalance=cs=0.4:bs=0.3,eq=saturation=1.2,colortemperature=temperature=6500";
-            case "Forest": 
-                return "colorbalance=gs=0.4:cs=-0.1,eq=saturation=1.1:contrast=1.1";
-            case "Desert": 
-                return "colortemperature=temperature=3000,colorbalance=ys=0.3:rs=0.2,eq=saturation=1.2";
-            case "Arctic": 
-                return "colortemperature=temperature=8000,colorbalance=cs=0.2:bs=0.1,eq=brightness=0.1";
-            case "Urban": 
-                return "eq=contrast=1.3:saturation=0.9:brightness=-0.05,colorbalance=ms=-0.1:bs=0.1";
+            // ✅ ADVANCED WORKING FILTERS
+            case "Cinematic":
+                filterCmd = "eq=contrast=1.3:saturation=0.9:brightness=-0.05,curves=r=0/0.1:g=0/0:b=0/0.05";
+                break;
+            
+            case "Retro":
+                filterCmd = "eq=contrast=1.3:saturation=1.4:brightness=0.1,hue=h=20";
+                break;
+            
+            case "Neon":
+                filterCmd = "eq=contrast=1.5:saturation=2.0:brightness=0.15";
+                break;
+            
+            case "Film Noir":
+                filterCmd = "hue=s=0,eq=contrast=1.8:brightness=-0.2";
+                break;
+            
+            case "Sunset":
+                filterCmd = "eq=saturation=1.3:brightness=0.1,hue=h=25";
+                break;
+            
+            case "Ocean":
+                filterCmd = "eq=saturation=1.2:brightness=0.05,hue=h=-20";
+                break;
+            
+            case "Forest":
+                filterCmd = "eq=saturation=1.2:contrast=1.1,hue=h=-15";
+                break;
+            
+            case "Desert":
+                filterCmd = "eq=saturation=1.3:brightness=0.15,hue=h=30";
+                break;
+            
+            case "Arctic":
+                filterCmd = "eq=brightness=0.1:saturation=0.9,hue=h=-25";
+                break;
+            
+            case "Urban":
+                filterCmd = "eq=contrast=1.2:saturation=0.85:brightness=-0.05";
+                break;
 
-            default: 
-                return "null"; // Original - no filter
+            case "Original":
+            default:
+                filterCmd = ""; // No filter applied
+                break;
         }
+        
+        // 🔧 DEBUG: Log filter command
+        Log.d(TAG, "Filter '" + filterName + "' -> Command: '" + filterCmd + "'");
+        
+        if (filterCmd.isEmpty() && !filterName.equals("Original")) {
+            Log.w(TAG, "⚠️ Empty filter command for: " + filterName);
+            return "eq=contrast=1.0"; // Fallback to ensure something is applied
+        }
+        
+        return filterCmd;
     }
 
     private void setButtonsEnabled(boolean enabled) {
         btnApply.setEnabled(enabled);
         btnReset.setEnabled(enabled);
-        btnPreview.setEnabled(enabled);
         btnBack.setEnabled(enabled);
+        
+        // Disable/enable filter buttons
+        for (int i = 0; i < filterButtonsContainer.getChildCount(); i++) {
+            View row = filterButtonsContainer.getChildAt(i);
+            if (row instanceof LinearLayout) {
+                LinearLayout rowLayout = (LinearLayout) row;
+                for (int j = 0; j < rowLayout.getChildCount(); j++) {
+                    View child = rowLayout.getChildAt(j);
+                    if (child instanceof Button) {
+                        child.setEnabled(enabled);
+                    }
+                }
+            }
+        }
     }
 
     @Override
@@ -424,6 +462,7 @@ public class FilterActivity extends BaseEditActivity {
             progressDialog.dismiss();
         }
 
+        // Cleanup preview file
         if (previewPath != null) {
             File previewFile = new File(previewPath);
             if (previewFile.exists() && previewFile.delete()) {
