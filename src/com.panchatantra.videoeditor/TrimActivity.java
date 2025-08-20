@@ -1,719 +1,510 @@
 package com.panchatantra.videoeditor.fragments;
 
 import android.app.ProgressDialog;
-import android.content.Intent;
-import android.graphics.SurfaceTexture;
-import android.media.MediaCodec;
-import android.media.MediaCodecInfo;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
+import android.media.MediaMetadataRetriever;
 import android.media.MediaMuxer;
 import android.net.Uri;
-import android.opengl.GLES20;
-import android.opengl.GLSurfaceView;
 import android.util.Log;
-import android.view.Surface;
 import android.widget.Button;
-import android.widget.ImageButton;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.panchatantra.videoeditor.MainActivity;
+import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.R;
 
 import java.io.File;
-import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import javax.microedition.khronos.egl.EGLConfig;
-import javax.microedition.khronos.opengles.GL10;
-
-/**
- * Real-time preview with MediaCodec -> SurfaceTexture -> OpenGL (pass-through shader)
- * Fast export (no re-encode) with MediaExtractor + MediaMuxer within [startUs, endUs]
- */
 public class TrimActivity extends BaseEditActivity {
 
-    // UI
-    private GLSurfaceView glView;
-    private SeekBar seekBarStart, seekBarEnd;
-    private TextView tvStartTime, tvEndTime, tvDuration;
-    private Button btnApply, btnReset;
-    private ImageButton btnBack, btnPlayPause;
+    private static final String TAG = "TrimActivity";
 
-    // State
-    private String videoPath;
+    // UI Components
+    private SeekBar seekBarStart, seekBarEnd;
+    private TextView tvStartTime, tvEndTime, tvDuration, tvTrimStatus;
+    private Button btnApply, btnReset, btnPreview, btnSetStart, btnSetEnd;
+
+    // Trim values
     private int videoDurationMs = 0;
     private int startTimeMs = 0;
     private int endTimeMs = 0;
-    private boolean isPlaying = false;
+
+    // 🔧 NEW: Processing variables like FlipActivity
     private boolean isProcessing = false;
     private ProgressDialog progressDialog;
-
-    // Media / GL
-    private SurfaceCodecPlayer codecPlayer;
-    private String previewTempCopy; // if we copied content://
-
-    private final ExecutorService bg = Executors.newSingleThreadExecutor();
-    private static final String TAG = "TrimActivity";
+    private String previewPath;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     @Override
     protected int getLayoutResId() {
-        return R.layout.activity_trim; // <-- use a layout having GLSurfaceView instead of VideoView
+        return R.layout.activity_trim;
     }
 
     @Override
     protected void initSpecificViews() {
-        glView = findViewById(R.id.glSurfaceView);
+        Log.d(TAG, "Initializing TrimActivity with video: " + videoPath);
+
+        initTrimControls();
+        setupSeekBars();
+        
+        // 🔧 VALIDATION: Check if all required views are found
+        if (seekBarStart == null || seekBarEnd == null || btnApply == null || 
+            btnReset == null || tvTrimStatus == null) {
+            Log.e(TAG, "Required views not found in layout");
+            showToast("Error: Invalid layout configuration");
+            finish();
+            return;
+        }
+
+        // Get video duration after video is ready
+        setupVideoDurationDetection();
+    }
+
+    private void initTrimControls() {
         seekBarStart = findViewById(R.id.seekBarStart);
         seekBarEnd = findViewById(R.id.seekBarEnd);
         tvStartTime = findViewById(R.id.tvStartTime);
         tvEndTime = findViewById(R.id.tvEndTime);
         tvDuration = findViewById(R.id.tvDuration);
+        tvTrimStatus = findViewById(R.id.tvTrimStatus);
         btnApply = findViewById(R.id.btnApply);
         btnReset = findViewById(R.id.btnReset);
-        btnBack = findViewById(R.id.btnBack);
-        btnPlayPause = findViewById(R.id.btnPlayPause);
-
-        // Get path similar to FlipActivity
-        Intent intent = getIntent();
-        videoPath = intent.getStringExtra(MainActivity.EXTRA_VIDEO_PATH);
-        if (videoPath == null) {
-            showToast("No video selected");
-            finish();
-            return;
-        }
-
-        // GL setup
-        glView.setEGLContextClientVersion(2);
-        codecPlayer = new SurfaceCodecPlayer();
-        glView.setRenderer(codecPlayer);
-        glView.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY); // we’ll requestRender() from decoder callback
-
-        setupSeekBars();
+        btnPreview = findViewById(R.id.btnPreview);
+        btnSetStart = findViewById(R.id.btnSetStart);
+        btnSetEnd = findViewById(R.id.btnSetEnd);
     }
 
-    @Override
-    protected void onVideoPrepared() {
-        // Not used here (VideoView path), but BaseEditActivity calls it after setupVideo()
+    private void setupVideoDurationDetection() {
+        uiHandler.postDelayed(() -> {
+            try {
+                // Get video duration from MediaMetadataRetriever
+                MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+                if (videoPath.startsWith("content://")) {
+                    retriever.setDataSource(this, Uri.parse(videoPath));
+                } else {
+                    String filePath = videoPath.startsWith("file://") ? videoPath.substring(7) : videoPath;
+                    retriever.setDataSource(filePath);
+                }
+                
+                String durationStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                if (durationStr != null) {
+                    videoDurationMs = Integer.parseInt(durationStr);
+                }
+                retriever.release();
+                
+                Log.d(TAG, "Video duration: " + videoDurationMs + "ms");
+                initializeTrimControls();
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error getting video duration: " + e.getMessage(), e);
+                videoDurationMs = 30000; // Default 30 seconds
+                initializeTrimControls();
+            }
+        }, 1000);
     }
-    
-    
-    private void setIsVideoReady(boolean ready) {
-    // yaha par aap UI update kar sakte ho, jaise play button enable karna
-    // ya Toast show karna
-    if (ready) {
-        Toast.makeText(this, "Video Ready for Trimming!", Toast.LENGTH_SHORT).show();
+
+    private void initializeTrimControls() {
+        endTimeMs = videoDurationMs;
+        
+        seekBarStart.setMax(videoDurationMs);
+        seekBarEnd.setMax(videoDurationMs);
+        
+        seekBarStart.setProgress(0);
+        seekBarEnd.setProgress(videoDurationMs);
+        
+        updateTrimInfo();
+        updateTrimStatus();
     }
-}
-    
-    
 
     @Override
     protected void setupSpecificListeners() {
-        btnBack.setOnClickListener(v -> onBackPressed());
-        btnPlayPause.setOnClickListener(v -> togglePlayPause());
-        btnReset.setOnClickListener(v -> resetTrim());
-        btnApply.setOnClickListener(v -> { if (!isProcessing) applyChanges(); });
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        glView.onResume();
-        // Prepare decoder after surface becomes available
-        glView.queueEvent(() -> {
-            if (!codecPlayer.isPrepared) {
-                prepareDecoderAndDuration();
+        // 🔧 FIXED: Add processing state checks like FlipActivity
+        btnApply.setOnClickListener(v -> {
+            if (!isProcessing && validateTrimValues()) {
+                applyChanges();
             }
         });
-    }
+        
+        btnReset.setOnClickListener(v -> {
+            if (!isProcessing) {
+                resetTrim();
+            }
+        });
 
-    @Override
-    protected void onPause() {
-        super.onPause();
-        pausePlaybackInternal();
-        glView.onPause();
-    }
+        btnPreview.setOnClickListener(v -> {
+            if (!isProcessing) {
+                applyRealTimePreview();
+            }
+        });
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        releasePlayer();
-        if (progressDialog != null && progressDialog.isShowing()) progressDialog.dismiss();
-        if (previewTempCopy != null) {
-            File f = new File(previewTempCopy);
-            if (f.exists()) f.delete();
-        }
-        bg.shutdownNow();
+        btnSetStart.setOnClickListener(v -> {
+            if (!isProcessing && videoView != null) {
+                int currentPos = videoView.getCurrentPosition();
+                if (currentPos < endTimeMs) {
+                    startTimeMs = currentPos;
+                    seekBarStart.setProgress(startTimeMs);
+                    updateTrimInfo();
+                    updateTrimStatus();
+                    showToast("Start position set: " + formatTime(startTimeMs));
+                }
+            }
+        });
+
+        btnSetEnd.setOnClickListener(v -> {
+            if (!isProcessing && videoView != null) {
+                int currentPos = videoView.getCurrentPosition();
+                if (currentPos > startTimeMs) {
+                    endTimeMs = currentPos;
+                    seekBarEnd.setProgress(endTimeMs);
+                    updateTrimInfo();
+                    updateTrimStatus();
+                    showToast("End position set: " + formatTime(endTimeMs));
+                }
+            }
+        });
     }
 
     private void setupSeekBars() {
         seekBarStart.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                startTimeMs = Math.min(progress, endTimeMs);
-                updateTimeLabels();
-                seekTo(startTimeMs);
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && !isProcessing) {
+                    startTimeMs = Math.min(progress, endTimeMs - 1000); // Minimum 1 second
+                    updateTrimInfo();
+                    updateTrimStatus();
+                    
+                    // Seek video to start position
+                    if (videoView != null && isVideoReady) {
+                        videoView.seekTo(startTimeMs);
+                    }
+                }
             }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+            
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+                animateSeekBar(seekBar, true);
+            }
+            
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                animateSeekBar(seekBar, false);
+            }
         });
 
         seekBarEnd.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (!fromUser) return;
-                endTimeMs = Math.max(progress, startTimeMs);
-                updateTimeLabels();
-                if (codecPlayer != null) codecPlayer.setLoopWindowUs(msToUs(startTimeMs), msToUs(endTimeMs));
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && !isProcessing) {
+                    endTimeMs = Math.max(progress, startTimeMs + 1000); // Minimum 1 second
+                    updateTrimInfo();
+                    updateTrimStatus();
+                    
+                    // Seek video to end position
+                    if (videoView != null && isVideoReady) {
+                        videoView.seekTo(endTimeMs);
+                    }
+                }
             }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+            
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+                animateSeekBar(seekBar, true);
+            }
+            
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                animateSeekBar(seekBar, false);
+            }
         });
     }
 
-    private void updateTimeLabels() {
-        tvStartTime.setText("Start: " + formatTime(startTimeMs));
-        tvEndTime.setText("End: " + formatTime(endTimeMs));
-        tvDuration.setText("Duration: " + formatTime(Math.max(0, endTimeMs - startTimeMs)));
+    private void animateSeekBar(SeekBar seekBar, boolean isActive) {
+        float scale = isActive ? 1.05f : 1.0f;
+        seekBar.animate()
+                .scaleX(scale)
+                .scaleY(scale)
+                .setDuration(200)
+                .start();
     }
 
-    private String formatTime(int ms) {
-        int seconds = ms / 1000;
-        int minutes = seconds / 60;
-        seconds %= 60;
+    private void updateTrimInfo() {
+        tvStartTime.setText("Start: " + formatTime(startTimeMs));
+        tvEndTime.setText("End: " + formatTime(endTimeMs));
+        
+        int trimDuration = endTimeMs - startTimeMs;
+        tvDuration.setText("Duration: " + formatTime(trimDuration));
+    }
+
+    private void updateTrimStatus() {
+        int trimDuration = endTimeMs - startTimeMs;
+        float percentage = (float) trimDuration / videoDurationMs * 100;
+        
+        String status = String.format("Trim: %s - %s (%.1f%% of original)", 
+            formatTime(startTimeMs), formatTime(endTimeMs), percentage);
+        tvTrimStatus.setText(status);
+    }
+
+    private String formatTime(int milliseconds) {
+        if (milliseconds <= 0) return "00:00";
+        int totalSeconds = milliseconds / 1000;
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
         return String.format("%02d:%02d", minutes, seconds);
     }
 
-    protected void togglePlayPause() {
-        if (isPlaying) {
-            pausePlaybackInternal();
-        } else {
-            startPlaybackInternal();
+    private boolean validateTrimValues() {
+        if (startTimeMs >= endTimeMs) {
+            showToast("Start time must be before end time");
+            return false;
         }
-    }
-
-    private void startPlaybackInternal() {
-        if (codecPlayer == null || !codecPlayer.isPrepared) return;
-        codecPlayer.play();
-        isPlaying = true;
-        btnPlayPause.setImageResource(R.drawable.ic_pause);
-    }
-
-    private void pausePlaybackInternal() {
-        if (codecPlayer == null) return;
-        codecPlayer.pause();
-        isPlaying = false;
-        btnPlayPause.setImageResource(R.drawable.ic_play_arrow);
+        
+        int minDuration = 1000; // 1 second minimum
+        if (endTimeMs - startTimeMs < minDuration) {
+            showToast("Minimum trim duration is 1 second");
+            return false;
+        }
+        
+        return true;
     }
 
     private void resetTrim() {
         startTimeMs = 0;
         endTimeMs = videoDurationMs;
-        seekBarStart.setProgress(startTimeMs);
-        seekBarEnd.setProgress(endTimeMs);
-        updateTimeLabels();
-        if (codecPlayer != null) {
-            codecPlayer.setLoopWindowUs(0, msToUs(endTimeMs));
-            seekTo(0);
+        
+        seekBarStart.setProgress(0);
+        seekBarEnd.setProgress(videoDurationMs);
+        
+        updateTrimInfo();
+        updateTrimStatus();
+        
+        // Reset video to beginning
+        if (videoView != null && isVideoReady) {
+            videoView.seekTo(0);
         }
+        
+        showToast("Trim values reset");
     }
 
-    private void seekTo(int ms) {
-        if (codecPlayer != null && codecPlayer.isPrepared) {
-            codecPlayer.seekTo(msToUs(ms));
-        }
-    }
-
-    private void prepareDecoderAndDuration() {
-        // Handle content:// like FlipActivity
-        String sourcePath = videoPath;
-        if (videoPath.startsWith("content://")) {
-            String tmp = copyVideoToInternalStorage(videoPath);
-            if (tmp == null) {
-                uiHandler.post(() -> {
-                    showToast("Failed to prepare video");
-                    finish();
-                });
-                return;
-            }
-            previewTempCopy = tmp;
-            sourcePath = tmp;
-        }
-
-        final String finalSourcePath = sourcePath;
-        bg.execute(() -> {
-            try {
-                int durationMs = readDurationMs(finalSourcePath);
-                if (durationMs <= 0) throw new IOException("Invalid duration");
-
-                videoDurationMs = durationMs;
-                startTimeMs = 0;
-                endTimeMs = videoDurationMs;
-
-                uiHandler.post(() -> {
-                    seekBarStart.setMax(videoDurationMs);
-                    seekBarEnd.setMax(videoDurationMs);
-                    seekBarEnd.setProgress(videoDurationMs);
-                    updateTimeLabels();
-                });
-
-                codecPlayer.prepare(finalSourcePath, () -> glView.requestRender());
-                codecPlayer.setLoopWindowUs(0, msToUs(videoDurationMs));
-
-                uiHandler.post(() -> {
-                    setIsVideoReady(true);
-                    startPlaybackInternal();
-                });
-
-            } catch (Exception e) {
-                Log.e(TAG, "prepareDecoder failed", e);
-                uiHandler.post(() -> {
-                    showToast("Error: " + e.getMessage());
-                    finish();
-                });
-            }
-        });
-    }
-
-    private int readDurationMs(String path) throws IOException {
-        MediaExtractor ex = new MediaExtractor();
-        ex.setDataSource(path);
-        int durationUs = 0;
-        for (int i = 0; i < ex.getTrackCount(); i++) {
-            MediaFormat f = ex.getTrackFormat(i);
-            if (f.containsKey(MediaFormat.KEY_DURATION)) {
-                durationUs = Math.max(durationUs, (int) (f.getLong(MediaFormat.KEY_DURATION)));
-            }
-        }
-        ex.release();
-        return durationUs / 1000;
-    }
-
-    private static long msToUs(int ms) { return ms * 1000L; }
-
+    // 🔧 NEW: Real-time preview like FlipActivity
     @Override
     protected void applyRealTimePreview() {
-        // With MediaCodec+GL we already render live inside [start,end] by loop window
-        if (codecPlayer != null) {
-            codecPlayer.setLoopWindowUs(msToUs(startTimeMs), msToUs(endTimeMs));
-            seekTo(startTimeMs);
-            showToast("Preview window: " + formatTime(startTimeMs) + " → " + formatTime(endTimeMs));
+        if (isProcessing || !isVideoReady) {
+            showToast("Video not ready for preview");
+            return;
         }
+        
+        // Check if any changes exist
+        if (startTimeMs == 0 && endTimeMs == videoDurationMs) {
+            showToast("Preview: No trim applied");
+            return;
+        }
+
+        generateFFmpegPreview();
     }
 
-    @Override
-    protected void applyChanges() {
-        if (isProcessing) {
-            showToast("Please wait…");
-            return;
-        }
-        if (startTimeMs >= endTimeMs) {
-            showToast("Invalid range");
-            return;
+    private void generateFFmpegPreview() {
+        if (isProcessing) return;
+        
+        previewPath = generateOutputPath("trim_preview");
+        String inputPath = videoPath;
+        
+        if (videoPath.startsWith("content://")) {
+            inputPath = copyVideoToInternalStorage(videoPath);
+            if (inputPath == null) {
+                showToast("Failed to prepare video for preview");
+                return;
+            }
         }
 
+        final String finalInputPath = inputPath;
+        final String finalPreviewPath = previewPath;
+
+        // Convert milliseconds to seconds for FFmpeg
+        double startSec = startTimeMs / 1000.0;
+        double durationSec = (endTimeMs - startTimeMs) / 1000.0;
+
+        // 🔧 OFFICIAL FFMPEG-KIT COMMAND FORMAT
+        String ffmpegCmd = String.format("-y -ss %.2f -i %s -t %.2f -c copy %s",
+                startSec, finalInputPath, Math.min(durationSec, 5.0), finalPreviewPath);
+
+        Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
+
         isProcessing = true;
+        setButtonsEnabled(false);
+
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Trimming (no re-encode)...");
+        progressDialog.setMessage("Generating trim preview...");
         progressDialog.setCancelable(false);
         progressDialog.show();
 
-        final String src = (previewTempCopy != null) ? previewTempCopy : videoPath;
-        final String outPath = generateOutputPath("trim_mc");
-
-        final long startUs = msToUs(startTimeMs);
-        final long endUs = msToUs(endTimeMs);
-
-        bg.execute(() -> {
-            boolean ok = fastTrimNoReencode(src, outPath, startUs, endUs);
+        // 🔧 OFFICIAL FFMPEG-KIT ASYNC EXECUTION
+        FFmpegKit.executeAsync(ffmpegCmd, session -> {
             uiHandler.post(() -> {
-                if (progressDialog != null && progressDialog.isShowing()) progressDialog.dismiss();
+                progressDialog.dismiss();
                 isProcessing = false;
-
-                if (ok) {
-                    File f = new File(outPath);
-                    if (f.exists() && f.length() > 0) {
-                        showToast("Trim done!");
-                        returnResult(outPath);
+                setButtonsEnabled(true);
+                
+                if (ReturnCode.isSuccess(session.getReturnCode())) {
+                    File previewFile = new File(finalPreviewPath);
+                    if (previewFile.exists() && previewFile.length() > 0) {
+                        Log.d(TAG, "✅ Preview generated successfully");
+                        videoView.stopPlayback();
+                        videoView.setVideoPath(finalPreviewPath);
+                        videoView.start();
+                        isPlaying = true;
+                        btnPlayPause.setImageResource(R.drawable.ic_pause);
+                        showToast("Preview: Trim applied");
                     } else {
-                        showToast("Output not created");
+                        Log.e(TAG, "❌ Preview file not created properly");
+                        showToast("Preview file creation failed");
                     }
                 } else {
-                    showToast("Trim failed");
+                    Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
+                    showToast("Preview generation failed");
+                }
+                
+                // Cleanup
+                if (!finalInputPath.equals(videoPath)) {
+                    new File(finalInputPath).delete();
                 }
             });
         });
     }
 
-    private void releasePlayer() {
-        if (codecPlayer != null) {
-            codecPlayer.release();
-            codecPlayer = null;
+    // 🔧 COMPLETELY REWRITTEN: Real FFmpeg processing like FlipActivity
+    @Override
+    protected void applyChanges() {
+        if (isProcessing) {
+            showToast("Please wait, processing in progress...");
+            return;
         }
-    }
-
-    /**
-     * Fast trim using MediaExtractor + MediaMuxer (no re-encode).
-     * Cuts from nearest sync frame <= startUs until endUs.
-     */
-    private boolean fastTrimNoReencode(String input, String output, long startUs, long endUs) {
-        MediaExtractor extractor = new MediaExtractor();
-        MediaMuxer muxer = null;
-        try {
-            extractor.setDataSource(input);
-
-            int videoTrack = -1, audioTrack = -1;
-            MediaFormat videoFormat = null, audioFormat = null;
-
-            for (int i = 0; i < extractor.getTrackCount(); i++) {
-                MediaFormat fmt = extractor.getTrackFormat(i);
-                String mime = fmt.getString(MediaFormat.KEY_MIME);
-                if (mime == null) continue;
-                if (mime.startsWith("video/")) {
-                    videoTrack = i; videoFormat = fmt;
-                } else if (mime.startsWith("audio/")) {
-                    audioTrack = i; audioFormat = fmt;
-                }
-            }
-
-            if (videoTrack == -1 && audioTrack == -1) throw new IOException("No tracks found");
-
-            muxer = new MediaMuxer(output, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-
-            int outVideoTrack = -1, outAudioTrack = -1;
-            if (videoTrack != -1) outVideoTrack = muxer.addTrack(videoFormat);
-            if (audioTrack != -1) outAudioTrack = muxer.addTrack(audioFormat);
-
-            muxer.start();
-
-            // Write video
-            if (videoTrack != -1) {
-                extractor.selectTrack(videoTrack);
-                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
-
-                ByteBuffer buffer = ByteBuffer.allocate(1024 * 1024);
-                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-
-                while (true) {
-                    info.offset = 0;
-                    info.size = extractor.readSampleData(buffer, 0);
-                    if (info.size < 0) break;
-
-                    long sampleTime = extractor.getSampleTime();
-                    if (sampleTime > endUs) break;
-
-                    info.presentationTimeUs = sampleTime;
-                    info.flags = extractor.getSampleFlags();
-                    muxer.writeSampleData(outVideoTrack, buffer, info);
-
-                    if (!extractor.advance()) break;
-                }
-                extractor.unselectTrack(videoTrack);
-            }
-
-            // Write audio aligned to video window (best-effort)
-            if (audioTrack != -1) {
-                extractor.selectTrack(audioTrack);
-                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
-
-                ByteBuffer buffer = ByteBuffer.allocate(512 * 1024);
-                MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-
-                while (true) {
-                    info.offset = 0;
-                    info.size = extractor.readSampleData(buffer, 0);
-                    if (info.size < 0) break;
-
-                    long sampleTime = extractor.getSampleTime();
-                    if (sampleTime > endUs) break;
-
-                    info.presentationTimeUs = sampleTime;
-                    info.flags = extractor.getSampleFlags();
-                    muxer.writeSampleData(outAudioTrack, buffer, info);
-
-                    if (!extractor.advance()) break;
-                }
-                extractor.unselectTrack(audioTrack);
-            }
-
-            muxer.stop();
-            return true;
-
-        } catch (Exception e) {
-            Log.e(TAG, "fastTrimNoReencode failed", e);
-            return false;
-        } finally {
-            try { extractor.release(); } catch (Exception ignored) {}
-            try { if (muxer != null) muxer.release(); } catch (Exception ignored) {}
+        
+        if (!validateTrimValues()) return;
+        
+        // Check if no changes to apply
+        if (startTimeMs == 0 && endTimeMs == videoDurationMs) {
+            Log.d(TAG, "No trim changes selected, returning current video");
+            returnResult(videoPath);
+            return;
         }
-    }
+        
+        isProcessing = true;
+        setButtonsEnabled(false);
+        
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Applying trim transformation...");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
 
-    // --------- OpenGL + MediaCodec preview pipeline ---------
-
-    private class SurfaceCodecPlayer implements GLSurfaceView.Renderer, SurfaceTexture.OnFrameAvailableListener {
-        private int[] tex = new int[1];
-        private SurfaceTexture surfaceTexture;
-        private Surface surface;
-        private FullscreenOESTexture quad;
-
-        private MediaExtractor extractor;
-        private MediaCodec decoder;
-        private int videoTrack = -1;
-        private long loopStartUs = 0, loopEndUs = Long.MAX_VALUE;
-        private boolean isPrepared = false;
-        private boolean playing = false;
-
-        void prepare(String srcPath, Runnable requestRender) throws Exception {
-            // Create OES texture and SurfaceTexture
-            tex[0] = GLUtil.createOESTexture();
-            surfaceTexture = new SurfaceTexture(tex[0]);
-            surfaceTexture.setOnFrameAvailableListener(this);
-            surface = new Surface(surfaceTexture);
-            quad = new FullscreenOESTexture();
-
-            // Decoder
-            extractor = new MediaExtractor();
-            extractor.setDataSource(srcPath);
-            for (int i = 0; i < extractor.getTrackCount(); i++) {
-                MediaFormat f = extractor.getTrackFormat(i);
-                String mime = f.getString(MediaFormat.KEY_MIME);
-                if (mime != null && mime.startsWith("video/")) {
-                    videoTrack = i;
-                    extractor.selectTrack(videoTrack);
-                    decoder = MediaCodec.createDecoderByType(mime);
-                    decoder.configure(f, surface, null, 0);
-                    break;
-                }
-            }
-            if (decoder == null) throw new IOException("Video track not found");
-
-            decoder.start();
-            isPrepared = true;
-
-            // Kick off decode loop
-            new Thread(() -> decodeLoop(requestRender)).start();
-        }
-
-        void setLoopWindowUs(long start, long end) {
-            loopStartUs = Math.max(0, start);
-            loopEndUs = Math.max(loopStartUs + 1, end);
-        }
-
-        void play() { playing = true; }
-        void pause() { playing = false; }
-        void seekTo(long us) {
-            if (extractor == null || decoder == null) return;
+        executor.execute(() -> {
             try {
-                decoder.flush();
-                extractor.seekTo(us, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
-            } catch (Exception e) {
-                Log.w(TAG, "seek failed", e);
-            }
-        }
-
-        void release() {
-            playing = false;
-            try { if (decoder != null) decoder.stop(); } catch (Exception ignored) {}
-            try { if (decoder != null) decoder.release(); } catch (Exception ignored) {}
-            try { if (extractor != null) extractor.release(); } catch (Exception ignored) {}
-            if (surface != null) surface.release();
-            if (surfaceTexture != null) surfaceTexture.release();
-            isPrepared = false;
-        }
-
-        private void decodeLoop(Runnable requestRender) {
-            final long TIMEOUT_US = 20000;
-            MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-
-            while (isPrepared) {
-                if (!playing) {
-                    try { Thread.sleep(16); } catch (InterruptedException ignored) {}
-                    continue;
+                String outputPath = generateOutputPath("trimmed");
+                String tempInputPath = videoPath;
+                
+                if (videoPath.startsWith("content://")) {
+                    tempInputPath = copyVideoToInternalStorage(videoPath);
+                    if (tempInputPath == null) throw new Exception("Failed to prepare video");
                 }
 
-                // feed input
-                int in = decoder.dequeueInputBuffer(TIMEOUT_US);
-                if (in >= 0) {
-                    ByteBuffer buf = decoder.getInputBuffer(in);
-                    if (buf != null) {
-                        int size = extractor.readSampleData(buf, 0);
-                        long pts = (size >= 0) ? extractor.getSampleTime() : 0;
-                        if (size < 0) {
-                            decoder.queueInputBuffer(in, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                final String finalTempInputPath = tempInputPath;
+                final String finalOutputPath = outputPath;
+
+                // Convert milliseconds to seconds for FFmpeg
+                double startSec = startTimeMs / 1000.0;
+                double durationSec = (endTimeMs - startTimeMs) / 1000.0;
+
+                // 🔧 OFFICIAL COMMAND FORMAT - Fast copy without re-encoding
+                String ffmpegCmd = String.format("-y -ss %.2f -i %s -t %.2f -c copy %s",
+                        startSec, finalTempInputPath, durationSec, finalOutputPath);
+
+                Log.d(TAG, "Final FFmpeg command: " + ffmpegCmd);
+                Log.d(TAG, String.format("Trim parameters: start=%.2fs, duration=%.2fs", 
+                    startSec, durationSec));
+
+                FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                    uiHandler.post(() -> {
+                        progressDialog.dismiss();
+                        isProcessing = false;
+                        setButtonsEnabled(true);
+
+                        if (ReturnCode.isSuccess(session.getReturnCode())) {
+                            File outputFile = new File(finalOutputPath);
+                            if (outputFile.exists() && outputFile.length() > 0) {
+                                Log.d(TAG, "✅ Trim applied successfully");
+                                showToast("Trim applied successfully!");
+                                returnResult(finalOutputPath);
+                            } else {
+                                Log.e(TAG, "Output file creation failed");
+                                showToast("Processing failed");
+                                returnResult(videoPath);
+                            }
                         } else {
-                            // Looping window
-                            if (pts < loopStartUs) {
-                                extractor.seekTo(loopStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
-                                continue;
-                            }
-                            if (pts > loopEndUs) {
-                                extractor.seekTo(loopStartUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
-                                continue;
-                            }
-                            decoder.queueInputBuffer(in, 0, size, pts, 0);
-                            extractor.advance();
+                            Log.e(TAG, "FFmpeg processing failed: " + session.getFailStackTrace());
+                            showToast("Failed to apply trim");
+                            returnResult(videoPath);
                         }
-                    }
-                }
 
-                // drain output
-                int out = decoder.dequeueOutputBuffer(info, TIMEOUT_US);
-                if (out >= 0) {
-                    // render to surface
-                    decoder.releaseOutputBuffer(out, true);
-                    // wait for frame available then request render in onFrameAvailable
-                }
+                        // Cleanup temp files
+                        if (!finalTempInputPath.equals(videoPath)) {
+                            new File(finalTempInputPath).delete();
+                        }
+                        if (previewPath != null) {
+                            new File(previewPath).delete();
+                        }
+                    });
+                });
+
+            } catch (Exception e) {
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    Log.e(TAG, "Error during trim processing: " + e.getMessage(), e);
+                    showToast("Error: " + e.getMessage());
+                    returnResult(videoPath);
+                });
             }
-        }
-
-        @Override
-        public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-            // no-op
-        }
-
-        @Override
-        public void onSurfaceChanged(GL10 gl, int width, int height) {
-            GLES20.glViewport(0, 0, width, height);
-        }
-
-        @Override
-        public void onDrawFrame(GL10 gl) {
-            if (surfaceTexture != null) {
-                surfaceTexture.updateTexImage();
-            }
-            if (quad != null) {
-                quad.draw(tex[0]); // pass-through OES texture to screen
-            }
-        }
-
-        @Override
-        public void onFrameAvailable(SurfaceTexture surfaceTexture) {
-            // Called from decoder thread when a new frame is ready
-            glView.requestRender();
-        }
+        });
     }
 
-    // -------- Minimal GL helpers (OES pass-through) --------
-
-    static class GLUtil {
-        static int createOESTexture() {
-            int[] tex = new int[1];
-            GLES20.glGenTextures(1, tex, 0);
-            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex[0]);
-            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
-            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
-            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
-            GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-            return tex[0];
-        }
+    private void setButtonsEnabled(boolean enabled) {
+        btnApply.setEnabled(enabled);
+        btnReset.setEnabled(enabled);
+        btnPreview.setEnabled(enabled);
+        btnSetStart.setEnabled(enabled);
+        btnSetEnd.setEnabled(enabled);
+        btnBack.setEnabled(enabled);
+        
+        seekBarStart.setEnabled(enabled);
+        seekBarEnd.setEnabled(enabled);
     }
 
-    // Import for OES
-    public static class GLES11Ext {
-        public static final int GL_TEXTURE_EXTERNAL_OES = 0x8D65;
-    }
-
-    static class FullscreenOESTexture {
-        private static final String VERT =
-                "attribute vec4 aPos;" +
-                "attribute vec2 aTex;" +
-                "varying vec2 vTex;" +
-                "void main(){ gl_Position=aPos; vTex=aTex; }";
-
-        private static final String FRAG =
-                "#extension GL_OES_EGL_image_external : require\n" +
-                "precision mediump float;" +
-                "varying vec2 vTex;" +
-                "uniform samplerExternalOES uTex;" +
-                "void main(){ gl_FragColor = texture2D(uTex, vTex); }";
-
-        private int prog, aPos, aTex, uTex;
-        private int[] vbo = new int[2];
-
-        // full-screen quad
-        private final float[] POS = {
-                -1f, -1f,  1f, -1f,  -1f, 1f,   1f, 1f
-        };
-        private final float[] TEX = {
-                0f, 1f,  1f, 1f,  0f, 0f,  1f, 0f
-        };
-
-        FullscreenOESTexture() {
-            prog = linkProgram(compile(GLES20.GL_VERTEX_SHADER, VERT),
-                               compile(GLES20.GL_FRAGMENT_SHADER, FRAG));
-            aPos = GLES20.glGetAttribLocation(prog, "aPos");
-            aTex = GLES20.glGetAttribLocation(prog, "aTex");
-            uTex = GLES20.glGetUniformLocation(prog, "uTex");
-
-            GLES20.glGenBuffers(2, vbo, 0);
-            // positions
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo[0]);
-            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, POS.length * 4, java.nio.ByteBuffer.allocateDirect(POS.length * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().put(POS).position(0), GLES20.GL_STATIC_DRAW);
-            // tex
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo[1]);
-            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, TEX.length * 4, java.nio.ByteBuffer.allocateDirect(TEX.length * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer().put(TEX).position(0), GLES20.GL_STATIC_DRAW);
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
         }
-
-        void draw(int texId) {
-            GLES20.glUseProgram(prog);
-
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texId);
-            GLES20.glUniform1i(uTex, 0);
-
-            // pos
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo[0]);
-            GLES20.glEnableVertexAttribArray(aPos);
-            GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, 0);
-
-            // tex
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo[1]);
-            GLES20.glEnableVertexAttribArray(aTex);
-            GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 0, 0);
-
-            // draw 4 vertices as triangle strip
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
-
-            // cleanup
-            GLES20.glDisableVertexAttribArray(aPos);
-            GLES20.glDisableVertexAttribArray(aTex);
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
-            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, 0);
-            GLES20.glUseProgram(0);
-        }
-
-        private static int compile(int type, String src) {
-            int sh = GLES20.glCreateShader(type);
-            GLES20.glShaderSource(sh, src);
-            GLES20.glCompileShader(sh);
-            int[] ok = new int[1];
-            GLES20.glGetShaderiv(sh, GLES20.GL_COMPILE_STATUS, ok, 0);
-            if (ok[0] == 0) {
-                String log = GLES20.glGetShaderInfoLog(sh);
-                GLES20.glDeleteShader(sh);
-                throw new RuntimeException("Shader compile failed: " + log);
+        
+        // Cleanup temp files
+        if (previewPath != null) {
+            try {
+                new File(previewPath).delete();
+            } catch (Exception e) {
+                Log.w(TAG, "Could not delete preview file: " + previewPath);
             }
-            return sh;
         }
-
-        private static int linkProgram(int vs, int fs) {
-            int p = GLES20.glCreateProgram();
-            GLES20.glAttachShader(p, vs);
-            GLES20.glAttachShader(p, fs);
-            GLES20.glLinkProgram(p);
-            int[] ok = new int[1];
-            GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0);
-            if (ok[0] == 0) {
-                String log = GLES20.glGetProgramInfoLog(p);
-                GLES20.glDeleteProgram(p);
-                throw new RuntimeException("Program link failed: " + log);
-            }
-            return p;
-        }
+        
+        // Shutdown executor
+        executor.shutdownNow();
+        
+        Log.d(TAG, "TrimActivity destroyed and resources cleaned up");
     }
 }
