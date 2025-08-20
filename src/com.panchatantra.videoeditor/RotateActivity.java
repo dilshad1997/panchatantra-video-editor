@@ -24,6 +24,8 @@ import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 import java.io.File;
+import java.io.IOException;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -369,132 +371,7 @@ public class RotateActivity extends BaseEditActivity {
         return Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), matrix, true);
     }
 
-    // Generate FFmpeg video preview for more accurate representation
-    private void generateFFmpegPreview() {
-        if (isProcessing) {
-            Log.d(TAG, "Preview generation already in progress");
-            return;
-        }
-
-        // Clean up previous preview
-        if (previewPath != null) {
-            try {
-                new File(previewPath).delete();
-            } catch (Exception e) {
-                Log.w(TAG, "Could not delete previous preview", e);
-            }
-        }
-
-        previewPath = generateOutputPath("rotate_preview");
-        String inputPath = videoPath;
-
-        // Copy content URI to temporary file if needed
-        if (videoPath.startsWith("content://")) {
-            inputPath = copyVideoToInternalStorage(videoPath);
-            if (inputPath == null) {
-                Log.e(TAG, "Failed to prepare video for preview");
-                showToast("Failed to prepare video for preview");
-                return;
-            }
-        }
-
-        final String finalInputPath = inputPath;
-        final String finalPreviewPath = previewPath;
-
-        // Build FFmpeg filter command using official syntax
-        StringBuilder filterCommand = new StringBuilder();
-        
-        // Add rotation filter (using transpose for standard rotations)
-        if (rotation == 90) {
-            filterCommand.append("transpose=1"); // 90° clockwise
-        } else if (rotation == 180) {
-            filterCommand.append("transpose=1,transpose=1"); // 180°
-        } else if (rotation == 270 || rotation == -90) {
-            filterCommand.append("transpose=2"); // 90° counter-clockwise
-        } else if (rotation != 0) {
-            // For arbitrary angles, use rotate filter
-            double radians = Math.toRadians(rotation);
-            filterCommand.append(String.format("rotate=%.6f:fillcolor=black", radians));
-        }
-        
-        // Add horizontal flip
-        if (isFlippedHorizontal) {
-            if (filterCommand.length() > 0) filterCommand.append(",");
-            filterCommand.append("hflip");
-        }
-        
-        // Add vertical flip
-        if (isFlippedVertical) {
-            if (filterCommand.length() > 0) filterCommand.append(",");
-            filterCommand.append("vflip");
-        }
-
-        // Create preview command with shorter duration for faster processing
-        String ffmpegCmd = String.format(
-            "-i \"%s\" -vf \"%s\" -t 2 -c:v libx264 -preset ultrafast -crf 28 -c:a copy -y \"%s\"",
-            finalInputPath, filterCommand.toString(), finalPreviewPath
-        );
-        
-        Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
-
-        // Show loading state
-        isProcessing = true;
-        tvPreview.setText("Generating preview...");
-
-        executor.execute(() -> {
-            FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                uiHandler.post(() -> {
-                    isProcessing = false;
-                    if (ReturnCode.isSuccess(session.getReturnCode())) {
-                        File previewFile = new File(finalPreviewPath);
-                        if (previewFile.exists() && previewFile.length() > 0) {
-                            Log.d(TAG, "✅ Preview generated successfully: " + finalPreviewPath);
-                            
-                            // Load preview without affecting original video path
-                            try {
-                                videoView.stopPlayback();
-                                videoView.setVideoURI(Uri.fromFile(previewFile));
-                                videoView.setOnPreparedListener(mp -> {
-                                    mp.setLooping(true);
-                                    videoView.start();
-                                    isPlaying = true;
-                                    if (btnPlayPause != null) {
-                                        btnPlayPause.setImageResource(R.drawable.ic_pause);
-                                    }
-                                });
-
-                                String previewText = String.format("Preview: %d°", rotation);
-                                if (isFlippedHorizontal) previewText += " H-Flip";
-                                if (isFlippedVertical) previewText += " V-Flip";
-                                tvPreview.setText(previewText);
-                                
-                            } catch (Exception e) {
-                                Log.e(TAG, "Error loading preview: " + e.getMessage(), e);
-                                tvPreview.setText("Preview failed to load");
-                            }
-                        } else {
-                            Log.e(TAG, "❌ Preview file not created properly");
-                            tvPreview.setText("Preview generation failed");
-                        }
-                    } else {
-                        Log.e(TAG, "❌ FFmpeg preview failed: " + session.getFailStackTrace());
-                        tvPreview.setText("Preview generation failed");
-                    }
-
-                    // Cleanup temp input file
-                    if (!finalInputPath.equals(videoPath)) {
-                        try {
-                            new File(finalInputPath).delete();
-                        } catch (Exception e) {
-                            Log.w(TAG, "Could not delete temp input file", e);
-                        }
-                    }
-                });
-            });
-        });
-    }
-
-    // 🔧 FIXED: Apply changes with official FFmpeg commands
+    // 🔧 FIXED: Fast Hardware Accelerated Apply Changes
     @Override
     protected void applyChanges() {
         if (isProcessing) {
@@ -504,7 +381,7 @@ public class RotateActivity extends BaseEditActivity {
 
         // Check if any changes need to be applied
         if (rotation == 0 && !isFlippedHorizontal && !isFlippedVertical) {
-            Log.d(TAG, "No changes detected, returning original video");
+            Log.d(TAG, "No changes detected, returning original");
             returnResult(videoPath);
             return;
         }
@@ -528,28 +405,29 @@ public class RotateActivity extends BaseEditActivity {
                 if (videoPath.startsWith("content://")) {
                     inputPath = copyVideoToInternalStorage(videoPath);
                     if (inputPath == null) {
-                        throw new Exception("Failed to prepare video for processing");
+                        throw new IOException("Failed to prepare video for processing");
                     }
+                    Log.d(TAG, "📁 Prepared temp file: " + inputPath);
                 }
                 
                 final String finalInputPath = inputPath;
                 final String finalOutputPath = outputPath;
                 final String originalPath = videoPath;
                 
-                // 🚀 Build FFmpeg filter command using OFFICIAL syntax
+                // 🚀 Build Hardware Accelerated FFmpeg command
                 StringBuilder filterCommand = new StringBuilder();
                 
-                // Add rotation using transpose (official method)
+                // Add rotation using transpose (hardware optimized)
                 if (rotation == 90) {
                     filterCommand.append("transpose=1"); // 90° clockwise
                 } else if (rotation == 180) {
                     filterCommand.append("transpose=1,transpose=1"); // 180° (90° twice)
                 } else if (rotation == 270 || rotation == -90) {
-                    filterCommand.append("transpose=2"); // 90° counter-clockwise (270° clockwise)
+                    filterCommand.append("transpose=2"); // 90° counter-clockwise
                 } else if (rotation != 0) {
                     // For arbitrary angles, use rotate filter
                     double radians = Math.toRadians(rotation);
-                    filterCommand.append(String.format("rotate=%.6f:fillcolor=black", radians));
+                    filterCommand.append(String.format(Locale.US, "rotate=%.6f*PI/180", (double)rotation));
                 }
                 
                 // Add flips
@@ -563,57 +441,52 @@ public class RotateActivity extends BaseEditActivity {
                     filterCommand.append("vflip");
                 }
                 
-                // 🔧 OFFICIAL FFmpeg command format
-                String ffmpegCmd = String.format(
-                    "-i \"%s\" -vf \"%s\" -c:a copy -y \"%s\"",
+                // 🔧 Hardware Accelerated FFmpeg command with MediaCodec
+                String ffmpegCmd = String.format(Locale.US,
+                    "-y -i \"%s\" -vf \"%s\" -c:v h264_mediacodec -preset ultrafast -b:v 8M -r 30 -c:a copy \"%s\"",
                     finalInputPath,
                     filterCommand.toString(),
                     finalOutputPath
                 );
                 
-                Log.d(TAG, "FFmpeg Command: " + ffmpegCmd);
+                // Fallback to software encoder if MediaCodec fails
+                String fallbackCmd = String.format(Locale.US,
+                    "-y -i \"%s\" -vf \"%s\" -c:v libx264 -preset ultrafast -crf 28 -c:a copy \"%s\"",
+                    finalInputPath,
+                    filterCommand.toString(),
+                    finalOutputPath
+                );
                 
-                // Execute FFmpeg
+                Log.d(TAG, "🚀 Primary command (MediaCodec): " + ffmpegCmd);
+                Log.d(TAG, "🔄 Fallback command (Software): " + fallbackCmd);
+                
+                // Execute Primary FFmpeg command with MediaCodec
                 FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                    uiHandler.post(() -> {
-                        try {
-                            progressDialog.dismiss();
-                            isProcessing = false;
-                            setButtonsEnabled(true);
-                            btnApply.setText("APPLY ROTATION");
+                    int returnCode = session.getReturnCode().getValue();
+                    String failStackTrace = session.getFailStackTrace();
+                    
+                    Log.d(TAG, "🔍 Primary FFmpeg completed with return code: " + returnCode);
+                    if (failStackTrace != null && !failStackTrace.isEmpty()) {
+                        Log.e(TAG, "❌ Primary FFmpeg error: " + failStackTrace);
+                    }
+                    
+                    if (ReturnCode.isSuccess(session.getReturnCode())) {
+                        // Primary command succeeded
+                        handleSuccessfulProcessing(finalOutputPath, originalPath, finalInputPath);
+                    } else {
+                        // Primary failed, try fallback
+                        Log.w(TAG, "🔄 Primary command failed, trying fallback...");
+                        FFmpegKit.executeAsync(fallbackCmd, fallbackSession -> {
+                            int fallbackReturnCode = fallbackSession.getReturnCode().getValue();
+                            Log.d(TAG, "🔍 Fallback FFmpeg completed with return code: " + fallbackReturnCode);
                             
-                            if (ReturnCode.isSuccess(session.getReturnCode())) {
-                                File outputFile = new File(finalOutputPath);
-                                if (outputFile.exists() && outputFile.length() > 0) {
-                                    Log.d(TAG, "✅ Rotation successful! File size: " + outputFile.length());
-                                    showToast("Rotation applied successfully!");
-                                    
-                                    // Return result to MainActivity
-                                    Intent resultIntent = new Intent();
-                                    resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalOutputPath);
-                                    setResult(RESULT_OK, resultIntent);
-                                    finish();
-                                } else {
-                                    Log.e(TAG, "❌ Output file not created or empty");
-                                    showToast("Processing failed - output file issue");
-                                    returnResult(originalPath);
-                                }
+                            if (ReturnCode.isSuccess(fallbackSession.getReturnCode())) {
+                                handleSuccessfulProcessing(finalOutputPath, originalPath, finalInputPath);
                             } else {
-                                Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
-                                showToast("FFmpeg processing failed");
-                                returnResult(originalPath);
+                                handleFailedProcessing(originalPath, finalInputPath);
                             }
-                            
-                            // Cleanup temp file
-                            if (!finalInputPath.equals(originalPath)) {
-                                new File(finalInputPath).delete();
-                            }
-                            
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error in result callback: " + e.getMessage(), e);
-                            returnResult(originalPath);
-                        }
-                    });
+                        });
+                    }
                 });
                 
             } catch (Exception e) {
@@ -626,6 +499,67 @@ public class RotateActivity extends BaseEditActivity {
                     showToast("Error: " + e.getMessage());
                     returnResult(videoPath);
                 });
+            }
+        });
+    }
+
+    private void handleSuccessfulProcessing(String outputPath, String originalPath, String inputPath) {
+        uiHandler.post(() -> {
+            try {
+                progressDialog.dismiss();
+                isProcessing = false;
+                setButtonsEnabled(true);
+                btnApply.setText("APPLY ROTATION");
+                
+                File outputFile = new File(outputPath);
+                if (outputFile.exists() && outputFile.length() > 0) {
+                    Log.d(TAG, "✅ Rotation successful! File size: " + outputFile.length());
+                    showToast("Rotation applied successfully!");
+                    
+                    // 🔧 QUICK Return to MainActivity
+                    Intent resultIntent = new Intent();
+                    resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, outputPath);
+                    setResult(RESULT_OK, resultIntent);
+                    finish();
+                } else {
+                    Log.e(TAG, "❌ Output file not created or empty");
+                    showToast("Processing failed - output file issue");
+                    returnResult(originalPath);
+                }
+                
+                // Cleanup temp file
+                if (!inputPath.equals(originalPath)) {
+                    new File(inputPath).delete();
+                    Log.d(TAG, "🧹 Cleaned up temp input file");
+                }
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error in success callback: " + e.getMessage(), e);
+                returnResult(originalPath);
+            }
+        });
+    }
+
+    private void handleFailedProcessing(String originalPath, String inputPath) {
+        uiHandler.post(() -> {
+            try {
+                progressDialog.dismiss();
+                isProcessing = false;
+                setButtonsEnabled(true);
+                btnApply.setText("APPLY ROTATION");
+                
+                Log.e(TAG, "❌ Both primary and fallback FFmpeg commands failed");
+                showToast("Failed to apply rotation - codec error");
+                returnResult(originalPath);
+                
+                // Cleanup temp file
+                if (!inputPath.equals(originalPath)) {
+                    new File(inputPath).delete();
+                }
+                
+            } catch (Exception e) {
+                Log.e(TAG, "Error in failure callback: " + e.getMessage(), e);
+                returnResult(originalPath);
             }
         });
     }
