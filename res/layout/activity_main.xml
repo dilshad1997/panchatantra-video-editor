@@ -313,6 +313,14 @@
                     style="@style/EditButtonStyle"
                     android:layout_weight="1"
                     android:text="MERGE" />
+                    
+                    
+            <Button
+                    android:id="@+id/btnBg"
+                    style="@style/EditButtonStyle"
+                    android:layout_weight="1"
+                    android:text="BGREMO" />        
+                    
             
               </LinearLayout>
             

@@ -47,7 +47,7 @@ import com.panchatantra.videoeditor.fragments.RotateActivity;
 import com.panchatantra.videoeditor.fragments.FlipActivity;
 import com.panchatantra.videoeditor.fragments.CropActivity;
 import com.panchatantra.videoeditor.fragments.MergerActivity;
-
+import com.panchatantra.videoeditor.fragments.BGActivity;
 
 
 
@@ -78,7 +78,7 @@ public class MainActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private Button btnTrim, btnMusic, btnFilter, btnEffect;
     private Button btnText, btnSticker, btnSpeed, btnEnhance;
-    private Button btnRecord, btnRotate, btnFlip, btnMerge, btnCrop;
+    private Button btnRecord, btnRotate, btnFlip, btnMerge,btnBg, btnCrop;
     private ImageButton btnBack, btnRewind, btnPlayPause, btnFastForward;
     private Button btnSave, btnPickVideo;
     private ImageButton btnHome, btnExport, btnShare;
@@ -443,6 +443,8 @@ public class MainActivity extends AppCompatActivity {
         btnFlip = findViewById(R.id.btnFlip);
         btnCrop = findViewById(R.id.btnCrop);
         btnMerge = findViewById(R.id.btnMerge);
+        btnBg = findViewById(R.id.btnBg);
+        
         
         btnHome = findViewById(R.id.btnHome);
         btnExport = findViewById(R.id.btnExport);
@@ -455,7 +457,7 @@ public class MainActivity extends AppCompatActivity {
             btnFastForward == null || btnPickVideo == null || btnTrim == null || btnMusic == null ||
             btnFilter == null || btnEffect == null || btnText == null || btnSticker == null ||
             btnSpeed == null || btnEnhance == null || btnRecord == null || btnRotate == null ||
-            btnFlip == null || btnCrop == null || btnMerge == null  ||  btnHome == null || btnExport == null || btnShare == null) {
+            btnFlip == null || btnCrop == null || btnMerge == null  || btnBg == null || btnHome == null || btnExport == null || btnShare == null) {
             
             Log.e(TAG, "Required views not found in layout");
             Toast.makeText(this, "Error: Invalid layout configuration", Toast.LENGTH_SHORT).show();
@@ -486,6 +488,10 @@ public class MainActivity extends AppCompatActivity {
         btnFlip.setOnClickListener(v -> openEditingActivity(FlipActivity.class, "FLIP"));
         btnCrop.setOnClickListener(v -> openEditingActivity(CropActivity.class, "CROP"));
         btnMerge.setOnClickListener(v -> openEditingActivity(MergerActivity.class, "MERGE"));
+        btnBg.setOnClickListener(v -> openEditingActivity(BGActivity.class, "BGREMO"));
+
+
+
 
         btnHome.setOnClickListener(v -> goToVideoSelection());
         btnExport.setOnClickListener(v -> exportVideo());
