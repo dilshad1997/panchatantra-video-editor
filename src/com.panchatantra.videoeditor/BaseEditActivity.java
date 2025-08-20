@@ -496,18 +496,27 @@ public abstract class BaseEditActivity extends AppCompatActivity {
     }
 
     private void returnToMainActivity(String videoPath, int resultCode) {
-        if (isDestroyed) return;
+    if (isDestroyed) return;
+    
+    Intent resultIntent = new Intent();
+    if (videoPath != null) {
+        // FIXED: Ensure proper path format for MainActivity
+        String finalPath = videoPath;
         
-        Intent resultIntent = new Intent();
-        if (videoPath != null) {
-            // 🔧 FIXED: Normalize path before returning
-            String normalizedPath = normalizeVideoPath(videoPath);
-            resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, normalizedPath);
-            Log.d(TAG, "Setting result with normalized video path: " + normalizedPath);
+        // Convert file path to proper format if needed
+        if (!videoPath.startsWith("content://") && !videoPath.startsWith("file://")) {
+            File videoFile = new File(videoPath);
+            if (videoFile.exists()) {
+                finalPath = videoFile.getAbsolutePath(); // Use absolute path instead of URI
+            }
         }
-        setResult(resultCode, resultIntent);
-        finish();
+        
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalPath);
+        Log.d(TAG, "Returning result with video path: " + finalPath);
     }
+    setResult(resultCode, resultIntent);
+    finish();
+}
 
     protected void showToast(String message) {
         if (!isDestroyed) {

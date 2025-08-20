@@ -459,27 +459,25 @@ public class RotateActivity extends BaseEditActivity {
                                 setButtonsEnabled(true);
                                 btnApply.setText("APPLY ROTATION");
 
-                                if (ReturnCode.isSuccess(session.getReturnCode())) {
-                                    File outputFile = new File(finalOutputPath);
-                                    if (outputFile.exists() && outputFile.length() > 0) {
-                                        Log.d(TAG, "Success! Output file size: " + outputFile.length());
-                                        showToast("Rotation applied successfully!");
-                                        
-                                        // Return to MainActivity
-                                        Intent resultIntent = new Intent();
-                                        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalOutputPath);
-                                        setResult(RESULT_OK, resultIntent);
-                                        finish();
-                                    } else {
-                                        Log.e(TAG, "Output file not created");
-                                        showToast("Processing failed - no output");
-                                        returnResult(originalPath);
-                                    }
-                                } else {
-                                    Log.e(TAG, "FFmpeg failed with code: " + returnCode);
-                                    showToast("Rotation failed");
-                                    returnResult(originalPath);
-                                }
+                                // Replace existing success callback with:
+if (ReturnCode.isSuccess(session.getReturnCode())) {
+    File outputFile = new File(finalOutputPath);
+    if (outputFile.exists() && outputFile.length() > 0) {
+        Log.d(TAG, "Success! Output file size: " + outputFile.length());
+        showToast("Rotation applied successfully!");
+        
+        // FIXED: Return absolute file path instead of URI
+        Intent resultIntent = new Intent();
+        resultIntent.putExtra(MainActivity.EXTRA_VIDEO_PATH, finalOutputPath); // Direct file path
+        setResult(RESULT_OK, resultIntent);
+        finish();
+    } else {
+        Log.e(TAG, "Output file not created");
+        showToast("Processing failed - no output");
+        returnResult(originalPath);
+    }
+}
+
 
                                 // Cleanup temp file
                                 if (!finalInputPath.equals(originalPath)) {

@@ -159,32 +159,33 @@ public class MainActivity extends AppCompatActivity {
         if (videoPath == null || videoPath.isEmpty()) return false;
 
         try {
-            if (videoPath.startsWith("content://")) {
-                Uri uri = Uri.parse(videoPath);
-                try (InputStream stream = getContentResolver().openInputStream(uri)) {
-                    if (stream != null) {
-                        // Quick validation - read small buffer
-                        byte[] buffer = new byte[512];
-                        int bytesRead = stream.read(buffer);
-                        Log.d(TAG, "✅ Content URI validation successful, bytes read: " + bytesRead);
-                        return bytesRead > 0;
-                    }
-                }
-                return false;
-            } else {
-                String filePath = videoPath.startsWith("file://") ? 
-                    videoPath.substring(7) : videoPath;
-                File file = new File(filePath);
-                boolean isValid = file.exists() && file.canRead() && file.length() > 0;
-                Log.d(TAG, "✅ File path validation: exists=" + file.exists() + 
-                      ", readable=" + file.canRead() + ", size=" + file.length());
-                return isValid;
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error in fast validation: " + e.getMessage(), e);
-            return false;
-        }
+            // In loadVideo method, replace URI creation with:
+Uri videoUri;
+if (videoPath.startsWith("content://")) {
+    videoUri = Uri.parse(videoPath);
+    Log.d(TAG, "Using content URI: " + videoUri);
+} else {
+    // FIXED: Handle both file:// and absolute paths
+    File videoFile;
+    if (videoPath.startsWith("file://")) {
+        videoFile = new File(videoPath.substring(7));
+    } else {
+        videoFile = new File(videoPath);
     }
+    
+    if (!videoFile.exists()) {
+        throw new Exception("Video file does not exist: " + videoPath);
+    }
+    
+    // Use FileProvider for Android 7+ compatibility
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        videoUri = FileProvider.getUriForFile(this, 
+            getPackageName() + ".provider", videoFile);
+    } else {
+        videoUri = Uri.fromFile(videoFile);
+    }
+    Log.d(TAG, "Using file URI: " + videoUri);
+}
 
     // 🔧 NEW: Path normalization for consistent handling
     private String normalizeVideoPath(String path) {
@@ -576,13 +577,16 @@ public class MainActivity extends AppCompatActivity {
 
     // 🔧 IMPROVED: Better activity result handling
     private void handleEditActivityResult(int resultCode, Intent data) {
-        Log.d(TAG, "Edit activity result - ResultCode: " + resultCode);
+    Log.d(TAG, "Edit activity result - ResultCode: " + resultCode);
+    
+    if (resultCode == RESULT_OK && data != null) {
+        String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
+        Log.d(TAG, "Received edited video path: " + editedVideoPath);
         
-        if (resultCode == RESULT_OK && data != null) {
-            String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
-            Log.d(TAG, "Received edited video path: " + editedVideoPath);
-            
-            if (editedVideoPath != null && validateVideoPathFast(editedVideoPath)) {
+        if (editedVideoPath != null) {
+            // FIXED: Validate file exists before loading
+            File videoFile = new File(editedVideoPath);
+            if (videoFile.exists() && videoFile.length() > 0) {
                 String previousPath = currentVideoPath;
                 setCurrentVideoPath(editedVideoPath);
                 editingCount++;
@@ -591,31 +595,27 @@ public class MainActivity extends AppCompatActivity {
                 loadVideo(editedVideoPath);
                 showEditSuccessMessage();
                 cleanupTempFile(previousPath);
+                
+                // FIXED: Update UI immediately
+                runOnUiThread(() -> {
+                    if (!isDestroyed) {
+                        tvEditingStatus.setText("Edit applied successfully!");
+                        updateVideoInfo();
+                    }
+                });
             } else {
-                Log.w(TAG, "Invalid edited video path received, keeping current video");
-                if (currentVideoPath != null && validateVideoPathFast(currentVideoPath)) {
+                Log.w(TAG, "Edited video file does not exist: " + editedVideoPath);
+                Toast.makeText(this, "Edited video file not found", Toast.LENGTH_LONG).show();
+                if (currentVideoPath != null) {
                     loadVideo(currentVideoPath);
                 } else {
                     showVideoSelectionPrompt();
                 }
-                Toast.makeText(this, "Edit may not have been applied properly", Toast.LENGTH_SHORT).show();
-            }
-        } else if (resultCode == RESULT_CANCELED) {
-            Log.d(TAG, "Editing cancelled, reloading current video");
-            if (currentVideoPath != null && validateVideoPathFast(currentVideoPath)) {
-                loadVideo(currentVideoPath);
-            } else {
-                showVideoSelectionPrompt();
-            }
-        } else {
-            Log.w(TAG, "Unexpected edit result - resultCode: " + resultCode);
-            if (currentVideoPath != null && validateVideoPathFast(currentVideoPath)) {
-                loadVideo(currentVideoPath);
-            } else {
-                showVideoSelectionPrompt();
             }
         }
     }
+    
+}
 
     private void handleVideoPickResult(int resultCode, Intent data) {
         if (resultCode == RESULT_OK && data != null) {
