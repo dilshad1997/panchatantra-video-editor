@@ -296,6 +296,26 @@
                     android:text="CROP" />
 
             </LinearLayout>
+            
+            
+            
+            <!-- fourth Row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:weightSum="4"
+                android:layout_marginTop="10dp">
+
+            
+            <Button
+                    android:id="@+id/btnMerge"
+                    style="@style/EditButtonStyle"
+                    android:layout_weight="1"
+                    android:text="MERGE" />
+            
+              </LinearLayout>
+            
 
             <!-- Video Thumbnails Section -->
             <LinearLayout
