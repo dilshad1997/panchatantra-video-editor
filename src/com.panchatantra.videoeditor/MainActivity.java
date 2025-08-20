@@ -158,7 +158,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean validateVideoPathFast(String videoPath) {
         if (videoPath == null || videoPath.isEmpty()) return false;
 
-        try {
+        try { }
             // In loadVideo method, replace URI creation with:
 Uri videoUri;
 if (videoPath.startsWith("content://")) {
