@@ -1,15 +1,5 @@
 package com.panchatantra.videoeditor.fragments;
 
-
-
-import java.io.FileInputStream;
-
-import java.io.FileOutputStream;
-
-import java.io.IOException;
-
-
-
 import android.app.ProgressDialog;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -24,29 +14,30 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
 
+import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.MainActivity;
 import com.panchatantra.videoeditor.R;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * RotateActivity: Ultra-fast no-FFmpeg Android-only rotation and flip.
- */
 public class RotateActivity extends BaseEditActivity {
 
     private static final String TAG = "RotateActivity";
 
-    // UI controls
+    // UI Controls
     private Button btnRotate90, btnRotate180, btnRotate270, btnApply, btnReset;
     private TextView tvRotation, tvPreview;
     private SeekBar rotationSeekBar;
@@ -55,8 +46,9 @@ public class RotateActivity extends BaseEditActivity {
     private TextView tvAngleDisplay, tvTips;
     private LinearLayout premiumControls;
     private View rotationIndicator;
+    private ImageView imagePreview;
 
-    // State
+    // State Variables
     private int rotation = 0;
     private boolean isFlippedHorizontal = false;
     private boolean isFlippedVertical = false;
@@ -66,11 +58,8 @@ public class RotateActivity extends BaseEditActivity {
     private ProgressDialog progressDialog;
     private ExecutorService executor = Executors.newSingleThreadExecutor();
 
-    // Animation and UI
+    // Animation
     private float lastX = 0;
-
-    // Preview
-    private Bitmap previewFrame;
 
     @Override
     protected int getLayoutResId() {
@@ -79,6 +68,7 @@ public class RotateActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
+        // Basic views
         btnRotate90 = findViewById(R.id.btnRotate90);
         btnRotate180 = findViewById(R.id.btnRotate180);
         btnRotate270 = findViewById(R.id.btnRotate270);
@@ -87,6 +77,7 @@ public class RotateActivity extends BaseEditActivity {
         tvRotation = findViewById(R.id.tvRotation);
         tvPreview = findViewById(R.id.tvPreview);
 
+        // Premium views
         rotationSeekBar = findViewById(R.id.rotationSeekBar);
         btnFlipHorizontal = findViewById(R.id.btnFlipHorizontal);
         btnFlipVertical = findViewById(R.id.btnFlipVertical);
@@ -97,8 +88,9 @@ public class RotateActivity extends BaseEditActivity {
         tvTips = findViewById(R.id.tvTips);
         premiumControls = findViewById(R.id.premiumControls);
         rotationIndicator = findViewById(R.id.rotationIndicator);
-        previewHandler = new Handler(Looper.getMainLooper());
+        imagePreview = findViewById(R.id.imagePreview);
 
+        previewHandler = new Handler(Looper.getMainLooper());
         setupPremiumFeatures();
         updateAllDisplays();
         showTips();
@@ -118,6 +110,7 @@ public class RotateActivity extends BaseEditActivity {
             if (!isProcessing) applyChanges();
         });
         btnReset.setOnClickListener(v -> resetAll());
+        
         rotationSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -130,6 +123,7 @@ public class RotateActivity extends BaseEditActivity {
             @Override public void onStartTrackingTouch(SeekBar seekBar) { isDragging = true; }
             @Override public void onStopTrackingTouch(SeekBar seekBar) { isDragging = false; applyRealTimePreview(); }
         });
+        
         videoView.setOnTouchListener(this::onVideoTouch);
     }
 
@@ -283,7 +277,7 @@ public class RotateActivity extends BaseEditActivity {
     private void showTips() {
         String[] tips = {
                 "💡 Touch and drag video to rotate freely",
-                "💡 Use fine mode for precise 1-degree control",
+                "💡 Use fine mode for precise 1-degree control", 
                 "💡 Auto-rotate detects optimal viewing angle",
                 "💡 Combine rotation with flips for creative effects"
         };
@@ -302,42 +296,48 @@ public class RotateActivity extends BaseEditActivity {
         previewHandler.postDelayed(this::applyRealTimePreview, 100);
     }
 
-    // --- Super Fast Real-Time Preview Without FFmpeg ---
+    // 🚀 Real-Time Preview using bitmap rotation
     @Override
     protected void applyRealTimePreview() {
         if (isDragging || !isVideoReady) return;
-        // Reset preview and play original if no change
+        
+        // Reset to original if no changes
         if (rotation == 0 && !isFlippedHorizontal && !isFlippedVertical) {
-            if (videoView != null) {
-                videoView.seekTo(videoView.getCurrentPosition());
-                videoView.start();
+            if (imagePreview != null) {
+                imagePreview.setVisibility(View.GONE);
             }
             tvPreview.setText("Preview: Original video");
             return;
         }
 
-        // Get a frame snapshot at current time and show a rotated/flipped bitmap
+        // Show instant bitmap preview
         try {
             int currentPos = videoView.getCurrentPosition();
             MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+            
             if (videoPath.startsWith("content://")) {
                 retriever.setDataSource(this, Uri.parse(videoPath));
             } else {
                 retriever.setDataSource(videoPath);
             }
+            
             Bitmap frame = retriever.getFrameAtTime(currentPos * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
             retriever.release();
+            
             if (frame != null) {
                 Bitmap transformed = transformBitmap(frame, rotation, isFlippedHorizontal, isFlippedVertical);
                 frame.recycle();
-                // Show in a custom ImageView dialog (since VideoView can't show bitmap directly)
-                showPreviewDialog(transformed);
+                
+                // Show preview overlay
+                if (imagePreview != null) {
+                    imagePreview.setImageBitmap(transformed);
+                    imagePreview.setVisibility(View.VISIBLE);
+                }
+                
                 String previewText = String.format("Preview: %d°", rotation);
                 if (isFlippedHorizontal) previewText += " H-Flip";
                 if (isFlippedVertical) previewText += " V-Flip";
                 tvPreview.setText(previewText);
-            } else {
-                tvPreview.setText("Preview unavailable");
             }
         } catch (Exception e) {
             tvPreview.setText("Preview unavailable");
@@ -348,23 +348,21 @@ public class RotateActivity extends BaseEditActivity {
     // Bitmap transformation using Matrix
     private Bitmap transformBitmap(Bitmap src, int rotationDeg, boolean flipH, boolean flipV) {
         Matrix matrix = new Matrix();
-        matrix.postRotate(rotationDeg);
-        matrix.preScale(flipH ? -1f : 1f, flipV ? -1f : 1f);
+        
+        // Apply rotation
+        if (rotationDeg != 0) {
+            matrix.postRotate(rotationDeg);
+        }
+        
+        // Apply flips
+        if (flipH || flipV) {
+            matrix.preScale(flipH ? -1f : 1f, flipV ? -1f : 1f);
+        }
+        
         return Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), matrix, true);
     }
 
-    // --- Show preview bitmap in a dialog (non-blocking) ---
-    private void showPreviewDialog(Bitmap bitmap) {
-        android.app.Dialog dialog = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_Light_Dialog_NoActionBar);
-        android.widget.ImageView previewImage = new android.widget.ImageView(this);
-        previewImage.setImageBitmap(bitmap);
-        dialog.setContentView(previewImage);
-        previewImage.setOnClickListener(v -> dialog.dismiss());
-        dialog.show();
-        previewHandler.postDelayed(dialog::dismiss, 1300);
-    }
-
-    // --- Apply transformation to video and save as new file ---
+    // 🔧 FIXED: Apply changes with proper FFmpeg handling
     @Override
     protected void applyChanges() {
         if (isProcessing) {
@@ -381,55 +379,122 @@ public class RotateActivity extends BaseEditActivity {
         isProcessing = true;
         setButtonsEnabled(false);
         btnApply.setText("PROCESSING...");
-        progressDialog = ProgressDialog.show(this, null, "Applying rotation...", true, false);
+        
+        // Show progress dialog
+        progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Applying rotation... Please wait");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
 
         executor.execute(() -> {
             String outputPath = generateOutputPath("rotated");
+            Log.d(TAG, "🎯 Output path: " + outputPath);
+            
             try {
-                // Only store video info, transformation metadata (Playback only: Actual pixels are not changed)
-                // This is fastest and keeps original video size!
-                File inputFile = videoPath.startsWith("content://") ?
-                        new File(copyVideoToInternalStorage(videoPath)) : new File(videoPath);
-                File outFile = new File(outputPath);
-                boolean copied = copyFile(inputFile, outFile);
-                // Save rotation-flip metadata in a sidecar file (.meta or similar) or just pass as intent (depends on your design)
-                // Here, just returning outputPath (treated as "edited")
-                runOnUiThread(() -> {
-                    progressDialog.dismiss();
-                    isProcessing = false;
-                    setButtonsEnabled(true);
-                    btnApply.setText("APPLY ROTATION");
-                    if (copied) {
-                        showToast("Rotation metadata applied!");
-                        returnResult(outputPath);
-                    } else {
-                        showToast("Processing failed");
-                        returnResult(videoPath);
+                // Prepare input path
+                String inputPath = videoPath;
+                if (videoPath.startsWith("content://")) {
+                    inputPath = copyVideoToInternalStorage(videoPath);
+                    if (inputPath == null) {
+                        throw new Exception("Failed to prepare video for processing");
                     }
+                    Log.d(TAG, "📁 Copied content URI to: " + inputPath);
+                }
+                
+                // Build FFmpeg filter command
+                StringBuilder filterCommand = new StringBuilder();
+                
+                // Add rotation filter
+                if (rotation == 90) {
+                    filterCommand.append("transpose=1"); // 90° clockwise
+                } else if (rotation == 180) {
+                    filterCommand.append("transpose=2,transpose=2"); // 180°
+                } else if (rotation == 270 || rotation == -90) {
+                    filterCommand.append("transpose=2"); // 90° counter-clockwise  
+                } else if (rotation != 0) {
+                    // For arbitrary angles
+                    double radians = Math.toRadians(rotation);
+                    filterCommand.append(String.format("rotate=%.6f:fillcolor=black", radians));
+                }
+                
+                // Add horizontal flip
+                if (isFlippedHorizontal) {
+                    if (filterCommand.length() > 0) filterCommand.append(",");
+                    filterCommand.append("hflip");
+                }
+                
+                // Add vertical flip
+                if (isFlippedVertical) {
+                    if (filterCommand.length() > 0) filterCommand.append(",");
+                    filterCommand.append("vflip");
+                }
+                
+                // Build complete FFmpeg command
+                String ffmpegCmd = String.format(
+                    "-y -i \"%s\" -vf %s -c:v libx264 -preset fast -crf 23 -c:a copy \"%s\"",
+                    inputPath, filterCommand.toString(), outputPath
+                );
+                
+                Log.d(TAG, "🚀 FFmpeg command: " + ffmpegCmd);
+                
+                // Execute FFmpeg command synchronously
+                FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                    uiHandler.post(() -> {
+                        try {
+                            progressDialog.dismiss();
+                            isProcessing = false;
+                            setButtonsEnabled(true);
+                            btnApply.setText("APPLY ROTATION");
+                            
+                            if (ReturnCode.isSuccess(session.getReturnCode())) {
+                                File outputFile = new File(outputPath);
+                                if (outputFile.exists() && outputFile.length() > 0) {
+                                    Log.d(TAG, "✅ Rotation applied successfully! Size: " + outputFile.length());
+                                    showToast("Rotation applied successfully!");
+                                    
+                                    // Return the rotated video path
+                                    returnResult(outputPath);
+                                } else {
+                                    Log.e(TAG, "❌ Output file not created or empty");
+                                    showToast("Processing failed - output file issue");
+                                    returnResult(videoPath);
+                                }
+                            } else {
+                                Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
+                                showToast("Failed to apply rotation");
+                                returnResult(videoPath);
+                            }
+                            
+                            // Cleanup temp input file
+                            if (!inputPath.equals(videoPath)) {
+                                try {
+                                    new File(inputPath).delete();
+                                    Log.d(TAG, "🧹 Cleaned up temp input file");
+                                } catch (Exception e) {
+                                    Log.w(TAG, "Could not delete temp input file", e);
+                                }
+                            }
+                            
+                        } catch (Exception e) {
+                            Log.e(TAG, "Error in FFmpeg callback: " + e.getMessage(), e);
+                            showToast("Processing error occurred");
+                            returnResult(videoPath);
+                        }
+                    });
                 });
+                
             } catch (Exception e) {
-                runOnUiThread(() -> {
+                uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
                     btnApply.setText("APPLY ROTATION");
+                    Log.e(TAG, "❌ Exception during processing: " + e.getMessage(), e);
                     showToast("Error: " + e.getMessage());
                     returnResult(videoPath);
                 });
             }
         });
-    }
-
-    // Efficient file copy
-    private boolean copyFile(File inFile, File outFile) {
-        try (FileInputStream in = new FileInputStream(inFile); FileOutputStream out = new FileOutputStream(outFile)) {
-            byte[] buf = new byte[8192];
-            int len;
-            while ((len = in.read(buf)) > 0) out.write(buf, 0, len);
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
     }
 
     private void setButtonsEnabled(boolean enabled) {
@@ -446,9 +511,16 @@ public class RotateActivity extends BaseEditActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        if (previewHandler != null) previewHandler.removeCallbacksAndMessages(null);
-        if (progressDialog != null && progressDialog.isShowing()) progressDialog.dismiss();
+        
+        // Clean up resources
+        if (previewHandler != null) {
+            previewHandler.removeCallbacksAndMessages(null);
+        }
+        
+        if (progressDialog != null && progressDialog.isShowing()) {
+            progressDialog.dismiss();
+        }
+        
         executor.shutdownNow();
-        if (previewFrame != null && !previewFrame.isRecycled()) previewFrame.recycle();
     }
 }
