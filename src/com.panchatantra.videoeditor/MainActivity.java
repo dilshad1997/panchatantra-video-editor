@@ -156,35 +156,44 @@ public class MainActivity extends AppCompatActivity {
 
     // 🔧 NEW: Lightning-fast video validation
     private boolean validateVideoPathFast(String videoPath) {
-        if (videoPath == null || videoPath.isEmpty()) return false;
+    if (videoPath == null || videoPath.isEmpty()) return false;
 
-        try { }
-            // In loadVideo method, replace URI creation with:
-Uri videoUri;
-if (videoPath.startsWith("content://")) {
-    videoUri = Uri.parse(videoPath);
-    Log.d(TAG, "Using content URI: " + videoUri);
-} else {
-    // FIXED: Handle both file:// and absolute paths
-    File videoFile;
-    if (videoPath.startsWith("file://")) {
-        videoFile = new File(videoPath.substring(7));
+    Uri videoUri;
+
+    if (videoPath.startsWith("content://")) {
+        videoUri = Uri.parse(videoPath);
+        Log.d(TAG, "Using content URI: " + videoUri);
     } else {
-        videoFile = new File(videoPath);
+        File videoFile;
+        if (videoPath.startsWith("file://")) {
+            videoFile = new File(videoPath.substring(7));
+        } else {
+            videoFile = new File(videoPath);
+        }
+
+        if (!videoFile.exists()) {
+            Log.e(TAG, "Video file does not exist: " + videoPath);
+            return false;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                videoUri = FileProvider.getUriForFile(
+                        this,
+                        getPackageName() + ".provider",
+                        videoFile
+                );
+            } catch (IllegalArgumentException e) {
+                e.printStackTrace();
+                return false;
+            }
+        } else {
+            videoUri = Uri.fromFile(videoFile);
+        }
+        Log.d(TAG, "Using file URI: " + videoUri);
     }
-    
-    if (!videoFile.exists()) {
-        throw new Exception("Video file does not exist: " + videoPath);
-    }
-    
-    // Use FileProvider for Android 7+ compatibility
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-        videoUri = FileProvider.getUriForFile(this, 
-            getPackageName() + ".provider", videoFile);
-    } else {
-        videoUri = Uri.fromFile(videoFile);
-    }
-    Log.d(TAG, "Using file URI: " + videoUri);
+
+    return true;
 }
 
     // 🔧 NEW: Path normalization for consistent handling
