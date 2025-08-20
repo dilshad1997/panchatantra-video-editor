@@ -6,7 +6,7 @@
     android:padding="16dp"
     android:background="#121212">
 
-    <!-- Toolbar with Back button and Title -->
+    <!-- Toolbar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
@@ -28,7 +28,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Chroma Key Effect"
+            android:text="Green Screen Overlay"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold"
@@ -36,18 +36,38 @@
 
     </LinearLayout>
 
-    <!-- VideoView for video preview -->
+    <!-- Video Container with Overlay -->
     <FrameLayout
+        android:id="@+id/videoContainer"
         android:layout_width="match_parent"
         android:layout_height="220dp"
         android:layout_marginTop="12dp"
         android:background="#222222">
 
+        <!-- Background Video -->
         <VideoView
-            android:id="@+id/videoView"
+            android:id="@+id/backgroundVideoView"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent"
+            android:visibility="gone" />
 
+        <!-- Overlay Container -->
+        <FrameLayout
+            android:id="@+id/overlayContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <!-- Green Screen Video (Draggable & Zoomable) -->
+            <VideoView
+                android:id="@+id/greenScreenVideoView"
+                android:layout_width="400dp"
+                android:layout_height="300dp"
+                android:layout_gravity="center"
+                android:background="#000000" />
+
+        </FrameLayout>
+
+        <!-- Play/Pause Button -->
         <ImageButton
             android:id="@+id/btnPlayPause"
             android:layout_width="56dp"
@@ -59,7 +79,7 @@
 
     </FrameLayout>
 
-    <!-- Controls for Chroma Key Parameters -->
+    <!-- Controls -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -103,7 +123,7 @@
             android:progressTint="#FF5722"
             android:thumbTint="#FF5722" />
 
-        <!-- Background Selection Container (FIXED: Missing Element) -->
+        <!-- Background Selection -->
         <LinearLayout
             android:id="@+id/bgSelectContainer"
             android:layout_width="match_parent"
@@ -118,7 +138,6 @@
                 android:textColor="#FFFFFF"
                 android:textSize="14sp" />
 
-            <!-- Horizontal ScrollView for background options -->
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -175,7 +194,7 @@
                         android:layout_height="60dp"
                         android:layout_margin="4dp"
                         android:backgroundTint="#9C27B0"
-                        android:text="Image"
+                        android:text="Video"
                         android:textColor="#FFFFFF"
                         android:textSize="10sp" />
 
@@ -185,18 +204,18 @@
 
         </LinearLayout>
 
-        <!-- Status Text -->
+        <!-- Status -->
         <TextView
-            android:id="@+id/tvChromaStatus"
+            android:id="@+id/tvBgStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Status: No chroma key applied"
+            android:text="Status: Green screen overlay ready"
             android:textColor="#FFCCBC"
             android:textSize="14sp"
             android:gravity="center" />
 
-        <!-- Action Buttons Row -->
+        <!-- Action Buttons -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
