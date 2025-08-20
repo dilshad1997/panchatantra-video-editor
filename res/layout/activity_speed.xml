@@ -111,6 +111,18 @@
             android:gravity="center"
             android:fontFamily="sans-serif-medium"
             android:elevation="4dp" />
+            
+        <TextView
+        android:id="@+id/tvSpeedStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Status: Ready to apply speed changes"
+        android:textColor="#B0BEC5"
+        android:textSize="14sp"
+        android:layout_marginBottom="10dp"
+        android:gravity="center"
+        android:fontFamily="sans-serif" />    
+            
 
         <!-- Premium Speed Slider -->
         <TextView
