@@ -57,9 +57,11 @@ public class RotateActivity extends BaseEditActivity {
     private Handler previewHandler;
     private ProgressDialog progressDialog;
     private ExecutorService executor = Executors.newSingleThreadExecutor();
+    private String previewPath;
 
     // Animation
     private float lastX = 0;
+    private Bitmap previewFrame;
 
     @Override
     protected int getLayoutResId() {
@@ -338,6 +340,12 @@ public class RotateActivity extends BaseEditActivity {
                 if (isFlippedHorizontal) previewText += " H-Flip";
                 if (isFlippedVertical) previewText += " V-Flip";
                 tvPreview.setText(previewText);
+                
+                // Store for cleanup
+                if (previewFrame != null && !previewFrame.isRecycled()) {
+                    previewFrame.recycle();
+                }
+                previewFrame = transformed;
             }
         } catch (Exception e) {
             tvPreview.setText("Preview unavailable");
@@ -362,7 +370,7 @@ public class RotateActivity extends BaseEditActivity {
         return Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), matrix, true);
     }
 
-    // 🔧 FIXED: Apply changes with proper FFmpeg handling
+    // 🔧 FIXED: Apply changes with proper variable handling for lambdas
     @Override
     protected void applyChanges() {
         if (isProcessing) {
@@ -401,6 +409,11 @@ public class RotateActivity extends BaseEditActivity {
                     Log.d(TAG, "📁 Copied content URI to: " + inputPath);
                 }
                 
+                // 🔧 CREATE FINAL COPIES for lambda usage - THIS FIXES THE ERROR
+                final String finalInputPath = inputPath;
+                final String finalOutputPath = outputPath;
+                final String finalVideoPath = videoPath;
+                
                 // Build FFmpeg filter command
                 StringBuilder filterCommand = new StringBuilder();
                 
@@ -432,7 +445,7 @@ public class RotateActivity extends BaseEditActivity {
                 // Build complete FFmpeg command
                 String ffmpegCmd = String.format(
                     "-y -i \"%s\" -vf %s -c:v libx264 -preset fast -crf 23 -c:a copy \"%s\"",
-                    inputPath, filterCommand.toString(), outputPath
+                    finalInputPath, filterCommand.toString(), finalOutputPath
                 );
                 
                 Log.d(TAG, "🚀 FFmpeg command: " + ffmpegCmd);
@@ -447,38 +460,48 @@ public class RotateActivity extends BaseEditActivity {
                             btnApply.setText("APPLY ROTATION");
                             
                             if (ReturnCode.isSuccess(session.getReturnCode())) {
-                                File outputFile = new File(outputPath);
+                                File outputFile = new File(finalOutputPath);
                                 if (outputFile.exists() && outputFile.length() > 0) {
                                     Log.d(TAG, "✅ Rotation applied successfully! Size: " + outputFile.length());
                                     showToast("Rotation applied successfully!");
                                     
                                     // Return the rotated video path
-                                    returnResult(outputPath);
+                                    returnResult(finalOutputPath);
                                 } else {
                                     Log.e(TAG, "❌ Output file not created or empty");
                                     showToast("Processing failed - output file issue");
-                                    returnResult(videoPath);
+                                    returnResult(finalVideoPath);
                                 }
                             } else {
                                 Log.e(TAG, "❌ FFmpeg failed: " + session.getFailStackTrace());
                                 showToast("Failed to apply rotation");
-                                returnResult(videoPath);
+                                returnResult(finalVideoPath);
                             }
                             
-                            // Cleanup temp input file
-                            if (!inputPath.equals(videoPath)) {
+                            // 🔧 FIXED: Cleanup temp input file using final variable
+                            if (!finalInputPath.equals(finalVideoPath)) {
                                 try {
-                                    new File(inputPath).delete();
+                                    new File(finalInputPath).delete();
                                     Log.d(TAG, "🧹 Cleaned up temp input file");
                                 } catch (Exception e) {
                                     Log.w(TAG, "Could not delete temp input file", e);
                                 }
                             }
                             
+                            // Clean up preview path
+                            if (previewPath != null) {
+                                try {
+                                    new File(previewPath).delete();
+                                    Log.d(TAG, "🧹 Cleaned up preview file");
+                                } catch (Exception e) {
+                                    Log.w(TAG, "Could not delete preview file", e);
+                                }
+                            }
+                            
                         } catch (Exception e) {
                             Log.e(TAG, "Error in FFmpeg callback: " + e.getMessage(), e);
                             showToast("Processing error occurred");
-                            returnResult(videoPath);
+                            returnResult(finalVideoPath);
                         }
                     });
                 });
@@ -519,6 +542,19 @@ public class RotateActivity extends BaseEditActivity {
         
         if (progressDialog != null && progressDialog.isShowing()) {
             progressDialog.dismiss();
+        }
+        
+        if (previewPath != null) {
+            try {
+                new File(previewPath).delete();
+            } catch (Exception e) {
+                Log.w(TAG, "Could not delete preview file on destroy", e);
+            }
+        }
+        
+        // Clean up preview bitmap
+        if (previewFrame != null && !previewFrame.isRecycled()) {
+            previewFrame.recycle();
         }
         
         executor.shutdownNow();
