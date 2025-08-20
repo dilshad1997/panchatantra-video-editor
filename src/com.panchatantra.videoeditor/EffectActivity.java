@@ -20,11 +20,11 @@ public class EffectActivity extends BaseEditActivity {
 
     private static final String TAG = "EffectActivity";
     
-    // UI Components
+    // UI Components matching XML IDs
     private LinearLayout effectContainer;
-    private TextView tvSelectedEffect, tvEffectValue, tvEffectStatus;
+    private TextView tvSelectedEffect, tvEffectValue;
     private SeekBar effectSeekBar;
-    private Button btnApply, btnReset, btnPreview;
+    private Button btnApply, btnReset;
     
     // Effect properties
     private String selectedEffect = "None";
@@ -48,18 +48,17 @@ public class EffectActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
+        // Initialize views matching XML IDs
         effectContainer = findViewById(R.id.effectContainer);
         tvSelectedEffect = findViewById(R.id.tvSelectedEffect);
         tvEffectValue = findViewById(R.id.tvEffectValue);
-        tvEffectStatus = findViewById(R.id.tvEffectStatus);
         effectSeekBar = findViewById(R.id.effectSeekBar);
         btnApply = findViewById(R.id.btnApply);
         btnReset = findViewById(R.id.btnReset);
-        btnPreview = findViewById(R.id.btnPreview);
         
         // Validate required views
-        if (effectContainer == null || tvSelectedEffect == null || btnApply == null ||
-            btnReset == null || effectSeekBar == null) {
+        if (effectContainer == null || tvSelectedEffect == null || tvEffectValue == null || 
+            effectSeekBar == null || btnApply == null || btnReset == null) {
             Log.e(TAG, "Required views not found in layout");
             showToast("Error: Invalid layout configuration");
             finish();
@@ -85,10 +84,27 @@ public class EffectActivity extends BaseEditActivity {
             }
         });
         
-        btnPreview.setOnClickListener(v -> {
-            if (!isProcessing) {
-                applyRealTimePreview();
+        effectSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && !isProcessing) {
+                    effectValue = progress;
+                    updateEffectStatus();
+                    // Debounced preview update
+                    uiHandler.removeCallbacksAndMessages(null);
+                    uiHandler.postDelayed(() -> {
+                        if (!selectedEffect.equals("None")) {
+                            applyRealTimePreview();
+                        }
+                    }, 300);
+                }
             }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {}
         });
     }
 
@@ -146,41 +162,11 @@ public class EffectActivity extends BaseEditActivity {
     private void setupSeekBar() {
         effectSeekBar.setMax(100);
         effectSeekBar.setProgress(effectValue);
-        
-        effectSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser && !isProcessing) {
-                    effectValue = progress;
-                    updateEffectStatus();
-                    // Debounced preview update
-                    uiHandler.removeCallbacksAndMessages(null);
-                    uiHandler.postDelayed(() -> {
-                        if (!selectedEffect.equals("None")) {
-                            applyRealTimePreview();
-                        }
-                    }, 300);
-                }
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
     }
 
     private void updateEffectStatus() {
-        tvSelectedEffect.setText("Selected: " + selectedEffect);
+        tvSelectedEffect.setText("Effect: " + selectedEffect);
         tvEffectValue.setText("Intensity: " + effectValue + "%");
-        
-        if (tvEffectStatus != null) {
-            String status = selectedEffect.equals("None") ? 
-                "No effect selected" : 
-                selectedEffect + " effect at " + effectValue + "% intensity";
-            tvEffectStatus.setText("Status: " + status);
-        }
         
         Log.d(TAG, "Effect updated: " + selectedEffect + " at " + effectValue + "%");
     }
@@ -418,7 +404,6 @@ public class EffectActivity extends BaseEditActivity {
     private void setButtonsEnabled(boolean enabled) {
         btnApply.setEnabled(enabled);
         btnReset.setEnabled(enabled);
-        btnPreview.setEnabled(enabled);
         btnBack.setEnabled(enabled);
         effectSeekBar.setEnabled(enabled);
     }
