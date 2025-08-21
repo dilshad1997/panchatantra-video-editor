@@ -269,4 +269,105 @@ public class VideoUtils {
         Log.d(TAG, "✅ Videos are compatible for chroma key processing");
         return true;
     }
+
+    // 🔧 NEW: Get video aspect ratio
+    public static float getVideoAspectRatio(Context context, String videoPath) {
+        VideoInfo info = getVideoInfo(context, videoPath);
+        if (info.isValid && info.width > 0 && info.height > 0) {
+            return (float) info.width / (float) info.height;
+        }
+        return 1.0f; // Default square aspect ratio
+    }
+
+    // 🔧 NEW: Check if video is portrait or landscape
+    public static boolean isPortraitVideo(Context context, String videoPath) {
+        VideoInfo info = getVideoInfo(context, videoPath);
+        if (info.isValid) {
+            // Consider rotation
+            boolean isRotated = (info.rotation == 90 || info.rotation == 270);
+            if (isRotated) {
+                return info.width > info.height; // Swapped due to rotation
+            } else {
+                return info.height > info.width;
+            }
+        }
+        return false;
+    }
+
+    // 🔧 NEW: Get video bitrate estimation
+    public static long estimateVideoBitrate(Context context, String videoPath) {
+        VideoInfo info = getVideoInfo(context, videoPath);
+        if (info.isValid && info.duration > 0 && info.fileSize > 0) {
+            // Rough bitrate calculation: (file size in bits) / (duration in seconds)
+            long durationSeconds = info.duration / 1000;
+            long fileSizeBits = info.fileSize * 8;
+            return fileSizeBits / durationSeconds; // bits per second
+        }
+        return 0;
+    }
+
+    // 🔧 NEW: Check if video quality is sufficient for editing
+    public static boolean isVideoQualitySufficient(Context context, String videoPath) {
+        VideoInfo info = getVideoInfo(context, videoPath);
+        if (!info.isValid) return false;
+        
+        // Minimum requirements for decent editing
+        boolean hasGoodResolution = (info.width >= 480 && info.height >= 360); // At least 480p
+        boolean hasReasonableDuration = (info.duration >= 1000 && info.duration <= 600000); // 1sec to 10min
+        boolean hasDecentBitrate = (estimateVideoBitrate(context, videoPath) >= 500000); // At least 500kbps
+        
+        return hasGoodResolution && hasReasonableDuration && hasDecentBitrate;
+    }
+
+    // 🔧 NEW: Get video quality rating
+    public static String getVideoQualityRating(Context context, String videoPath) {
+        VideoInfo info = getVideoInfo(context, videoPath);
+        if (!info.isValid) return "Invalid";
+        
+        int pixels = info.width * info.height;
+        long bitrate = estimateVideoBitrate(context, videoPath);
+        
+        if (pixels >= 1920 * 1080 && bitrate >= 5000000) {
+            return "High (1080p+)";
+        } else if (pixels >= 1280 * 720 && bitrate >= 2500000) {
+            return "Good (720p)";
+        } else if (pixels >= 854 * 480 && bitrate >= 1000000) {
+            return "Medium (480p)";
+        } else if (pixels >= 640 * 360) {
+            return "Low (360p)";
+        } else {
+            return "Very Low";
+        }
+    }
+
+    // 🔧 NEW: Validate video for specific editing operation
+    public static boolean validateVideoForOperation(Context context, String videoPath, String operation) {
+        VideoInfo info = getVideoInfo(context, videoPath);
+        if (!info.isValid) return false;
+        
+        switch (operation.toLowerCase()) {
+            case "chroma_key":
+            case "bg_removal":
+                return validateVideoForChromaKey(context, videoPath);
+                
+            case "trim":
+            case "cut":
+                return info.duration >= 2000; // At least 2 seconds for trimming
+                
+            case "rotate":
+            case "flip":
+                return info.width >= 240 && info.height >= 180; // Minimum resolution
+                
+            case "merge":
+            case "concat":
+                return info.duration >= 1000 && info.duration <= 300000; // 1sec to 5min
+                
+            case "filter":
+            case "effect":
+                return isVideoQualitySufficient(context, videoPath);
+                
+            default:
+                return info.isValid;
+        }
+    }
 }
