@@ -13,10 +13,10 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.ImageView;
-import android.widget.Toast;
 import android.widget.VideoView;
 
 import com.arthenica.ffmpegkit.FFmpegKit;
@@ -33,26 +33,27 @@ public class BGActivity extends BaseEditActivity {
     private static final String TAG = "BGActivity";
     private static final int REQUEST_GREEN_SCREEN_VIDEO = 200;
 
-    // UI Components
-    private Button btnSelectGreenVideo, btnApply, btnReset;
-    private TextView tvGreenVideoStatus, tvChromaSettings;
-    private SeekBar seekSimilarity, seekBlend;
-    private ImageView previewOverlay;
-    private VideoView overlayVideoView;
+    // UI Components - EXACT XML IDs
+    private TextView tvBgStatus;
+    private FrameLayout videoContainer;
+    private VideoView backgroundVideoView, greenScreenVideoView;
+    private Button btnSelectOverlay, btnReset, btnPreview, btnApply;
+    private TextView tvSimilarity, tvBlend;
+    private SeekBar seekBarSimilarity, seekBarBlend;
+    private ImageButton btnBgNone, btnBgColor1, btnBgColor2, btnBgColor3;
 
     // State variables
     private String greenScreenVideoPath;
     private boolean isProcessing = false;
-    private float similarity = 0.3f; // Chroma key similarity
-    private float blend = 0.1f; // Chroma key blend
+    private float similarity = 0.1f; // 10% default
+    private float blend = 0.0f; // 0% default
     private String chromaColor = "0x00ff00"; // Green color
+    private String selectedBgColor = null;
 
     // Processing and preview
     private ProgressDialog progressDialog;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private Handler previewHandler;
     private String previewPath;
-    private Bitmap previewBitmap;
 
     @Override
     protected int getLayoutResId() {
@@ -61,42 +62,60 @@ public class BGActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
-        // Initialize UI components
-        btnSelectGreenVideo = findViewById(R.id.btnSelectGreenVideo);
-        btnApply = findViewById(R.id.btnApply);
+        // Initialize UI components with EXACT XML IDs
+        tvBgStatus = findViewById(R.id.tvBgStatus);
+        videoContainer = findViewById(R.id.videoContainer);
+        backgroundVideoView = findViewById(R.id.backgroundVideoView);
+        greenScreenVideoView = findViewById(R.id.greenScreenVideoView);
+        
+        btnSelectOverlay = findViewById(R.id.btnSelectOverlay);
         btnReset = findViewById(R.id.btnReset);
-        tvGreenVideoStatus = findViewById(R.id.tvGreenVideoStatus);
-        tvChromaSettings = findViewById(R.id.tvChromaSettings);
-        seekSimilarity = findViewById(R.id.seekSimilarity);
-        seekBlend = findViewById(R.id.seekBlend);
-        previewOverlay = findViewById(R.id.previewOverlay);
-        overlayVideoView = findViewById(R.id.overlayVideoView);
+        btnPreview = findViewById(R.id.btnPreview);
+        btnApply = findViewById(R.id.btnApply);
+        
+        tvSimilarity = findViewById(R.id.tvSimilarity);
+        tvBlend = findViewById(R.id.tvBlend);
+        seekBarSimilarity = findViewById(R.id.seekBarSimilarity);
+        seekBarBlend = findViewById(R.id.seekBarBlend);
+        
+        btnBgNone = findViewById(R.id.btnBgNone);
+        btnBgColor1 = findViewById(R.id.btnBgColor1);
+        btnBgColor2 = findViewById(R.id.btnBgColor2);
+        btnBgColor3 = findViewById(R.id.btnBgColor3);
 
         // Validate required views
-        if (btnSelectGreenVideo == null || btnApply == null || btnReset == null || tvGreenVideoStatus == null) {
+        if (tvBgStatus == null || btnSelectOverlay == null || btnApply == null || 
+            btnReset == null || btnPreview == null) {
             Log.e(TAG, "Required views not found in layout");
             showToast("Error: Invalid layout configuration");
             finish();
             return;
         }
 
-        previewHandler = new Handler(Looper.getMainLooper());
         setupChromaControls();
-        updateGreenVideoStatus();
+        updateBgStatus();
         updateChromaSettings();
     }
 
     @Override
     protected void setupSpecificListeners() {
-        btnSelectGreenVideo.setOnClickListener(v -> {
+        // Green screen video selection
+        btnSelectOverlay.setOnClickListener(v -> {
             if (!isProcessing) {
                 selectGreenScreenVideo();
             }
         });
 
+        // Action buttons
         btnApply.setOnClickListener(v -> {
             if (!isProcessing) {
                 applyChromaKey();
+            }
+        });
+
+        btnPreview.setOnClickListener(v -> {
+            if (!isProcessing) {
+                applyRealTimePreview();
             }
         });
 
@@ -107,46 +126,58 @@ public class BGActivity extends BaseEditActivity {
         });
 
         // Similarity SeekBar
-        if (seekSimilarity != null) {
-            seekSimilarity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        if (seekBarSimilarity != null) {
+            seekBarSimilarity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override
                 public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                     if (fromUser && !isProcessing) {
-                        similarity = progress / 100.0f; // 0.0 to 1.0
+                        similarity = progress / 100.0f; // Convert to 0.0-1.0
                         updateChromaSettings();
-                        schedulePreview();
                     }
                 }
                 @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-                @Override public void onStopTrackingTouch(SeekBar seekBar) { applyRealTimePreview(); }
+                @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                    if (greenScreenVideoPath != null) {
+                        applyRealTimePreview();
+                    }
+                }
             });
         }
 
         // Blend SeekBar
-        if (seekBlend != null) {
-            seekBlend.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        if (seekBarBlend != null) {
+            seekBarBlend.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                 @Override
                 public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                     if (fromUser && !isProcessing) {
-                        blend = progress / 100.0f; // 0.0 to 1.0
+                        blend = progress / 100.0f; // Convert to 0.0-1.0
                         updateChromaSettings();
-                        schedulePreview();
                     }
                 }
                 @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-                @Override public void onStopTrackingTouch(SeekBar seekBar) { applyRealTimePreview(); }
+                @Override public void onStopTrackingTouch(SeekBar seekBar) {
+                    if (greenScreenVideoPath != null) {
+                        applyRealTimePreview();
+                    }
+                }
             });
         }
+
+        // Background selection buttons
+        btnBgNone.setOnClickListener(v -> selectBackground(null));
+        btnBgColor1.setOnClickListener(v -> selectBackground("#FF5722"));
+        btnBgColor2.setOnClickListener(v -> selectBackground("#2196F3"));
+        btnBgColor3.setOnClickListener(v -> selectBackground("#4CAF50"));
     }
 
     private void setupChromaControls() {
-        if (seekSimilarity != null) {
-            seekSimilarity.setMax(100);
-            seekSimilarity.setProgress((int)(similarity * 100));
+        if (seekBarSimilarity != null) {
+            seekBarSimilarity.setMax(100);
+            seekBarSimilarity.setProgress((int)(similarity * 100)); // 10%
         }
-        if (seekBlend != null) {
-            seekBlend.setMax(100);
-            seekBlend.setProgress((int)(blend * 100));
+        if (seekBarBlend != null) {
+            seekBarBlend.setMax(100);
+            seekBarBlend.setProgress((int)(blend * 100)); // 0%
         }
     }
 
@@ -155,6 +186,34 @@ public class BGActivity extends BaseEditActivity {
         intent.setType("video/*");
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         startActivityForResult(intent, REQUEST_GREEN_SCREEN_VIDEO);
+    }
+
+    private void selectBackground(String bgColor) {
+        selectedBgColor = bgColor;
+        updateBgStatus();
+        
+        // Update background selection visual feedback
+        resetBackgroundButtons();
+        if (bgColor == null && btnBgNone != null) {
+            btnBgNone.setAlpha(1.0f);
+        } else if ("#FF5722".equals(bgColor) && btnBgColor1 != null) {
+            btnBgColor1.setAlpha(1.0f);
+        } else if ("#2196F3".equals(bgColor) && btnBgColor2 != null) {
+            btnBgColor2.setAlpha(1.0f);
+        } else if ("#4CAF50".equals(bgColor) && btnBgColor3 != null) {
+            btnBgColor3.setAlpha(1.0f);
+        }
+        
+        if (greenScreenVideoPath != null) {
+            applyRealTimePreview();
+        }
+    }
+
+    private void resetBackgroundButtons() {
+        if (btnBgNone != null) btnBgNone.setAlpha(0.6f);
+        if (btnBgColor1 != null) btnBgColor1.setAlpha(0.6f);
+        if (btnBgColor2 != null) btnBgColor2.setAlpha(0.6f);
+        if (btnBgColor3 != null) btnBgColor3.setAlpha(0.6f);
     }
 
     @Override
@@ -175,10 +234,10 @@ public class BGActivity extends BaseEditActivity {
             greenScreenVideoPath = videoUri.toString();
             
             Log.d(TAG, "Green screen video selected: " + greenScreenVideoPath);
-            updateGreenVideoStatus();
+            updateBgStatus();
             showToast("Green screen video selected successfully!");
             
-            // Load overlay video for preview
+            // Setup overlay video view
             setupOverlayVideo();
             applyRealTimePreview();
             
@@ -189,17 +248,17 @@ public class BGActivity extends BaseEditActivity {
     }
 
     private void setupOverlayVideo() {
-        if (overlayVideoView != null && greenScreenVideoPath != null) {
+        if (greenScreenVideoView != null && greenScreenVideoPath != null) {
             try {
-                overlayVideoView.setVideoURI(Uri.parse(greenScreenVideoPath));
-                overlayVideoView.setOnPreparedListener(mp -> {
+                greenScreenVideoView.setVideoURI(Uri.parse(greenScreenVideoPath));
+                greenScreenVideoView.setOnPreparedListener(mp -> {
                     mp.setLooping(true);
-                    mp.setVideoScalingMode(android.media.MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING);
-                    overlayVideoView.start();
+                    greenScreenVideoView.start();
+                    greenScreenVideoView.setVisibility(View.VISIBLE);
                     
                     // Sync with main video
                     if (videoView != null && videoView.getCurrentPosition() > 0) {
-                        overlayVideoView.seekTo(videoView.getCurrentPosition());
+                        greenScreenVideoView.seekTo(videoView.getCurrentPosition());
                     }
                 });
             } catch (Exception e) {
@@ -208,140 +267,53 @@ public class BGActivity extends BaseEditActivity {
         }
     }
 
-    private void updateGreenVideoStatus() {
-        if (tvGreenVideoStatus != null) {
+    private void updateBgStatus() {
+        if (tvBgStatus != null) {
             if (greenScreenVideoPath != null) {
-                tvGreenVideoStatus.setText("✅ Green screen video selected");
-                tvGreenVideoStatus.setTextColor(Color.GREEN);
+                String bgText = selectedBgColor != null ? 
+                    "Status: Green screen video + background selected" : 
+                    "Status: Green screen video selected, choose background";
+                tvBgStatus.setText(bgText);
+                tvBgStatus.setTextColor(Color.GREEN);
             } else {
-                tvGreenVideoStatus.setText("❌ No green screen video selected");
-                tvGreenVideoStatus.setTextColor(Color.RED);
+                tvBgStatus.setText("Status: Select green screen video");
+                tvBgStatus.setTextColor(Color.WHITE);
             }
         }
     }
 
     private void updateChromaSettings() {
-        if (tvChromaSettings != null) {
-            tvChromaSettings.setText(String.format(Locale.getDefault(), 
-                "Chroma Key - Similarity: %.1f%%, Blend: %.1f%%", 
-                similarity * 100, blend * 100));
+        if (tvSimilarity != null) {
+            tvSimilarity.setText(String.format(Locale.getDefault(), 
+                "Similarity: %d%%", (int)(similarity * 100)));
         }
-    }
-
-    private void schedulePreview() {
-        if (previewHandler != null) {
-            previewHandler.removeCallbacksAndMessages(null);
-            previewHandler.postDelayed(this::applyRealTimePreview, 200);
+        if (tvBlend != null) {
+            tvBlend.setText(String.format(Locale.getDefault(), 
+                "Blend: %d%%", (int)(blend * 100)));
         }
     }
 
     @Override
     protected void applyRealTimePreview() {
-        if (!isVideoReady || greenScreenVideoPath == null) return;
-
-        try {
-            // Generate preview bitmap with chroma key effect
-            generateChromaPreviewBitmap();
-        } catch (Exception e) {
-            Log.e(TAG, "Error generating chroma preview: " + e.getMessage(), e);
-        }
-    }
-
-    private void generateChromaPreviewBitmap() {
-        try {
-            // Get current frame from main video
-            int currentPos = videoView.getCurrentPosition();
-            MediaMetadataRetriever mainRetriever = new MediaMetadataRetriever();
-            
-            if (videoPath.startsWith("content://")) {
-                mainRetriever.setDataSource(this, Uri.parse(videoPath));
-            } else {
-                mainRetriever.setDataSource(videoPath);
-            }
-            
-            Bitmap mainFrame = mainRetriever.getFrameAtTime(currentPos * 1000, 
-                MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-            mainRetriever.release();
-
-            // Get current frame from green screen video
-            MediaMetadataRetriever overlayRetriever = new MediaMetadataRetriever();
-            overlayRetriever.setDataSource(this, Uri.parse(greenScreenVideoPath));
-            
-            Bitmap overlayFrame = overlayRetriever.getFrameAtTime(currentPos * 1000, 
-                MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-            overlayRetriever.release();
-
-            if (mainFrame != null && overlayFrame != null) {
-                // Apply chroma key effect
-                Bitmap result = applyChromaKeyToBitmap(mainFrame, overlayFrame);
-                
-                // Display preview
-                if (previewOverlay != null) {
-                    previewOverlay.setImageBitmap(result);
-                    previewOverlay.setVisibility(View.VISIBLE);
-                    previewOverlay.setAlpha(0.7f); // Semi-transparent overlay
-                }
-                
-                // Cleanup
-                if (previewBitmap != null && !previewBitmap.isRecycled()) {
-                    previewBitmap.recycle();
-                }
-                previewBitmap = result;
-                
-                mainFrame.recycle();
-                overlayFrame.recycle();
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error in generateChromaPreviewBitmap: " + e.getMessage(), e);
-        }
-    }
-
-    private Bitmap applyChromaKeyToBitmap(Bitmap background, Bitmap overlay) {
-        Bitmap result = Bitmap.createBitmap(background.getWidth(), background.getHeight(), 
-            Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(result);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        
-        // Draw background
-        canvas.drawBitmap(background, 0, 0, paint);
-        
-        // Process overlay with chroma key (simplified version)
-        Bitmap processedOverlay = removeGreenScreen(overlay);
-        
-        // Draw processed overlay
-        canvas.drawBitmap(processedOverlay, 0, 0, paint);
-        
-        processedOverlay.recycle();
-        return result;
-    }
-
-    private Bitmap removeGreenScreen(Bitmap overlay) {
-        int width = overlay.getWidth();
-        int height = overlay.getHeight();
-        Bitmap result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        
-        int[] pixels = new int[width * height];
-        overlay.getPixels(pixels, 0, width, 0, 0, width, height);
-        
-        for (int i = 0; i < pixels.length; i++) {
-            int pixel = pixels[i];
-            int red = Color.red(pixel);
-            int green = Color.green(pixel);
-            int blue = Color.blue(pixel);
-            
-            // Check if pixel is close to green screen color
-            if (isGreenScreenColor(red, green, blue)) {
-                pixels[i] = Color.TRANSPARENT;
-            }
+        if (!isVideoReady || greenScreenVideoPath == null) {
+            showToast("Please select green screen video first");
+            return;
         }
         
-        result.setPixels(pixels, 0, width, 0, 0, width, height);
-        return result;
+        // Simple preview by adjusting overlay video transparency
+        if (greenScreenVideoView != null) {
+            float alpha = 0.9f - (similarity * 0.3f);
+            greenScreenVideoView.setAlpha(alpha);
+        }
+        
+        showToast("Preview updated - Similarity: " + (int)(similarity * 100) + 
+                 "%, Blend: " + (int)(blend * 100) + "%");
     }
 
-    private boolean isGreenScreenColor(int red, int green, int blue) {
-        // Simple green screen detection (can be improved)
-        return green > red + 50 && green > blue + 50 && green > 100;
+    // REQUIRED: Implement abstract method from BaseEditActivity
+    @Override
+    protected void applyChanges() {
+        applyChromaKey();
     }
 
     private void applyChromaKey() {
@@ -389,9 +361,13 @@ public class BGActivity extends BaseEditActivity {
                 final String finalOutputPath = outputPath;
                 
                 // Build FFmpeg command with chroma key
+                String bgFilter = selectedBgColor != null ? 
+                    String.format("color=c=%s:size=640x480:d=10[bg];[bg]", selectedBgColor) : 
+                    "";
+                
                 String ffmpegCmd = String.format(Locale.US,
                     "-i %s -i %s -filter_complex " +
-                    "'[1:v]colorkey=%s:%.2f:%.2f[ckout];[0:v][ckout]overlay=0:0[out]' " +
+                    "'[1:v]colorkey=%s:%.2f:%.2f[ckout];[0:v][ckout]overlay[out]' " +
                     "-map '[out]' -c:v libx264 -preset ultrafast -crf 23 -c:a copy %s",
                     finalMainPath, finalGreenPath, chromaColor, similarity, blend, finalOutputPath);
 
@@ -439,27 +415,37 @@ public class BGActivity extends BaseEditActivity {
 
     private void resetChromaKey() {
         greenScreenVideoPath = null;
-        similarity = 0.3f;
-        blend = 0.1f;
+        selectedBgColor = null;
+        similarity = 0.1f;
+        blend = 0.0f;
         
-        if (seekSimilarity != null) seekSimilarity.setProgress(30);
-        if (seekBlend != null) seekBlend.setProgress(10);
-        if (previewOverlay != null) previewOverlay.setVisibility(View.GONE);
-        if (overlayVideoView != null) overlayVideoView.setVisibility(View.GONE);
+        if (seekBarSimilarity != null) seekBarSimilarity.setProgress(10);
+        if (seekBarBlend != null) seekBarBlend.setProgress(0);
+        if (greenScreenVideoView != null) {
+            greenScreenVideoView.setVisibility(View.GONE);
+            greenScreenVideoView.stopPlayback();
+        }
         
-        updateGreenVideoStatus();
+        resetBackgroundButtons();
+        updateBgStatus();
         updateChromaSettings();
         showToast("Chroma key settings reset");
     }
 
     private void setButtonsEnabled(boolean enabled) {
-        btnSelectGreenVideo.setEnabled(enabled);
+        btnSelectOverlay.setEnabled(enabled);
         btnApply.setEnabled(enabled);
+        btnPreview.setEnabled(enabled);
         btnReset.setEnabled(enabled);
         btnBack.setEnabled(enabled);
         
-        if (seekSimilarity != null) seekSimilarity.setEnabled(enabled);
-        if (seekBlend != null) seekBlend.setEnabled(enabled);
+        if (seekBarSimilarity != null) seekBarSimilarity.setEnabled(enabled);
+        if (seekBarBlend != null) seekBarBlend.setEnabled(enabled);
+        
+        btnBgNone.setEnabled(enabled);
+        btnBgColor1.setEnabled(enabled);
+        btnBgColor2.setEnabled(enabled);
+        btnBgColor3.setEnabled(enabled);
     }
 
     private void cleanupTempFiles(String mainPath, String greenPath) {
@@ -484,14 +470,6 @@ public class BGActivity extends BaseEditActivity {
         
         if (progressDialog != null && progressDialog.isShowing()) {
             progressDialog.dismiss();
-        }
-        
-        if (previewHandler != null) {
-            previewHandler.removeCallbacksAndMessages(null);
-        }
-        
-        if (previewBitmap != null && !previewBitmap.isRecycled()) {
-            previewBitmap.recycle();
         }
         
         cleanupTempFiles("", "");
