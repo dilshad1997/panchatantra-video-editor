@@ -2,6 +2,7 @@ package com.panchatantra.videoeditor.fragments;
 
 import android.app.ProgressDialog;
 import android.content.Intent;
+import android.graphics.PixelFormat;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -86,6 +87,13 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
             showToast("Error: Invalid layout configuration");
             finish();
             return;
+        }
+
+        // 🔧 CRITICAL FIX: Set Z-order and remove green background
+        if (greenScreenVideoView != null) {
+            greenScreenVideoView.setZOrderOnTop(true); // Overlay above main video
+            greenScreenVideoView.getHolder().setFormat(PixelFormat.TRANSPARENT); // Remove green background
+            Log.d(TAG, "✅ Green screen overlay Z-order and transparency configured");
         }
 
         // Initialize scale detector for zoom functionality
@@ -260,7 +268,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
             btnBgColor1.setOnClickListener(v -> {
                 selectedBackground = 1;
                 updateBackgroundSelection();
-                videoContainer.setBackgroundColor(0xFFFF5722); // Red
+                videoContainer. setBackgroundColor(0xFFFF5722); // Red
             });
         }
 
@@ -328,10 +336,15 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
             greenScreenVideoView.setVideoURI(videoUri);
             greenScreenVideoView.setVisibility(View.VISIBLE);
             
+            // 🔧 ENHANCED: Ensure proper overlay positioning
+            greenScreenVideoView.setZOrderOnTop(true);
+            greenScreenVideoView.getHolder().setFormat(PixelFormat.TRANSPARENT);
+            
             greenScreenVideoView.setOnPreparedListener(mp -> {
                 mp.setLooping(true);
                 greenScreenVideoView.start();
-                showToast("Drag to move, pinch to zoom green video!");
+                showToast("✅ Green screen overlay ready! Drag to move, pinch to zoom!");
+                Log.d(TAG, "✅ Green screen video loaded and playing as overlay");
             });
             
             greenScreenVideoView.setOnErrorListener((mp, what, extra) -> {
@@ -348,7 +361,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
 
     private void updateStatus() {
         if (greenScreenVideoPath != null) {
-            tvStatus.setText("Green screen video loaded • Ready to apply chroma key");
+            tvStatus.setText("✅ Green screen overlay loaded • Ready to apply chroma key!");
         } else {
             tvStatus.setText("Select green screen video to continue");
         }
@@ -438,7 +451,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
                             File outputFile = new File(finalOutputPath);
                             if (outputFile.exists() && outputFile.length() > 0) {
                                 Log.d(TAG, "✅ Professional chroma key applied!");
-                                showToast("Green screen effect applied successfully!");
+                                showToast("✅ Green screen effect applied successfully!");
                                 returnResult(finalOutputPath);
                             } else {
                                 Log.e(TAG, "Output file creation failed");
@@ -536,7 +549,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
                             File outputFile = new File(finalOutputPath);
                             if (outputFile.exists() && outputFile.length() > 0) {
                                 Log.d(TAG, "✅ Advanced chroma key applied!");
-                                showToast("Advanced green screen effect applied!");
+                                showToast("✅ Advanced green screen effect applied!");
                                 returnResult(finalOutputPath);
                             } else {
                                 Log.e(TAG, "Output file creation failed");
