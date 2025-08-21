@@ -337,7 +337,7 @@ private void executeFFmpegWithProgress(String command, String operation,
         // Update progress based on time processed
         if (statistics != null) {
             // 🔧 FIXED: Cast long to int properly
-            long timeInMilliseconds = statistics.getTime(); // Changed from int to long
+            long timeInMilliseconds = (long) statistics.getTime();
             uiHandler.post(() -> {
                 if (progressDialog != null) {
                     progressDialog.setMessage(operation + "... " + (timeInMilliseconds / 1000) + "s");
