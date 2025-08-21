@@ -18,16 +18,20 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingVertical="8dp">
+            android:paddingVertical="8dp"
+            android:background="#2a2a2a"
+            android:layout_marginBottom="4dp"
+            android:elevation="2dp">
 
             <ImageButton
                 android:id="@+id/btnBack"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:src="@drawable/ic_arrow_back"
                 android:contentDescription="Back"
-                android:tint="#ffffff" />
+                android:tint="#ffffff"
+                android:layout_margin="8dp" />
 
             <TextView
                 android:id="@+id/tvBgStatus"
@@ -35,7 +39,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginHorizontal="12dp"
-                android:text="Status: Green screen overlay ready"
+                android:text="Status: Select green screen video"
                 android:textColor="#ffffff"
                 android:textSize="14sp"
                 android:gravity="center" />
@@ -56,6 +60,14 @@
                 android:id="@+id/backgroundVideoView"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:layout_gravity="center"
+                android:visibility="gone" />
+
+            <!-- Main video view from BaseEditActivity -->
+            <VideoView
+                android:id="@+id/videoView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 android:layout_gravity="center" />
 
             <!-- Green Screen Video View (overlay) -->
@@ -65,57 +77,12 @@
                 android:layout_height="240dp"
                 android:layout_gravity="center"
                 android:background="#00ff00"
-                android:alpha="0.9" />
+                android:alpha="0.9"
+                android:visibility="gone" />
 
         </FrameLayout>
 
         <!-- Video Controls -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center"
-            android:padding="8dp">
-
-            <ImageButton
-                android:id="@+id/btnPlayPause"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:src="@drawable/ic_play_arrow"
-                android:contentDescription="Play/Pause"
-                android:tint="#ffffff" />
-
-            <TextView
-                android:id="@+id/tvCurrentTime"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="8dp"
-                android:text="00:00"
-                android:textColor="#ffffff"
-                android:textSize="12sp" />
-
-            <SeekBar
-                android:id="@+id/seekBarProgress"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginHorizontal="8dp"
-                android:progressTint="#4CAF50"
-                android:thumbTint="#4CAF50" />
-
-            <TextView
-                android:id="@+id/tvDuration"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="8dp"
-                android:text="00:00"
-                android:textColor="#ffffff"
-                android:textSize="12sp" />
-
-        </LinearLayout>
-
-        <!-- Overlay Selection -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -126,13 +93,35 @@
             android:layout_margin="4dp"
             android:elevation="2dp">
 
+            <ImageButton
+                android:id="@+id/btnPlayPause"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:src="@drawable/ic_play_arrow"
+                android:contentDescription="Play/Pause"
+                android:tint="#ffffff" />
+
+        </LinearLayout>
+
+        <!-- Overlay Selection -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:padding="12dp"
+            android:background="#2a2a2a"
+            android:layout_margin="4dp"
+            android:elevation="2dp">
+
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Green Screen Video:"
                 android:textColor="#ffffff"
                 android:textSize="14sp"
-                android:layout_marginEnd="8dp" />
+                android:layout_marginEnd="12dp" />
 
             <Button
                 android:id="@+id/btnSelectOverlay"
@@ -143,7 +132,8 @@
                 android:background="@drawable/button_selector"
                 android:backgroundTint="#4CAF50"
                 android:minWidth="120dp"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                android:paddingHorizontal="16dp" />
 
         </LinearLayout>
 
@@ -165,7 +155,7 @@
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:gravity="center"
-                android:paddingBottom="8dp" />
+                android:paddingBottom="12dp" />
 
             <!-- Similarity Control -->
             <LinearLayout
@@ -173,7 +163,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingVertical="4dp">
+                android:paddingVertical="8dp">
 
                 <TextView
                     android:id="@+id/tvSimilarity"
@@ -188,7 +178,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginHorizontal="8dp"
+                    android:layout_marginHorizontal="12dp"
                     android:max="100"
                     android:progress="10"
                     android:progressTint="#FF5722"
@@ -202,7 +192,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
-                android:paddingVertical="4dp">
+                android:paddingVertical="8dp">
 
                 <TextView
                     android:id="@+id/tvBlend"
@@ -217,7 +207,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginHorizontal="8dp"
+                    android:layout_marginHorizontal="12dp"
                     android:max="100"
                     android:progress="0"
                     android:progressTint="#2196F3"
@@ -245,51 +235,56 @@
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:gravity="center"
-                android:paddingBottom="8dp" />
+                android:paddingBottom="12dp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:gravity="center">
+                android:gravity="center"
+                android:paddingVertical="8dp">
 
                 <ImageButton
                     android:id="@+id/btnBgNone"
                     android:layout_width="60dp"
                     android:layout_height="60dp"
-                    android:layout_margin="4dp"
+                    android:layout_margin="8dp"
                     android:background="@drawable/bg_selector"
                     android:src="@drawable/ic_close"
                     android:contentDescription="No Background"
                     android:tint="#ffffff"
-                    android:backgroundTint="#666666" />
+                    android:backgroundTint="#666666"
+                    android:elevation="2dp" />
 
                 <ImageButton
                     android:id="@+id/btnBgColor1"
                     android:layout_width="60dp"
                     android:layout_height="60dp"
-                    android:layout_margin="4dp"
+                    android:layout_margin="8dp"
                     android:background="@drawable/bg_selector"
                     android:contentDescription="Red Background"
-                    android:backgroundTint="#FF5722" />
+                    android:backgroundTint="#FF5722"
+                    android:elevation="2dp" />
 
                 <ImageButton
                     android:id="@+id/btnBgColor2"
                     android:layout_width="60dp"
                     android:layout_height="60dp"
-                    android:layout_margin="4dp"
+                    android:layout_margin="8dp"
                     android:background="@drawable/bg_selector"
                     android:contentDescription="Blue Background"
-                    android:backgroundTint="#2196F3" />
+                    android:backgroundTint="#2196F3"
+                    android:elevation="2dp" />
 
                 <ImageButton
                     android:id="@+id/btnBgColor3"
                     android:layout_width="60dp"
                     android:layout_height="60dp"
-                    android:layout_margin="4dp"
+                    android:layout_margin="8dp"
                     android:background="@drawable/bg_selector"
                     android:contentDescription="Green Background"
-                    android:backgroundTint="#4CAF50" />
+                    android:backgroundTint="#4CAF50"
+                    android:elevation="2dp" />
 
             </LinearLayout>
 
@@ -309,12 +304,13 @@
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="8dp"
                 android:text="Reset"
                 android:textColor="#ffffff"
                 android:background="@drawable/button_selector"
                 android:backgroundTint="#FF9800"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:elevation="2dp" />
 
             <Button
                 android:id="@+id/btnPreview"
@@ -326,19 +322,21 @@
                 android:textColor="#ffffff"
                 android:background="@drawable/button_selector"
                 android:backgroundTint="#2196F3"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:elevation="2dp" />
 
             <Button
                 android:id="@+id/btnApply"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
-                android:layout_marginStart="4dp"
+                android:layout_marginStart="8dp"
                 android:text="Apply"
                 android:textColor="#ffffff"
                 android:background="@drawable/button_selector"
                 android:backgroundTint="#4CAF50"
-                android:textSize="14sp" />
+                android:textSize="14sp"
+                android:elevation="2dp" />
 
         </LinearLayout>
 
@@ -346,12 +344,13 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="• Drag and pinch to resize green screen video\n• Double tap to reset position\n• Adjust similarity to fine-tune chroma key\n• Use blend to soften edges"
+            android:text="Instructions:\n• Select a green screen video to overlay\n• Drag and pinch to resize overlay video\n• Double tap overlay to reset position\n• Adjust similarity to fine-tune chroma key removal\n• Use blend to soften edges for smoother effect\n• Choose background color or keep transparent"
             android:textColor="#cccccc"
             android:textSize="12sp"
             android:padding="12dp"
             android:background="#1a1a1a"
-            android:layout_margin="4dp" />
+            android:layout_margin="4dp"
+            android:lineSpacingExtra="2dp" />
 
     </LinearLayout>
 
