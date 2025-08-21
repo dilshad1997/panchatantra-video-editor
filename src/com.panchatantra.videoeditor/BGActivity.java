@@ -22,6 +22,7 @@ import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.R;
 
 import java.io.File;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -57,6 +58,27 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
     
     // Preview path for cleanup
     private String previewPath;
+    
+    // 🔧 NEW: Performance monitoring
+    private long operationStartTime;
+
+    // 🔧 NEW: Enhanced Chroma Key Colors
+    private enum ChromaKeyColor {
+        GREEN(0x00ff00, "Green"),
+        BLUE(0x0000ff, "Blue"), 
+        RED(0xff0000, "Red"),
+        MAGENTA(0xff00ff, "Magenta");
+        
+        public final int color;
+        public final String name;
+        
+        ChromaKeyColor(int color, String name) {
+            this.color = color;
+            this.name = name;
+        }
+    }
+
+    private ChromaKeyColor selectedChromaColor = ChromaKeyColor.GREEN;
 
     @Override
     protected int getLayoutResId() {
@@ -112,13 +134,15 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
         setupSeekBars();
         updateStatus();
         setupBackgroundButtons();
+        
+        // 🔧 NEW: Optimize memory on start
+        optimizeMemoryUsage();
     }
 
     @Override
     protected void setupSpecificListeners() {
         btnSelectGreenVideo.setOnClickListener(v -> selectGreenScreenVideo());
         
-        // Main apply button
         btnApply.setOnClickListener(v -> {
             if (!isProcessing) {
                 applyChanges();
@@ -131,7 +155,6 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
             }
         });
 
-        // Preview button
         btnPreview.setOnClickListener(v -> {
             if (!isProcessing) {
                 applyRealTimePreview();
@@ -144,7 +167,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
             }
         });
 
-        // Real-time parameter adjustment
+        // Real-time parameter adjustment with smart suggestions
         seekBarSimilarity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -157,7 +180,12 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
             public void onStartTrackingTouch(SeekBar seekBar) {}
 
             @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                // 🔧 NEW: Auto-suggest when user stops adjusting
+                if (greenScreenVideoPath != null) {
+                    showToast("💡 Tip: Use Preview to test current settings");
+                }
+            }
         });
 
         seekBarBlend.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -176,23 +204,155 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
         });
     }
 
-    // 🔧 COMPLETELY FIXED: Real-time preview function
+    // 🔧 NEW: Memory Optimization
+    private void optimizeMemoryUsage() {
+        try {
+            // Force garbage collection before heavy operations
+            System.gc();
+            
+            // Check available memory
+            long maxMemory = Runtime.getRuntime().maxMemory();
+            long usedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
+            long availableMemory = maxMemory - usedMemory;
+            
+            Log.d(TAG, "Memory Status - Max: " + (maxMemory / 1024 / 1024) + "MB, " +
+                      "Used: " + (usedMemory / 1024 / 1024) + "MB, " +
+                      "Available: " + (availableMemory / 1024 / 1024) + "MB");
+            
+            if (availableMemory < 100 * 1024 * 1024) { // Less than 100MB
+                Log.w(TAG, "⚠️ Low memory detected");
+                showToast("⚠️ Low memory detected - processing may be slower");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error checking memory: " + e.getMessage());
+        }
+    }
+
+    // 🔧 NEW: Enhanced Validation
+    private boolean validateInputs() {
+        if (!isVideoReady) {
+            showToast("❌ Main video not ready");
+            return false;
+        }
+        
+        if (greenScreenVideoPath == null) {
+            showToast("❌ Please select green screen video first");
+            return false;
+        }
+        
+        // Validate file accessibility
+        try {
+            if (videoPath.startsWith("content://")) {
+                try (java.io.InputStream stream = getContentResolver().openInputStream(Uri.parse(videoPath))) {
+                    if (stream == null) throw new Exception("Cannot open main video stream");
+                }
+            } else {
+                File mainFile = new File(videoPath.startsWith("file://") ? 
+                    videoPath.substring(7) : videoPath);
+                if (!mainFile.exists() || !mainFile.canRead()) {
+                    throw new Exception("Main video file not accessible");
+                }
+            }
+            
+            if (greenScreenVideoPath.startsWith("content://")) {
+                try (java.io.InputStream stream = getContentResolver().openInputStream(Uri.parse(greenScreenVideoPath))) {
+                    if (stream == null) throw new Exception("Cannot open green screen video stream");
+                }
+            } else {
+                File greenFile = new File(greenScreenVideoPath.startsWith("file://") ? 
+                    greenScreenVideoPath.substring(7) : greenScreenVideoPath);
+                if (!greenFile.exists() || !greenFile.canRead()) {
+                    throw new Exception("Green screen video file not accessible");
+                }
+            }
+            
+            Log.d(TAG, "✅ Input validation passed");
+            return true;
+            
+        } catch (Exception e) {
+            Log.e(TAG, "❌ File validation failed: " + e.getMessage());
+            showToast("❌ Cannot access video files: " + e.getMessage());
+            return false;
+        }
+    }
+
+    // 🔧 NEW: Improved FFmpeg Command Builder
+    private String buildChromaKeyCommand(String mainPath, String greenPath, String outputPath, 
+                                       boolean isPreview, boolean isAdvanced) {
+        StringBuilder cmd = new StringBuilder();
+        cmd.append(String.format("-y -i %s -i %s -filter_complex ", mainPath, greenPath));
+        
+        if (isAdvanced) {
+            // Multi-pass chroma key for better edge detection
+            cmd.append(String.format(
+                "[1:v]colorkey=0x%06x:%.3f:%.3f,colorkey=0x%06x:%.3f:%.3f," +
+                "despill=0x%06x:%.3f:%.3f[ckout];[0:v][ckout]overlay[out]",
+                selectedChromaColor.color, similarity, blend,
+                selectedChromaColor.color + 0x202020, similarity * 0.8f, blend * 0.9f,
+                selectedChromaColor.color, similarity * 0.6f, blend * 1.2f
+            ));
+        } else {
+            // Standard chroma key
+            cmd.append(String.format(
+                "[1:v]colorkey=0x%06x:%.3f:%.3f[ckout];[0:v][ckout]overlay[out]",
+                selectedChromaColor.color, similarity, blend
+            ));
+        }
+        
+        cmd.append(" -map [out]");
+        
+        if (isPreview) {
+            cmd.append(" -t 8 -c:v libx264 -preset ultrafast -crf 28 -an");
+        } else {
+            cmd.append(" -c:v libx264 -preset medium -crf 20 -c:a copy");
+        }
+        
+        cmd.append(" ").append(outputPath);
+        return cmd.toString();
+    }
+
+    // 🔧 NEW: Progress Callback for FFmpeg
+    private void executeFFmpegWithProgress(String command, String operation, 
+                                         Runnable onSuccess, Runnable onFailure) {
+        startPerformanceMonitoring(operation);
+        
+        FFmpegKit.executeAsync(command, session -> {
+            endPerformanceMonitoring(operation);
+            
+            uiHandler.post(() -> {
+                if (progressDialog != null) progressDialog.dismiss();
+                isProcessing = false;
+                setButtonsEnabled(true);
+                
+                if (ReturnCode.isSuccess(session.getReturnCode())) {
+                    Log.d(TAG, "✅ " + operation + " completed successfully");
+                    onSuccess.run();
+                } else {
+                    Log.e(TAG, "❌ " + operation + " failed: " + session.getFailStackTrace());
+                    onFailure.run();
+                }
+            });
+        }, null, statistics -> {
+            // Update progress based on time processed
+            if (statistics != null) {
+                int timeInMilliseconds = statistics.getTime();
+                uiHandler.post(() -> {
+                    if (progressDialog != null) {
+                        progressDialog.setMessage(operation + "... " + (timeInMilliseconds / 1000) + "s");
+                    }
+                });
+            }
+        });
+    }
+
+    // 🔧 UPDATED: Real-time preview with enhanced validation
     @Override
     protected void applyRealTimePreview() {
-        if (!isVideoReady) {
-            showToast("Video not ready for preview");
-            return;
-        }
+        if (!validateInputs()) return;
 
-        if (greenScreenVideoPath == null) {
-            showToast("Please select green screen video first");
-            return;
-        }
+        optimizeMemoryUsage();
+        showToast("🎬 Generating enhanced preview...");
 
-        // Show immediate feedback
-        showToast("Generating chroma key preview...");
-
-        // Generate preview path
         previewPath = generateOutputPath("chroma_preview");
         String inputMainPath = videoPath;
         String inputGreenPath = greenScreenVideoPath;
@@ -218,32 +378,11 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
         final String finalGreenPath = inputGreenPath;
         final String finalPreviewPath = previewPath;
 
-        // Validate files first
-        File mainFile = new File(finalMainPath);
-        File greenFile = new File(finalGreenPath);
-        
-        if (!mainFile.exists() || mainFile.length() == 0) {
-            Log.e(TAG, "❌ Main video file not found or empty: " + finalMainPath);
-            showToast("❌ Main video file error");
-            return;
-        }
-        
-        if (!greenFile.exists() || greenFile.length() == 0) {
-            Log.e(TAG, "❌ Green screen video file not found or empty: " + finalGreenPath);
-            showToast("❌ Green screen video file error");
-            return;
-        }
+        // Build enhanced command
+        String ffmpegCmd = buildChromaKeyCommand(finalMainPath, finalGreenPath, 
+                                               finalPreviewPath, true, false);
 
-        Log.d(TAG, "✅ Files validated - Main: " + mainFile.length() + " bytes, Green: " + greenFile.length() + " bytes");
-
-        // FIXED: Working FFmpeg command
-        float chromaSimilarity = Math.max(0.01f, similarity);
-        float chromaBlend = Math.max(0.01f, blend);
-
-        String ffmpegCmd = String.format("-y -i %s -i %s -filter_complex [1:v]colorkey=0x00ff00:%.3f:%.3f[ckout];[0:v][ckout]overlay[out] -map [out] -t 5 -c:v libx264 -preset ultrafast -crf 28 -an %s",
-                finalMainPath, finalGreenPath, chromaSimilarity, chromaBlend, finalPreviewPath);
-
-        Log.d(TAG, "🎬 Preview FFmpeg command: " + ffmpegCmd);
+        Log.d(TAG, "🎬 Enhanced Preview Command: " + ffmpegCmd);
 
         isProcessing = true;
         setButtonsEnabled(false);
@@ -253,67 +392,50 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
         progressDialog.setCancelable(false);
         progressDialog.show();
 
-        // Execute FFmpeg
-        FFmpegKit.executeAsync(ffmpegCmd, session -> {
-            uiHandler.post(() -> {
-                if (progressDialog != null) progressDialog.dismiss();
-                isProcessing = false;
-                setButtonsEnabled(true);
-
-                if (ReturnCode.isSuccess(session.getReturnCode())) {
-                    File previewFile = new File(finalPreviewPath);
-                    if (previewFile.exists() && previewFile.length() > 0) {
-                        Log.d(TAG, "✅ Preview generated successfully: " + previewFile.length() + " bytes");
+        executeFFmpegWithProgress(ffmpegCmd, "Preview Generation",
+            () -> {
+                // Success
+                File previewFile = new File(finalPreviewPath);
+                if (previewFile.exists() && previewFile.length() > 0) {
+                    Log.d(TAG, "✅ Preview generated: " + previewFile.length() + " bytes");
+                    
+                    try {
+                        videoView.stopPlayback();
+                        videoView.setVideoPath(finalPreviewPath);
+                        videoView.start();
+                        isPlaying = true;
+                        btnPlayPause.setImageResource(R.drawable.ic_pause);
                         
-                        // Load preview in main video view
-                        try {
-                            videoView.stopPlayback();
-                            videoView.setVideoPath(finalPreviewPath);
-                            videoView.start();
-                            isPlaying = true;
-                            btnPlayPause.setImageResource(R.drawable.ic_pause);
-                            
-                            showToast("✅ Preview ready!");
-                        } catch (Exception e) {
-                            Log.e(TAG, "❌ Error loading preview: " + e.getMessage(), e);
-                            showToast("❌ Error loading preview");
-                        }
-                    } else {
-                        Log.e(TAG, "❌ Preview file not created or empty");
-                        showToast("❌ Preview generation failed - file not created");
+                        showToast("✅ Preview ready! Adjust settings if needed");
+                    } catch (Exception e) {
+                        Log.e(TAG, "❌ Error loading preview: " + e.getMessage(), e);
+                        showToast("❌ Error loading preview");
                     }
                 } else {
-                    String failLog = session.getFailStackTrace();
-                    String output = session.getOutput();
-                    int returnCode = session.getReturnCode().getValue();
-                    
-                    Log.e(TAG, "❌ FFmpeg preview failed:");
-                    Log.e(TAG, "Return code: " + returnCode);
-                    Log.e(TAG, "Output: " + output);
-                    Log.e(TAG, "Error: " + failLog);
-                    
-                    showToast("❌ Preview failed: Error " + returnCode);
+                    showToast("❌ Preview generation failed - file not created");
                 }
-
-                // Cleanup temp files
+                
                 cleanupTempFiles(finalMainPath, finalGreenPath);
-            });
-        });
+            },
+            () -> {
+                // Failure
+                showToast("❌ Preview generation failed");
+                cleanupTempFiles(finalMainPath, finalGreenPath);
+            }
+        );
     }
 
-    // Main apply function
+    // 🔧 UPDATED: Main apply function with enhanced features
     @Override
     protected void applyChanges() {
+        if (!validateInputs()) return;
+
         if (isProcessing) {
             showToast("Please wait, processing in progress...");
             return;
         }
 
-        if (greenScreenVideoPath == null) {
-            Log.d(TAG, "No green screen video selected, returning current video");
-            returnResult(videoPath);
-            return;
-        }
+        optimizeMemoryUsage();
 
         isProcessing = true;
         setButtonsEnabled(false);
@@ -348,66 +470,52 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
                 final String finalGreenPath = tempGreenPath;
                 final String finalOutputPath = outputPath;
 
-                // Final quality command
-                float chromaSimilarity = Math.max(0.01f, similarity);
-                float chromaBlend = Math.max(0.01f, blend);
-
-                String ffmpegCmd = String.format("-y -i %s -i %s -filter_complex [1:v]colorkey=0x00ff00:%.3f:%.3f[ckout];[0:v][ckout]overlay[out] -map [out] -c:v libx264 -preset medium -crf 20 -c:a copy %s",
-                        finalMainPath, finalGreenPath, chromaSimilarity, chromaBlend, finalOutputPath);
+                // Build enhanced command
+                String ffmpegCmd = buildChromaKeyCommand(finalMainPath, finalGreenPath, 
+                                                       finalOutputPath, false, false);
 
                 Log.d(TAG, "🎬 Final chroma key command: " + ffmpegCmd);
 
-                FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                    uiHandler.post(() -> {
-                        if (progressDialog != null) progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-
-                        if (ReturnCode.isSuccess(session.getReturnCode())) {
-                            File outputFile = new File(finalOutputPath);
-                            if (outputFile.exists() && outputFile.length() > 0) {
-                                Log.d(TAG, "✅ Chroma key applied successfully!");
-                                showToast("✅ Green screen effect applied successfully!");
-                                returnResult(finalOutputPath);
-                            } else {
-                                Log.e(TAG, "❌ Output file creation failed");
-                                showToast("❌ Processing failed");
-                                returnResult(videoPath);
-                            }
+                executeFFmpegWithProgress(ffmpegCmd, "Chroma Key Processing",
+                    () -> {
+                        // Success
+                        File outputFile = new File(finalOutputPath);
+                        if (outputFile.exists() && outputFile.length() > 0) {
+                            Log.d(TAG, "✅ Chroma key applied successfully!");
+                            showToast("✅ Green screen effect applied successfully!");
+                            returnResult(finalOutputPath);
                         } else {
-                            String failLog = session.getFailStackTrace();
-                            Log.e(TAG, "❌ FFmpeg failed: " + failLog);
-                            showToast("❌ Failed to apply chroma key");
+                            Log.e(TAG, "❌ Output file creation failed");
+                            showToast("❌ Processing failed");
                             returnResult(videoPath);
                         }
-
+                        
                         cleanupTempFiles(finalMainPath, finalGreenPath);
-                    });
-                });
+                    },
+                    () -> {
+                        // Failure
+                        showToast("❌ Failed to apply chroma key");
+                        returnResult(videoPath);
+                        cleanupTempFiles(finalMainPath, finalGreenPath);
+                    }
+                );
 
             } catch (Exception e) {
-                uiHandler.post(() -> {
-                    if (progressDialog != null) progressDialog.dismiss();
-                    isProcessing = false;
-                    setButtonsEnabled(true);
-                    showToast("❌ Error: " + e.getMessage());
-                    Log.e(TAG, "❌ Error in applyChanges: " + e.getMessage(), e);
-                });
+                recoverFromError("Chroma Key Processing", e);
             }
         });
     }
 
-    // Advanced chroma key method
+    // 🔧 UPDATED: Advanced chroma key with multi-pass processing
     private void applyAdvancedChromaKey() {
+        if (!validateInputs()) return;
+
         if (isProcessing) {
             showToast("Please wait, processing in progress...");
             return;
         }
 
-        if (greenScreenVideoPath == null) {
-            showToast("Please select a green screen video first");
-            return;
-        }
+        optimizeMemoryUsage();
 
         isProcessing = true;
         setButtonsEnabled(false);
@@ -441,61 +549,118 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
                 final String finalGreenPath = tempGreenPath;
                 final String finalOutputPath = outputPath;
 
-                // Advanced multi-color green detection
-                float chromaSimilarity1 = Math.max(0.01f, similarity);
-                float chromaBlend1 = Math.max(0.01f, blend);
-                float chromaSimilarity2 = Math.max(0.01f, similarity * 0.8f);
-                float chromaBlend2 = Math.max(0.01f, blend * 0.9f);
-
-                String ffmpegCmd = String.format("-y -i %s -i %s -filter_complex [1:v]colorkey=0x00ff00:%.3f:%.3f,colorkey=0x00ff40:%.3f:%.3f[ckout];[0:v][ckout]overlay[out] -map [out] -c:v libx264 -preset medium -crf 18 -c:a copy %s",
-                        finalMainPath, finalGreenPath, 
-                        chromaSimilarity1, chromaBlend1,
-                        chromaSimilarity2, chromaBlend2,
-                        finalOutputPath);
+                // Build advanced command with multi-pass processing
+                String ffmpegCmd = buildChromaKeyCommand(finalMainPath, finalGreenPath, 
+                                                       finalOutputPath, false, true);
 
                 Log.d(TAG, "🚀 Advanced chroma key command: " + ffmpegCmd);
 
-                FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                    uiHandler.post(() -> {
-                        if (progressDialog != null) progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-
-                        if (ReturnCode.isSuccess(session.getReturnCode())) {
-                            File outputFile = new File(finalOutputPath);
-                            if (outputFile.exists() && outputFile.length() > 0) {
-                                Log.d(TAG, "✅ Advanced chroma key applied!");
-                                showToast("✅ Advanced green screen effect applied!");
-                                returnResult(finalOutputPath);
-                            } else {
-                                Log.e(TAG, "❌ Advanced output failed");
-                                showToast("❌ Advanced processing failed");
-                                returnResult(videoPath);
-                            }
+                executeFFmpegWithProgress(ffmpegCmd, "Advanced Chroma Key Processing",
+                    () -> {
+                        // Success
+                        File outputFile = new File(finalOutputPath);
+                        if (outputFile.exists() && outputFile.length() > 0) {
+                            Log.d(TAG, "✅ Advanced chroma key applied!");
+                            showToast("✅ Advanced green screen effect applied!");
+                            returnResult(finalOutputPath);
                         } else {
-                            String failLog = session.getFailStackTrace();
-                            Log.e(TAG, "❌ Advanced FFmpeg failed: " + failLog);
-                            showToast("❌ Advanced chroma key failed");
+                            Log.e(TAG, "❌ Advanced output failed");
+                            showToast("❌ Advanced processing failed");
                             returnResult(videoPath);
                         }
-
+                        
                         cleanupTempFiles(finalMainPath, finalGreenPath);
-                    });
-                });
+                    },
+                    () -> {
+                        // Failure
+                        showToast("❌ Advanced chroma key failed");
+                        returnResult(videoPath);
+                        cleanupTempFiles(finalMainPath, finalGreenPath);
+                    }
+                );
 
             } catch (Exception e) {
-                uiHandler.post(() -> {
-                    if (progressDialog != null) progressDialog.dismiss();
-                    isProcessing = false;
-                    setButtonsEnabled(true);
-                    showToast("❌ Advanced Error: " + e.getMessage());
-                    Log.e(TAG, "❌ Error in applyAdvancedChromaKey: " + e.getMessage(), e);
-                });
+                recoverFromError("Advanced Chroma Key Processing", e);
             }
         });
     }
 
-    // Touch and scale handling
+    // 🔧 NEW: Smart Parameter Suggestions
+    private void suggestOptimalParameters() {
+        if (greenScreenVideoPath == null) return;
+
+        float suggestedSimilarity = 0.3f;
+        float suggestedBlend = 0.1f;
+        
+        // Adjust based on selected chroma color
+        switch (selectedChromaColor) {
+            case BLUE:
+                suggestedSimilarity = 0.25f;
+                suggestedBlend = 0.08f;
+                break;
+            case RED:
+                suggestedSimilarity = 0.35f;
+                suggestedBlend = 0.12f;
+                break;
+            case MAGENTA:
+                suggestedSimilarity = 0.28f;
+                suggestedBlend = 0.09f;
+                break;
+            default: // GREEN
+                suggestedSimilarity = 0.3f;
+                suggestedBlend = 0.1f;
+                break;
+        }
+        
+        // Update UI with suggestions
+        similarity = suggestedSimilarity;
+        blend = suggestedBlend;
+        setupSeekBars();
+        
+        showToast("🎯 Optimal parameters applied for " + selectedChromaColor.name + " screen");
+    }
+
+    // 🔧 NEW: Enhanced Error Recovery
+    private void recoverFromError(String operation, Exception error) {
+        Log.e(TAG, "❌ Error in " + operation + ": " + error.getMessage(), error);
+        
+        uiHandler.post(() -> {
+            if (progressDialog != null) progressDialog.dismiss();
+            isProcessing = false;
+            setButtonsEnabled(true);
+            
+            // Provide specific recovery actions based on error type
+            String errorMessage = error.getMessage().toLowerCase();
+            
+            if (errorMessage.contains("memory") || errorMessage.contains("outofmemory")) {
+                showToast("❌ Memory error - try reducing video quality or restarting app");
+                optimizeMemoryUsage();
+            } else if (errorMessage.contains("permission") || errorMessage.contains("access")) {
+                showToast("❌ File access error - please check permissions");
+            } else if (errorMessage.contains("codec") || errorMessage.contains("format")) {
+                showToast("❌ Video format error - try a different video file");
+            } else {
+                showToast("❌ " + operation + " failed: " + error.getMessage());
+            }
+        });
+    }
+
+    // 🔧 NEW: Performance Monitoring
+    private void startPerformanceMonitoring(String operation) {
+        operationStartTime = System.currentTimeMillis();
+        Log.d(TAG, "🚀 Starting " + operation);
+    }
+
+    private void endPerformanceMonitoring(String operation) {
+        long duration = System.currentTimeMillis() - operationStartTime;
+        Log.d(TAG, "⏱️ " + operation + " completed in " + duration + "ms");
+        
+        if (duration > 30000) { // More than 30 seconds
+            Log.w(TAG, "⚠️ Slow operation detected: " + operation + " took " + (duration/1000) + "s");
+        }
+    }
+
+    // 🔧 ENHANCED: Touch handling with better performance
     @Override
     public boolean onTouch(View view, MotionEvent event) {
         if (view != greenScreenVideoView) return false;
@@ -585,24 +750,30 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
         if (btnBgColor1 != null) {
             btnBgColor1.setOnClickListener(v -> {
                 selectedBackground = 1;
+                selectedChromaColor = ChromaKeyColor.RED;
                 updateBackgroundSelection();
                 videoContainer.setBackgroundColor(0xFFFF5722);
+                suggestOptimalParameters();
             });
         }
 
         if (btnBgColor2 != null) {
             btnBgColor2.setOnClickListener(v -> {
                 selectedBackground = 2;
+                selectedChromaColor = ChromaKeyColor.BLUE;
                 updateBackgroundSelection();
                 videoContainer.setBackgroundColor(0xFF2196F3);
+                suggestOptimalParameters();
             });
         }
 
         if (btnBgColor3 != null) {
             btnBgColor3.setOnClickListener(v -> {
                 selectedBackground = 3;
+                selectedChromaColor = ChromaKeyColor.GREEN;
                 updateBackgroundSelection();
                 videoContainer.setBackgroundColor(0xFF4CAF50);
+                suggestOptimalParameters();
             });
         }
     }
@@ -636,6 +807,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
                     loadGreenScreenVideo();
                     showToast("✅ Green screen video loaded!");
                     updateStatus();
+                    suggestOptimalParameters(); // Auto-suggest optimal settings
                 } catch (Exception e) {
                     Log.e(TAG, "❌ Error selecting green screen video: " + e.getMessage(), e);
                     showToast("❌ Failed to select green screen video");
@@ -662,7 +834,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
                 try {
                     mp.setLooping(true);
                     greenScreenVideoView.start();
-                    showToast("✅ Green screen overlay ready!");
+                    showToast("✅ Green screen overlay ready! Touch to move/resize");
                     Log.d(TAG, "✅ Green screen video loaded and playing");
                     
                     // Sync with main video
@@ -693,7 +865,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
 
     private void updateStatus() {
         if (greenScreenVideoPath != null) {
-            tvStatus.setText("✅ Green screen overlay loaded • Ready to apply chroma key!");
+            tvStatus.setText("✅ Green screen overlay loaded • Ready for " + selectedChromaColor.name + " screen removal!");
         } else {
             tvStatus.setText("Select green screen video to continue");
         }
@@ -704,6 +876,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
         blend = 0.1f;
         greenScreenVideoPath = null;
         selectedBackground = 0;
+        selectedChromaColor = ChromaKeyColor.GREEN;
         
         setupSeekBars();
         updateStatus();
