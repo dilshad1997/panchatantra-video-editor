@@ -2,15 +2,13 @@ package com.panchatantra.videoeditor.fragments;
 
 import android.app.ProgressDialog;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -54,6 +52,11 @@ public class BGActivity extends BaseEditActivity {
     private ProgressDialog progressDialog;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private String previewPath;
+    
+    // 🔧 NEW: Overlay sync variables
+    private Handler syncHandler;
+    private Runnable syncRunnable;
+    private boolean shouldSync = false;
 
     @Override
     protected int getLayoutResId() {
@@ -92,6 +95,9 @@ public class BGActivity extends BaseEditActivity {
             return;
         }
 
+        // 🔧 Initialize sync handler
+        syncHandler = new Handler(Looper.getMainLooper());
+        
         setupChromaControls();
         updateBgStatus();
         updateChromaSettings();
@@ -237,9 +243,8 @@ public class BGActivity extends BaseEditActivity {
             updateBgStatus();
             showToast("Green screen video selected successfully!");
             
-            // Setup overlay video view
+            // 🔧 FIXED: Setup overlay video view properly
             setupOverlayVideo();
-            applyRealTimePreview();
             
         } catch (Exception e) {
             Log.e(TAG, "Error handling green screen video selection: " + e.getMessage(), e);
@@ -247,23 +252,115 @@ public class BGActivity extends BaseEditActivity {
         }
     }
 
+    // 🔧 KEY FIX: Proper overlay video setup
     private void setupOverlayVideo() {
         if (greenScreenVideoView != null && greenScreenVideoPath != null) {
             try {
+                // 🔧 CRITICAL: Make overlay video visible and on top
+                greenScreenVideoView.setVisibility(View.VISIBLE);
+                greenScreenVideoView.setZOrderOnTop(true); // Ensures it renders on top
+                
                 greenScreenVideoView.setVideoURI(Uri.parse(greenScreenVideoPath));
                 greenScreenVideoView.setOnPreparedListener(mp -> {
                     mp.setLooping(true);
-                    greenScreenVideoView.start();
-                    greenScreenVideoView.setVisibility(View.VISIBLE);
                     
-                    // Sync with main video
-                    if (videoView != null && videoView.getCurrentPosition() > 0) {
-                        greenScreenVideoView.seekTo(videoView.getCurrentPosition());
-                    }
+                    // 🔧 Start sync with main video
+                    startVideoSync();
+                    
+                    Log.d(TAG, "✅ Green screen video prepared and synced");
+                    showToast("Green screen overlay ready!");
                 });
+                
+                greenScreenVideoView.setOnErrorListener((mp, what, extra) -> {
+                    Log.e(TAG, "Green screen video error: " + what);
+                    showToast("Error loading green screen video");
+                    return true;
+                });
+                
+                // 🔧 Enable touch for moving overlay
+                setupOverlayTouch();
+                
             } catch (Exception e) {
                 Log.e(TAG, "Error setting up overlay video: " + e.getMessage(), e);
             }
+        }
+    }
+
+    // 🔧 NEW: Video synchronization between main and overlay
+    private void startVideoSync() {
+        shouldSync = true;
+        
+        syncRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (shouldSync && videoView != null && greenScreenVideoView != null) {
+                    try {
+                        // Sync play state
+                        if (videoView.isPlaying() && !greenScreenVideoView.isPlaying()) {
+                            greenScreenVideoView.start();
+                        } else if (!videoView.isPlaying() && greenScreenVideoView.isPlaying()) {
+                            greenScreenVideoView.pause();
+                        }
+                        
+                        // Sync position (less frequently to avoid glitches)
+                        if (videoView.isPlaying()) {
+                            int mainPos = videoView.getCurrentPosition();
+                            int overlayPos = greenScreenVideoView.getCurrentPosition();
+                            
+                            // Only seek if difference is significant
+                            if (Math.abs(mainPos - overlayPos) > 200) {
+                                greenScreenVideoView.seekTo(mainPos);
+                            }
+                        }
+                        
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error in video sync: " + e.getMessage());
+                    }
+                    
+                    // Continue syncing
+                    if (shouldSync && syncHandler != null) {
+                        syncHandler.postDelayed(this, 100); // Sync every 100ms
+                    }
+                }
+            }
+        };
+        
+        if (syncHandler != null) {
+            syncHandler.post(syncRunnable);
+        }
+    }
+
+    private void stopVideoSync() {
+        shouldSync = false;
+        if (syncHandler != null && syncRunnable != null) {
+            syncHandler.removeCallbacks(syncRunnable);
+        }
+    }
+
+    // 🔧 NEW: Touch handler for moving overlay
+    private void setupOverlayTouch() {
+        if (greenScreenVideoView != null) {
+            greenScreenVideoView.setOnTouchListener(new View.OnTouchListener() {
+                private float dX, dY;
+                
+                @Override
+                public boolean onTouch(View view, MotionEvent event) {
+                    switch (event.getAction()) {
+                        case MotionEvent.ACTION_DOWN:
+                            dX = view.getX() - event.getRawX();
+                            dY = view.getY() - event.getRawY();
+                            return true;
+                            
+                        case MotionEvent.ACTION_MOVE:
+                            view.setX(event.getRawX() + dX);
+                            view.setY(event.getRawY() + dY);
+                            return true;
+                            
+                        default:
+                            return false;
+                    }
+                }
+            });
         }
     }
 
@@ -300,7 +397,7 @@ public class BGActivity extends BaseEditActivity {
             return;
         }
         
-        // Simple preview by adjusting overlay video transparency
+        // 🔧 Simple preview by adjusting overlay video alpha/transparency
         if (greenScreenVideoView != null) {
             float alpha = 0.9f - (similarity * 0.3f);
             greenScreenVideoView.setAlpha(alpha);
@@ -414,6 +511,9 @@ public class BGActivity extends BaseEditActivity {
     }
 
     private void resetChromaKey() {
+        // Stop video sync
+        stopVideoSync();
+        
         greenScreenVideoPath = null;
         selectedBgColor = null;
         similarity = 0.1f;
@@ -466,7 +566,8 @@ public class BGActivity extends BaseEditActivity {
 
     @Override
     protected void onDestroy() {
-        super.onDestroy();
+        // Stop video sync
+        stopVideoSync();
         
         if (progressDialog != null && progressDialog.isShowing()) {
             progressDialog.dismiss();
@@ -479,5 +580,6 @@ public class BGActivity extends BaseEditActivity {
         }
         
         Log.d(TAG, "BGActivity destroyed successfully");
+        super.onDestroy();
     }
 }
