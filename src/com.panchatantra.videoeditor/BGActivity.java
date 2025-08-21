@@ -413,111 +413,127 @@ public class BGActivity extends BaseEditActivity {
     }
     
     @Override
-    protected void applyChanges() {
-        if (isProcessing) {
-            showToast("Please wait, processing in progress...");
-            return;
-        }
-        
-        if (!isGreenScreenVideoReady) {
-            showToast("Please select a green screen video first");
-            return;
-        }
-        
-        isProcessing = true;
-        setButtonsEnabled(false);
-        
-        progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Applying chroma key effect...");
-        progressDialog.setCancelable(false);
-        progressDialog.show();
-        
-        executor.execute(() -> {
-            try {
-                String outputPath = generateOutputPath("chroma_keyed");
-                
-                // Build FFmpeg command with chroma key
-                String command = buildFFmpegCommand(outputPath);
-                
-                Log.d(TAG, "FFmpeg command: " + command);
-                
-                FFmpegKit.executeAsync(command, session -> {
-                    uiHandler.post(() -> {
-                        if (progressDialog != null) progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-                        
-                        if (ReturnCode.isSuccess(session.getReturnCode())) {
-                            File outputFile = new File(outputPath);
-                            if (outputFile.exists() && outputFile.length() > 0) {
-                                Log.d(TAG, "✅ Chroma key applied successfully");
-                                showToast("Chroma key effect applied successfully!");
-                                returnResult(outputPath);
-                            } else {
-                                Log.e(TAG, "Output file creation failed");
-                                showToast("Processing failed");
-                                returnResult(videoPath);
-                            }
-                        } else {
-                            Log.e(TAG, "FFmpeg processing failed: " + session.getFailStackTrace());
-                            showToast("Failed to apply chroma key effect");
-                            returnResult(videoPath);
-                        }
-                    });
-                });
-                
-            } catch (Exception e) {
+protected void applyChanges() {
+    if (isProcessing) {
+        showToast("Please wait, processing in progress...");
+        return;
+    }
+    
+    if (!isGreenScreenVideoReady) {
+        showToast("Please select a green screen video first");
+        return;
+    }
+    
+    isProcessing = true;
+    setButtonsEnabled(false);
+    
+    progressDialog = new ProgressDialog(this);
+    progressDialog.setMessage("Applying chroma key effect...");
+    progressDialog.setCancelable(false);
+    progressDialog.show();
+    
+    executor.execute(() -> {
+        try {
+            String outputPath = generateOutputPath("chroma_keyed");
+            
+            // Build FFmpeg command with chroma key
+            String command = buildFFmpegCommand(outputPath);
+            
+            // ✅ Check if command building failed
+            if (command == null) {
                 uiHandler.post(() -> {
                     if (progressDialog != null) progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
-                    showToast("Error: " + e.getMessage());
-                    Log.e(TAG, "Error in applyChanges: " + e.getMessage(), e);
+                    showToast("Failed to build processing command");
+                    returnResult(videoPath);
                 });
-            }
-        });
-    }
-    
-    private String buildFFmpegCommand(String outputPath) {
-        StringBuilder cmd = new StringBuilder();
-        
-        try {
-            // Input green screen video
-            String inputPath = greenScreenVideoPath;
-            if (greenScreenVideoPath.startsWith("content://")) {
-                inputPath = copyVideoToInternalStorage(greenScreenVideoPath);
-                if (inputPath == null) {
-                    throw new Exception("Failed to copy video to internal storage");
-                }
+                return;
             }
             
-            cmd.append("-y -i ").append(inputPath);
+            Log.d(TAG, "FFmpeg command: " + command);
             
-            // Build filter complex for chroma key
-            cmd.append(" -vf \"chromakey=");
-            cmd.append("color=green:");
-            cmd.append("similarity=").append(chromaSimilarity).append(":");
-            cmd.append("blend=").append(chromaBlend);
-            
-            // Apply scaling if needed
-            if (scaleFactor != 1.0f) {
-                float newWidth = 640 * scaleFactor;
-                float newHeight = 480 * scaleFactor;
-                cmd.append(",scale=").append((int)newWidth).append(":").append((int)newHeight);
-            }
-            
-            cmd.append("\"");
-            
-            // Output settings
-            cmd.append(" -c:a copy ").append(outputPath);
+            FFmpegKit.executeAsync(command, session -> {
+                uiHandler.post(() -> {
+                    if (progressDialog != null) progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    
+                    if (ReturnCode.isSuccess(session.getReturnCode())) {
+                        File outputFile = new File(outputPath);
+                        if (outputFile.exists() && outputFile.length() > 0) {
+                            Log.d(TAG, "✅ Chroma key applied successfully");
+                            showToast("Chroma key effect applied successfully!");
+                            returnResult(outputPath);
+                        } else {
+                            Log.e(TAG, "Output file creation failed");
+                            showToast("Processing failed");
+                            returnResult(videoPath);
+                        }
+                    } else {
+                        Log.e(TAG, "FFmpeg processing failed: " + session.getFailStackTrace());
+                        showToast("Failed to apply chroma key effect");
+                        returnResult(videoPath);
+                    }
+                });
+            });
             
         } catch (Exception e) {
-            Log.e(TAG, "Error building FFmpeg command: " + e.getMessage(), e);
-            throw e;
+            uiHandler.post(() -> {
+                if (progressDialog != null) progressDialog.dismiss();
+                isProcessing = false;
+                setButtonsEnabled(true);
+                showToast("Error: " + e.getMessage());
+                Log.e(TAG, "Error in applyChanges: " + e.getMessage(), e);
+                returnResult(videoPath);
+            });
+        }
+    });
+}
+
+    
+    private String buildFFmpegCommand(String outputPath) {
+    StringBuilder cmd = new StringBuilder();
+    
+    try {
+        // Input green screen video
+        String inputPath = greenScreenVideoPath;
+        if (greenScreenVideoPath.startsWith("content://")) {
+            inputPath = copyVideoToInternalStorage(greenScreenVideoPath);
+            if (inputPath == null) {
+                Log.e(TAG, "Failed to copy video to internal storage");
+                return null; // Return null instead of throwing
+            }
         }
         
+        cmd.append("-y -i ").append(inputPath);
+        
+        // Build filter complex for chroma key
+        cmd.append(" -vf \"chromakey=");
+        cmd.append("color=green:");
+        cmd.append("similarity=").append(chromaSimilarity).append(":");
+        cmd.append("blend=").append(chromaBlend);
+        
+        // Apply scaling if needed
+        if (scaleFactor != 1.0f) {
+            float newWidth = 640 * scaleFactor;
+            float newHeight = 480 * scaleFactor;
+            cmd.append(",scale=").append((int)newWidth).append(":").append((int)newHeight);
+        }
+        
+        cmd.append("\"");
+        
+        // Output settings
+        cmd.append(" -c:a copy ").append(outputPath);
+        
         return cmd.toString();
+        
+    } catch (Exception e) {
+        Log.e(TAG, "Error building FFmpeg command: " + e.getMessage(), e);
+        return null; // ✅ Return null instead of throwing
     }
+}
+
     
     // Gesture Listeners
     private class ScaleListener extends ScaleGestureDetector.SimpleOnScaleGestureListener {
