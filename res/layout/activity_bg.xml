@@ -34,7 +34,7 @@
                 android:layout_margin="8dp" />
 
             <TextView
-                android:id="@+id/tvBgStatus"
+                android:id="@+id/tvStatus"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -46,7 +46,7 @@
 
         </LinearLayout>
 
-        <!-- Video Container for overlaying videos -->
+        <!-- Video Container -->
         <FrameLayout
             android:id="@+id/videoContainer"
             android:layout_width="match_parent"
@@ -55,14 +55,6 @@
             android:background="#000000"
             android:elevation="4dp">
 
-            <!-- Background Video View -->
-            <VideoView
-                android:id="@+id/backgroundVideoView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_gravity="center"
-                android:visibility="gone" />
-
             <!-- Main video view from BaseEditActivity -->
             <VideoView
                 android:id="@+id/videoView"
@@ -70,19 +62,9 @@
                 android:layout_height="match_parent"
                 android:layout_gravity="center" />
 
-            <!-- Green Screen Video View (overlay) -->
-            <VideoView
-                android:id="@+id/greenScreenVideoView"
-                android:layout_width="320dp"
-                android:layout_height="240dp"
-                android:layout_gravity="center"
-                android:background="#00ff00"
-                android:alpha="0.9"
-                android:visibility="gone" />
-
         </FrameLayout>
 
-        <!-- Video Controls -->
+        <!-- Controls -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -104,7 +86,7 @@
 
         </LinearLayout>
 
-        <!-- Overlay Selection -->
+        <!-- Green Screen Selection -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -124,7 +106,7 @@
                 android:layout_marginEnd="12dp" />
 
             <Button
-                android:id="@+id/btnSelectOverlay"
+                android:id="@+id/btnSelectGreenVideo"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:text="Select Video"
@@ -157,7 +139,7 @@
                 android:gravity="center"
                 android:paddingBottom="12dp" />
 
-            <!-- Similarity Control -->
+            <!-- Similarity Setting -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -169,7 +151,7 @@
                     android:id="@+id/tvSimilarity"
                     android:layout_width="120dp"
                     android:layout_height="wrap_content"
-                    android:text="Similarity: 10%"
+                    android:text="Similarity:"
                     android:textColor="#ffffff"
                     android:textSize="14sp" />
 
@@ -180,13 +162,22 @@
                     android:layout_weight="1"
                     android:layout_marginHorizontal="12dp"
                     android:max="100"
-                    android:progress="10"
+                    android:progress="20"
                     android:progressTint="#FF5722"
                     android:thumbTint="#FF5722" />
 
+                <TextView
+                    android:id="@+id/tvSimilarityValue"
+                    android:layout_width="50dp"
+                    android:layout_height="wrap_content"
+                    android:text="0.20"
+                    android:textColor="#ffffff"
+                    android:textSize="14sp"
+                    android:gravity="center" />
+
             </LinearLayout>
 
-            <!-- Blend Control -->
+            <!-- Blend Setting -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -198,7 +189,7 @@
                     android:id="@+id/tvBlend"
                     android:layout_width="120dp"
                     android:layout_height="wrap_content"
-                    android:text="Blend: 0%"
+                    android:text="Blend:"
                     android:textColor="#ffffff"
                     android:textSize="14sp" />
 
@@ -209,82 +200,18 @@
                     android:layout_weight="1"
                     android:layout_marginHorizontal="12dp"
                     android:max="100"
-                    android:progress="0"
+                    android:progress="20"
                     android:progressTint="#2196F3"
                     android:thumbTint="#2196F3" />
 
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <!-- Background Selection -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="12dp"
-            android:background="#2a2a2a"
-            android:layout_margin="4dp"
-            android:elevation="2dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Background Selection"
-                android:textColor="#ffffff"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:gravity="center"
-                android:paddingBottom="12dp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center"
-                android:paddingVertical="8dp">
-
-                <ImageButton
-                    android:id="@+id/btnBgNone"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp"
-                    android:layout_margin="8dp"
-                    android:background="@drawable/bg_selector"
-                    android:src="@drawable/ic_close"
-                    android:contentDescription="No Background"
-                    android:tint="#ffffff"
-                    android:backgroundTint="#666666"
-                    android:elevation="2dp" />
-
-                <ImageButton
-                    android:id="@+id/btnBgColor1"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp"
-                    android:layout_margin="8dp"
-                    android:background="@drawable/bg_selector"
-                    android:contentDescription="Red Background"
-                    android:backgroundTint="#FF5722"
-                    android:elevation="2dp" />
-
-                <ImageButton
-                    android:id="@+id/btnBgColor2"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp"
-                    android:layout_margin="8dp"
-                    android:background="@drawable/bg_selector"
-                    android:contentDescription="Blue Background"
-                    android:backgroundTint="#2196F3"
-                    android:elevation="2dp" />
-
-                <ImageButton
-                    android:id="@+id/btnBgColor3"
-                    android:layout_width="60dp"
-                    android:layout_height="60dp"
-                    android:layout_margin="8dp"
-                    android:background="@drawable/bg_selector"
-                    android:contentDescription="Green Background"
-                    android:backgroundTint="#4CAF50"
-                    android:elevation="2dp" />
+                <TextView
+                    android:id="@+id/tvBlendValue"
+                    android:layout_width="50dp"
+                    android:layout_height="wrap_content"
+                    android:text="0.20"
+                    android:textColor="#ffffff"
+                    android:textSize="14sp"
+                    android:gravity="center" />
 
             </LinearLayout>
 
@@ -313,15 +240,15 @@
                 android:elevation="2dp" />
 
             <Button
-                android:id="@+id/btnPreview"
+                android:id="@+id/btnAdvanced"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:layout_marginHorizontal="4dp"
-                android:text="Preview"
+                android:text="Advanced"
                 android:textColor="#ffffff"
                 android:background="@drawable/button_selector"
-                android:backgroundTint="#2196F3"
+                android:backgroundTint="#9C27B0"
                 android:textSize="14sp"
                 android:elevation="2dp" />
 
@@ -339,18 +266,6 @@
                 android:elevation="2dp" />
 
         </LinearLayout>
-
-        <!-- Instructions -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Instructions:\n• Select a green screen video to overlay\n• Drag and pinch to resize overlay video\n• Double tap overlay to reset position\n• Adjust similarity to fine-tune chroma key removal\n• Use blend to soften edges for smoother effect\n• Choose background color or keep transparent"
-            android:textColor="#cccccc"
-            android:textSize="12sp"
-            android:padding="12dp"
-            android:background="#1a1a1a"
-            android:layout_margin="4dp"
-            android:lineSpacingExtra="2dp" />
 
     </LinearLayout>
 
