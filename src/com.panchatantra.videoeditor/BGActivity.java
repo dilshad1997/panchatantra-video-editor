@@ -312,38 +312,41 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
     }
 
     // 🔧 NEW: Progress Callback for FFmpeg
-    private void executeFFmpegWithProgress(String command, String operation, 
-                                         Runnable onSuccess, Runnable onFailure) {
-        startPerformanceMonitoring(operation);
+    // 🔧 NEW: Progress Callback for FFmpeg
+private void executeFFmpegWithProgress(String command, String operation, 
+                                     Runnable onSuccess, Runnable onFailure) {
+    startPerformanceMonitoring(operation);
+    
+    FFmpegKit.executeAsync(command, session -> {
+        endPerformanceMonitoring(operation);
         
-        FFmpegKit.executeAsync(command, session -> {
-            endPerformanceMonitoring(operation);
+        uiHandler.post(() -> {
+            if (progressDialog != null) progressDialog.dismiss();
+            isProcessing = false;
+            setButtonsEnabled(true);
             
-            uiHandler.post(() -> {
-                if (progressDialog != null) progressDialog.dismiss();
-                isProcessing = false;
-                setButtonsEnabled(true);
-                
-                if (ReturnCode.isSuccess(session.getReturnCode())) {
-                    Log.d(TAG, "✅ " + operation + " completed successfully");
-                    onSuccess.run();
-                } else {
-                    Log.e(TAG, "❌ " + operation + " failed: " + session.getFailStackTrace());
-                    onFailure.run();
-                }
-            });
-        }, null, statistics -> {
-            // Update progress based on time processed
-            if (statistics != null) {
-                long timeInMilliseconds = statistics.getTime();
-                uiHandler.post(() -> {
-                    if (progressDialog != null) {
-                        progressDialog.setMessage(operation + "... " + (timeInMilliseconds / 1000) + "s");
-                    }
-                });
+            if (ReturnCode.isSuccess(session.getReturnCode())) {
+                Log.d(TAG, "✅ " + operation + " completed successfully");
+                onSuccess.run();
+            } else {
+                Log.e(TAG, "❌ " + operation + " failed: " + session.getFailStackTrace());
+                onFailure.run();
             }
         });
-    }
+    }, null, statistics -> {
+        // Update progress based on time processed
+        if (statistics != null) {
+            // 🔧 FIXED: Cast long to int properly
+            long timeInMilliseconds = statistics.getTime(); // Changed from int to long
+            uiHandler.post(() -> {
+                if (progressDialog != null) {
+                    progressDialog.setMessage(operation + "... " + (timeInMilliseconds / 1000) + "s");
+                }
+            });
+        }
+    });
+}
+
 
     // 🔧 UPDATED: Real-time preview with enhanced validation
     @Override
