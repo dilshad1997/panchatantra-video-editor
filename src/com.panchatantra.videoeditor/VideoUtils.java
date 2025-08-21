@@ -129,3 +129,25 @@ public class VideoUtils {
             units[digitGroups]);
     }
 }
+
+
+// VideoUtils.java में जोड़ें
+public static boolean isVideoFormatSupported(Context context, String videoPath) {
+    VideoInfo info = getVideoInfo(context, videoPath);
+    if (!info.isValid) return false;
+    
+    // Supported formats check
+    if (info.format != null) {
+        String format = info.format.toLowerCase();
+        return format.contains("mp4") || format.contains("h264") || 
+               format.contains("avc") || format.contains("video/mp4");
+    }
+    return true;
+}
+
+// Duration validation
+public static boolean hasValidDuration(Context context, String videoPath) {
+    VideoInfo info = getVideoInfo(context, videoPath);
+    return info.duration > 1000; // At least 1 second
+}
+
