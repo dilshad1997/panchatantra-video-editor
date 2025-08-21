@@ -335,7 +335,7 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
         }, null, statistics -> {
             // Update progress based on time processed
             if (statistics != null) {
-                int timeInMilliseconds = statistics.getTime();
+                long timeInMilliseconds = statistics.getTime();
                 uiHandler.post(() -> {
                     if (progressDialog != null) {
                         progressDialog.setMessage(operation + "... " + (timeInMilliseconds / 1000) + "s");
