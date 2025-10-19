@@ -444,7 +444,7 @@ public class MainActivity extends AppCompatActivity {
         btnCrop = findViewById(R.id.btnCrop);
         btnMerge = findViewById(R.id.btnMerge);
         btnBg = findViewById(R.id.btnBg);
-        btnBg = findViewById(R.id.btnRe);
+        btnRe = findViewById(R.id.btnRe);
         
         
         btnHome = findViewById(R.id.btnHome);
