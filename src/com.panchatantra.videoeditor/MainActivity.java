@@ -1,9 +1,5 @@
 package com.panchatantra.videoeditor;
 
-
-
-
-
 import androidx.core.content.FileProvider;
 import android.widget.VideoView;
 import android.Manifest;
@@ -52,9 +48,6 @@ import com.panchatantra.videoeditor.fragments.MergerActivity;
 import com.panchatantra.videoeditor.fragments.BGActivity;
 import com.panchatantra.videoeditor.fragments.AutoRemoveActivity;
 
-
-
-
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -70,6 +63,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int VIDEO_PICK_REQUEST = 101;
     private static final int REQUEST_STORAGE_PERMISSION = 100;
     private static final int REQUEST_PERMISSION_SETTING = 101;
+    private static final int REQUEST_WRITE_PERMISSION = 102;
     private static final String TAG = "MainActivity";
 
     // UI Components
@@ -80,7 +74,7 @@ public class MainActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private Button btnTrim, btnMusic, btnFilter, btnEffect;
     private Button btnText, btnSticker, btnSpeed, btnEnhance;
-    private Button btnRecord, btnRotate, btnFlip, btnMerge,btnBg,btnRe, btnCrop;
+    private Button btnRecord, btnRotate, btnFlip, btnMerge, btnBg, btnRe, btnCrop;
     private ImageButton btnBack, btnRewind, btnPlayPause, btnFastForward;
     private Button btnSave, btnPickVideo;
     private ImageButton btnHome, btnExport, btnShare;
@@ -93,7 +87,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean permissionRequested = false;
     private int editingCount = 0;
 
-    // 🔧 NEW: Performance optimization variables
+    // Performance optimization variables
     private Handler uiHandler;
     private Runnable timeUpdateRunnable;
     private ExecutorService backgroundExecutor;
@@ -107,7 +101,6 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        // 🔧 Initialize optimized executors
         backgroundExecutor = Executors.newSingleThreadExecutor();
         thumbnailExecutor = Executors.newSingleThreadExecutor();
         uiHandler = new Handler(Looper.getMainLooper());
@@ -118,7 +111,6 @@ public class MainActivity extends AppCompatActivity {
         handleIncomingVideo();
     }
 
-    // 🔧 SUPER OPTIMIZED: Better video handling
     private void handleIncomingVideo() {
         String videoPath = getIntent().getStringExtra(EXTRA_VIDEO_PATH);
         
@@ -127,7 +119,6 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(this, "Loading video...", Toast.LENGTH_SHORT).show();
             progressBar.setVisibility(View.VISIBLE);
 
-            // 🔧 IMPROVED: Background validation with timeout protection
             backgroundExecutor.execute(() -> {
                 boolean isValid = false;
                 try {
@@ -146,7 +137,6 @@ public class MainActivity extends AppCompatActivity {
                             if (originalVideoPath == null) {
                                 originalVideoPath = currentVideoPath;
                             }
-                            // Small delay for UI readiness
                             uiHandler.postDelayed(() -> {
                                 if (!isDestroyed) {
                                     loadVideo(currentVideoPath);
@@ -165,49 +155,47 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 NEW: Lightning-fast video validation
     private boolean validateVideoPathFast(String videoPath) {
-    if (videoPath == null || videoPath.isEmpty()) return false;
+        if (videoPath == null || videoPath.isEmpty()) return false;
 
-    Uri videoUri;
+        Uri videoUri;
 
-    if (videoPath.startsWith("content://")) {
-        videoUri = Uri.parse(videoPath);
-        Log.d(TAG, "Using content URI: " + videoUri);
-    } else {
-        File videoFile;
-        if (videoPath.startsWith("file://")) {
-            videoFile = new File(videoPath.substring(7));
+        if (videoPath.startsWith("content://")) {
+            videoUri = Uri.parse(videoPath);
+            Log.d(TAG, "Using content URI: " + videoUri);
         } else {
-            videoFile = new File(videoPath);
-        }
+            File videoFile;
+            if (videoPath.startsWith("file://")) {
+                videoFile = new File(videoPath.substring(7));
+            } else {
+                videoFile = new File(videoPath);
+            }
 
-        if (!videoFile.exists()) {
-            Log.e(TAG, "Video file does not exist: " + videoPath);
-            return false;
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            try {
-                videoUri = FileProvider.getUriForFile(
-                        this,
-                        getPackageName() + ".provider",
-                        videoFile
-                );
-            } catch (IllegalArgumentException e) {
-                e.printStackTrace();
+            if (!videoFile.exists()) {
+                Log.e(TAG, "Video file does not exist: " + videoPath);
                 return false;
             }
-        } else {
-            videoUri = Uri.fromFile(videoFile);
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    videoUri = FileProvider.getUriForFile(
+                            this,
+                            getPackageName() + ".provider",
+                            videoFile
+                    );
+                } catch (IllegalArgumentException e) {
+                    e.printStackTrace();
+                    return false;
+                }
+            } else {
+                videoUri = Uri.fromFile(videoFile);
+            }
+            Log.d(TAG, "Using file URI: " + videoUri);
         }
-        Log.d(TAG, "Using file URI: " + videoUri);
+
+        return true;
     }
 
-    return true;
-}
-
-    // 🔧 NEW: Path normalization for consistent handling
     private String normalizeVideoPath(String path) {
         if (path == null || path.isEmpty()) return path;
         
@@ -227,7 +215,6 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.postDelayed(this::showVideoSelectionPrompt, 1000);
     }
 
-    // 🔧 IMPROVED: Better video selection prompt
     private void showVideoSelectionPrompt() {
         Log.d(TAG, "Showing video selection prompt");
         try {
@@ -235,7 +222,6 @@ public class MainActivity extends AppCompatActivity {
             setCurrentVideoPath(null);
             editingCount = 0;
             
-            // Stop any existing video playback
             synchronized (videoLock) {
                 if (videoView != null) {
                     try {
@@ -246,14 +232,12 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
 
-            // Reset UI state
             progressBar.setVisibility(View.GONE);
             playIcon.setVisibility(View.VISIBLE);
             tvTimeStamp.setText("[ Select Video ]");
             tvVideoInfo.setText("No video selected");
             tvEditingStatus.setText("Ready to edit");
             
-            // Clear thumbnails safely
             cleanupThumbnails();
 
             Toast.makeText(this, "Tap 'Select Video' to choose a video to edit", Toast.LENGTH_LONG).show();
@@ -262,7 +246,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 ULTRA OPTIMIZED: Fast video loading with comprehensive error handling
     private void loadVideo(String videoPath) {
         if (videoPath == null || videoPath.isEmpty() || isDestroyed) {
             Log.w(TAG, "Cannot load video - path is null or empty or activity destroyed");
@@ -273,12 +256,10 @@ public class MainActivity extends AppCompatActivity {
         Log.d(TAG, "🎬 Starting to load video: " + videoPath);
         setCurrentVideoPath(videoPath);
         
-        // Show loading state
         progressBar.setVisibility(View.VISIBLE);
         playIcon.setVisibility(View.GONE);
         isVideoLoaded = false;
 
-        // Stop any existing playback
         synchronized (videoLock) {
             try {
                 if (videoView != null) {
@@ -304,13 +285,12 @@ public class MainActivity extends AppCompatActivity {
                 Log.d(TAG, "Using file URI: " + videoUri);
             }
 
-            // Set timeout handler with shorter duration
             Runnable timeoutRunnable = () -> {
                 Log.e(TAG, "⏰ Video loading timeout after 8 seconds");
                 progressBar.setVisibility(View.GONE);
                 showErrorAndPrompt("Video loading timed out. Please try another video.");
             };
-            uiHandler.postDelayed(timeoutRunnable, 8000); // 8 second timeout
+            uiHandler.postDelayed(timeoutRunnable, 8000);
 
             videoView.setVideoURI(videoUri);
             
@@ -322,7 +302,6 @@ public class MainActivity extends AppCompatActivity {
                     isVideoLoaded = true;
                     mp.setLooping(true);
 
-                    // Update UI components
                     updateVideoInfo();
                     generateThumbnailsOptimized();
                     updateEditingStatus();
@@ -330,7 +309,6 @@ public class MainActivity extends AppCompatActivity {
                     Log.d(TAG, "✅ Video prepared successfully");
                     Toast.makeText(this, "Video loaded successfully!", Toast.LENGTH_SHORT).show();
 
-                    // Auto-start video after minimal delay
                     uiHandler.postDelayed(() -> {
                         if (!isDestroyed && videoView != null && isVideoLoaded && 
                             currentVideoPath != null && currentVideoPath.equals(videoPath)) {
@@ -372,7 +350,6 @@ public class MainActivity extends AppCompatActivity {
                     Log.e(TAG, "❌ VideoView error: " + errorMessage + " (what: " + what + ", extra: " + extra + ")");
 
                     if (!isDestroyed) {
-                        // Try to recover with original video if available
                         if (!videoPath.equals(originalVideoPath) && originalVideoPath != null) {
                             Log.d(TAG, "🔄 Attempting to recover with original video");
                             uiHandler.postDelayed(() -> {
@@ -448,19 +425,18 @@ public class MainActivity extends AppCompatActivity {
         btnBg = findViewById(R.id.btnBg);
         btnRe = findViewById(R.id.btnRe);
         
-        
         btnHome = findViewById(R.id.btnHome);
         btnExport = findViewById(R.id.btnExport);
         btnShare = findViewById(R.id.btnShare);
 
-        // Validate all views are found
         if (videoView == null || playIcon == null || tvTimeStamp == null || tvVideoInfo == null ||
             tvEditingStatus == null || thumbnailContainer == null || progressBar == null ||
             btnBack == null || btnSave == null || btnRewind == null || btnPlayPause == null ||
             btnFastForward == null || btnPickVideo == null || btnTrim == null || btnMusic == null ||
             btnFilter == null || btnEffect == null || btnText == null || btnSticker == null ||
             btnSpeed == null || btnEnhance == null || btnRecord == null || btnRotate == null ||
-            btnFlip == null || btnCrop == null || btnMerge == null  ||  btnBg == null || btnRe == null || btnHome == null || btnExport == null || btnShare == null) {
+            btnFlip == null || btnCrop == null || btnMerge == null || btnBg == null || btnRe == null || 
+            btnHome == null || btnExport == null || btnShare == null) {
             
             Log.e(TAG, "Required views not found in layout");
             Toast.makeText(this, "Error: Invalid layout configuration", Toast.LENGTH_SHORT).show();
@@ -470,14 +446,13 @@ public class MainActivity extends AppCompatActivity {
 
     private void setupClickListeners() {
         btnBack.setOnClickListener(v -> goToVideoSelection());
-        btnSave.setOnClickListener(v -> saveVideo());
+        btnSave.setOnClickListener(v -> checkWritePermissionAndSave());
         btnPickVideo.setOnClickListener(v -> checkStoragePermission());
         playIcon.setOnClickListener(v -> togglePlayPause());
         btnPlayPause.setOnClickListener(v -> togglePlayPause());
         btnRewind.setOnClickListener(v -> rewindVideo());
         btnFastForward.setOnClickListener(v -> fastForwardVideo());
 
-        // Edit buttons with optimized activity launching
         btnTrim.setOnClickListener(v -> openEditingActivity(TrimActivity.class, "TRIM"));
         btnMusic.setOnClickListener(v -> openEditingActivity(MusicActivity.class, "MUSIC"));
         btnFilter.setOnClickListener(v -> openEditingActivity(FilterActivity.class, "FILTER"));
@@ -494,11 +469,8 @@ public class MainActivity extends AppCompatActivity {
         btnBg.setOnClickListener(v -> openEditingActivity(BGActivity.class, "BGREMO"));
         btnRe.setOnClickListener(v -> openEditingActivity(AutoRemoveActivity.class, "VIRESI"));
 
-
-
-
         btnHome.setOnClickListener(v -> goToVideoSelection());
-        btnExport.setOnClickListener(v -> exportVideo());
+        btnExport.setOnClickListener(v -> checkWritePermissionAndExport());
         btnShare.setOnClickListener(v -> shareVideo());
     }
 
@@ -514,17 +486,14 @@ public class MainActivity extends AppCompatActivity {
         };
     }
 
-    // 🔧 SUPER OPTIMIZED: Fast editing activity launch
     private void openEditingActivity(Class<?> activityClass, String toolName) {
         if (currentVideoPath == null || currentVideoPath.isEmpty()) {
             Toast.makeText(this, "Please select a video first", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        // Show immediate feedback
         progressBar.setVisibility(View.VISIBLE);
         
-        // Ultra-fast validation in background
         backgroundExecutor.execute(() -> {
             final boolean isValid = validateVideoPathFast(currentVideoPath);
             
@@ -535,7 +504,6 @@ public class MainActivity extends AppCompatActivity {
                     Log.d(TAG, "Opening " + toolName + " with video: " + currentVideoPath);
                     Intent intent = new Intent(this, activityClass);
                     
-                    // Pass normalized path
                     intent.putExtra(EXTRA_VIDEO_PATH, currentVideoPath);
                     intent.putExtra("tool_name", toolName);
                     intent.putExtra("editing_count", editingCount);
@@ -548,6 +516,39 @@ public class MainActivity extends AppCompatActivity {
                 }
             });
         });
+    }
+
+    // 🔧 FIXED: Check write permission before saving
+    private void checkWritePermissionAndSave() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // Android 10+ doesn't need WRITE permission for app-specific directory
+            saveVideo();
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) 
+                != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, 
+                    new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 
+                    REQUEST_WRITE_PERMISSION);
+            } else {
+                saveVideo();
+            }
+        }
+    }
+
+    // 🔧 FIXED: Check write permission before exporting
+    private void checkWritePermissionAndExport() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            exportVideo();
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) 
+                != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(this, 
+                    new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 
+                    REQUEST_WRITE_PERMISSION);
+            } else {
+                exportVideo();
+            }
+        }
     }
 
     private void checkStoragePermission() {
@@ -589,6 +590,12 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 openPermissionSettings();
             }
+        } else if (requestCode == REQUEST_WRITE_PERMISSION) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(this, "Permission granted. Please try again.", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Write permission required to save video", Toast.LENGTH_LONG).show();
+            }
         }
     }
 
@@ -605,47 +612,43 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 IMPROVED: Better activity result handling
     private void handleEditActivityResult(int resultCode, Intent data) {
-    Log.d(TAG, "Edit activity result - ResultCode: " + resultCode);
-    
-    if (resultCode == RESULT_OK && data != null) {
-        String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
-        Log.d(TAG, "Received edited video path: " + editedVideoPath);
+        Log.d(TAG, "Edit activity result - ResultCode: " + resultCode);
         
-        if (editedVideoPath != null) {
-            // FIXED: Validate file exists before loading
-            File videoFile = new File(editedVideoPath);
-            if (videoFile.exists() && videoFile.length() > 0) {
-                String previousPath = currentVideoPath;
-                setCurrentVideoPath(editedVideoPath);
-                editingCount++;
-                
-                Log.d(TAG, "Loading edited video: " + editedVideoPath);
-                loadVideo(editedVideoPath);
-                showEditSuccessMessage();
-                cleanupTempFile(previousPath);
-                
-                // FIXED: Update UI immediately
-                runOnUiThread(() -> {
-                    if (!isDestroyed) {
-                        tvEditingStatus.setText("Edit applied successfully!");
-                        updateVideoInfo();
-                    }
-                });
-            } else {
-                Log.w(TAG, "Edited video file does not exist: " + editedVideoPath);
-                Toast.makeText(this, "Edited video file not found", Toast.LENGTH_LONG).show();
-                if (currentVideoPath != null) {
-                    loadVideo(currentVideoPath);
+        if (resultCode == RESULT_OK && data != null) {
+            String editedVideoPath = data.getStringExtra(EXTRA_VIDEO_PATH);
+            Log.d(TAG, "Received edited video path: " + editedVideoPath);
+            
+            if (editedVideoPath != null) {
+                File videoFile = new File(editedVideoPath);
+                if (videoFile.exists() && videoFile.length() > 0) {
+                    String previousPath = currentVideoPath;
+                    setCurrentVideoPath(editedVideoPath);
+                    editingCount++;
+                    
+                    Log.d(TAG, "Loading edited video: " + editedVideoPath);
+                    loadVideo(editedVideoPath);
+                    showEditSuccessMessage();
+                    cleanupTempFile(previousPath);
+                    
+                    runOnUiThread(() -> {
+                        if (!isDestroyed) {
+                            tvEditingStatus.setText("Edit applied successfully!");
+                            updateVideoInfo();
+                        }
+                    });
                 } else {
-                    showVideoSelectionPrompt();
+                    Log.w(TAG, "Edited video file does not exist: " + editedVideoPath);
+                    Toast.makeText(this, "Edited video file not found", Toast.LENGTH_LONG).show();
+                    if (currentVideoPath != null) {
+                        loadVideo(currentVideoPath);
+                    } else {
+                        showVideoSelectionPrompt();
+                    }
                 }
             }
         }
     }
-    
-}
 
     private void handleVideoPickResult(int resultCode, Intent data) {
         if (resultCode == RESULT_OK && data != null) {
@@ -896,11 +899,9 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 SUPER OPTIMIZED: Memory-efficient thumbnail generation
     private void generateThumbnailsOptimized() {
         if (currentVideoPath == null || isDestroyed || isProcessingThumbnails) return;
         
-        // Clean up old thumbnails first
         cleanupThumbnails();
         isProcessingThumbnails = true;
 
@@ -922,7 +923,6 @@ public class MainActivity extends AppCompatActivity {
                     if (durationMs > 0) {
                         long interval = durationMs / 10;
 
-                        // Generate thumbnails with delay to prevent overwhelming UI
                         for (int i = 0; i < 10; i++) {
                             if (isDestroyed) break;
                             
@@ -934,7 +934,6 @@ public class MainActivity extends AppCompatActivity {
                                 );
                                 
                                 if (thumbnail != null && !isDestroyed) {
-                                    // Scale down for memory efficiency
                                     Bitmap scaledThumbnail = Bitmap.createScaledBitmap(thumbnail, 80, 60, true);
                                     if (scaledThumbnail != thumbnail) {
                                         thumbnail.recycle();
@@ -954,7 +953,6 @@ public class MainActivity extends AppCompatActivity {
                                         }
                                     });
                                     
-                                    // Small delay between thumbnails
                                     Thread.sleep(50);
                                 }
                             } catch (Exception e) {
@@ -998,7 +996,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 MEMORY: Safe thumbnail cleanup
     private void cleanupThumbnails() {
         try {
             for (int i = 0; i < thumbnailContainer.getChildCount(); i++) {
@@ -1037,136 +1034,240 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    // 🔧 FIXED: Complete save video implementation
     private void saveVideo() {
-        if (currentVideoPath == null || editingCount == 0) {
-            Toast.makeText(this, currentVideoPath == null ? "No video loaded" : "No edits to save", 
-                Toast.LENGTH_SHORT).show();
+        if (currentVideoPath == null) {
+            Toast.makeText(this, "No video loaded", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        if (editingCount == 0) {
+            Toast.makeText(this, "No edits to save. Please edit the video first.", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        String outputPath = getExternalFilesDir(null) + "/saved_video_" + System.currentTimeMillis() + ".mp4";
         progressBar.setVisibility(View.VISIBLE);
         Toast.makeText(this, "Saving edited video...", Toast.LENGTH_SHORT).show();
-        Log.d(TAG, "Saving video from: " + currentVideoPath + " to: " + outputPath);
 
         backgroundExecutor.execute(() -> {
             try {
-                String filePath = currentVideoPath.startsWith("file://") ? 
-                    currentVideoPath.substring(7) : currentVideoPath;
-                File inputFile = new File(filePath);
-                File outputFile = new File(outputPath);
-                
-                if (outputFile.getParentFile() != null && !outputFile.getParentFile().exists()) {
-                    outputFile.getParentFile().mkdirs();
+                // Create output directory
+                File outputDir = getExternalFilesDir("SavedVideos");
+                if (outputDir != null && !outputDir.exists()) {
+                    outputDir.mkdirs();
                 }
 
-                copyFile(inputFile, outputFile);
+                String outputPath = outputDir + "/saved_video_" + System.currentTimeMillis() + ".mp4";
+                File outputFile = new File(outputPath);
+                
+                Log.d(TAG, "Saving video from: " + currentVideoPath + " to: " + outputPath);
+
+                // Copy current video to saved location
+                boolean success = copyVideoFile(currentVideoPath, outputFile);
                 
                 runOnUiThread(() -> {
                     if (!isDestroyed) {
                         progressBar.setVisibility(View.GONE);
-                        Toast.makeText(this, "Video saved successfully!", Toast.LENGTH_SHORT).show();
+                        if (success) {
+                            Toast.makeText(this, "Video saved successfully!\nLocation: " + outputPath, 
+                                Toast.LENGTH_LONG).show();
+                            Log.d(TAG, "✅ Video saved successfully to: " + outputPath);
+                        } else {
+                            Toast.makeText(this, "Failed to save video", Toast.LENGTH_LONG).show();
+                            Log.e(TAG, "❌ Failed to save video");
+                        }
                     }
                 });
             } catch (Exception e) {
+                Log.e(TAG, "Error saving video: " + e.getMessage(), e);
                 runOnUiThread(() -> {
                     if (!isDestroyed) {
                         progressBar.setVisibility(View.GONE);
-                        Toast.makeText(this, "Failed to save video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Failed to save video: " + e.getMessage(), 
+                            Toast.LENGTH_LONG).show();
                     }
                 });
             }
         });
     }
 
+    // 🔧 FIXED: Complete export video implementation
     private void exportVideo() {
         if (currentVideoPath == null) {
             Toast.makeText(this, "No video to export", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        String outputPath = getExternalFilesDir(null) + "/exported_video_" + System.currentTimeMillis() + ".mp4";
         progressBar.setVisibility(View.VISIBLE);
         Toast.makeText(this, "Exporting video in high quality...", Toast.LENGTH_SHORT).show();
-        Log.d(TAG, "Exporting video: " + currentVideoPath);
 
         backgroundExecutor.execute(() -> {
             try {
-                String filePath = currentVideoPath.startsWith("file://") ? 
-                    currentVideoPath.substring(7) : currentVideoPath;
-                File inputFile = new File(filePath);
-                File outputFile = new File(outputPath);
-                
-                if (outputFile.getParentFile() != null && !outputFile.getParentFile().exists()) {
-                    outputFile.getParentFile().mkdirs();
+                File outputDir = getExternalFilesDir("ExportedVideos");
+                if (outputDir != null && !outputDir.exists()) {
+                    outputDir.mkdirs();
                 }
 
-                copyFile(inputFile, outputFile);
+                String outputPath = outputDir + "/exported_video_" + System.currentTimeMillis() + ".mp4";
+                File outputFile = new File(outputPath);
+                
+                Log.d(TAG, "Exporting video: " + currentVideoPath + " to: " + outputPath);
+
+                boolean success = copyVideoFile(currentVideoPath, outputFile);
                 
                 runOnUiThread(() -> {
                     if (!isDestroyed) {
                         progressBar.setVisibility(View.GONE);
-                        Toast.makeText(this, "Video exported successfully!", Toast.LENGTH_SHORT).show();
+                        if (success) {
+                            Toast.makeText(this, "Video exported successfully!\nLocation: " + outputPath, 
+                                Toast.LENGTH_LONG).show();
+                            Log.d(TAG, "✅ Video exported successfully to: " + outputPath);
+                        } else {
+                            Toast.makeText(this, "Failed to export video", Toast.LENGTH_LONG).show();
+                            Log.e(TAG, "❌ Failed to export video");
+                        }
                     }
                 });
             } catch (Exception e) {
+                Log.e(TAG, "Error exporting video: " + e.getMessage(), e);
                 runOnUiThread(() -> {
                     if (!isDestroyed) {
                         progressBar.setVisibility(View.GONE);
-                        Toast.makeText(this, "Failed to export video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, "Failed to export video: " + e.getMessage(), 
+                            Toast.LENGTH_LONG).show();
                     }
                 });
             }
         });
     }
 
-    private void copyFile(File source, File dest) throws Exception {
-        try (FileInputStream inStream = new FileInputStream(source);
-             FileOutputStream outStream = new FileOutputStream(dest)) {
+    // 🔧 NEW: Robust video file copying method
+    private boolean copyVideoFile(String sourcePath, File destFile) {
+        InputStream inStream = null;
+        FileOutputStream outStream = null;
+        
+        try {
+            // Open input stream based on path type
+            if (sourcePath.startsWith("content://")) {
+                Uri sourceUri = Uri.parse(sourcePath);
+                inStream = getContentResolver().openInputStream(sourceUri);
+            } else {
+                String filePath = sourcePath.startsWith("file://") ? 
+                    sourcePath.substring(7) : sourcePath;
+                File sourceFile = new File(filePath);
+                if (!sourceFile.exists()) {
+                    Log.e(TAG, "Source file does not exist: " + filePath);
+                    return false;
+                }
+                inStream = new FileInputStream(sourceFile);
+            }
+
+            if (inStream == null) {
+                Log.e(TAG, "Cannot open input stream for: " + sourcePath);
+                return false;
+            }
+
+            // Ensure parent directory exists
+            if (destFile.getParentFile() != null && !destFile.getParentFile().exists()) {
+                destFile.getParentFile().mkdirs();
+            }
+
+            outStream = new FileOutputStream(destFile);
             
-            FileChannel inChannel = inStream.getChannel();
-            FileChannel outChannel = outStream.getChannel();
+            // Copy in chunks
+            byte[] buffer = new byte[8192]; // 8KB buffer
+            int bytesRead;
+            long totalCopied = 0;
             
-            // Copy in chunks for better memory management
-            long size = inChannel.size();
-            long position = 0;
-            long chunkSize = 1024 * 1024; // 1MB chunks
-            
-            while (position < size) {
-                long transferred = inChannel.transferTo(position, 
-                    Math.min(chunkSize, size - position), outChannel);
-                position += transferred;
+            while ((bytesRead = inStream.read(buffer)) != -1) {
+                outStream.write(buffer, 0, bytesRead);
+                totalCopied += bytesRead;
                 
-                if (transferred == 0) break; // Avoid infinite loop
+                if (isDestroyed) {
+                    Log.w(TAG, "Copy cancelled - activity destroyed");
+                    return false;
+                }
+            }
+            
+            outStream.flush();
+            Log.d(TAG, "✅ Copied " + totalCopied + " bytes successfully");
+            return true;
+            
+        } catch (Exception e) {
+            Log.e(TAG, "Error copying video file: " + e.getMessage(), e);
+            return false;
+        } finally {
+            try {
+                if (inStream != null) inStream.close();
+                if (outStream != null) outStream.close();
+            } catch (Exception e) {
+                Log.e(TAG, "Error closing streams: " + e.getMessage());
             }
         }
     }
 
+    // 🔧 FIXED: Complete share video implementation with FileProvider
     private void shareVideo() {
-        if (currentVideoPath != null && validateVideoPathFast(currentVideoPath)) {
-            try {
+        if (currentVideoPath == null) {
+            Toast.makeText(this, "No video to share", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (!validateVideoPathFast(currentVideoPath)) {
+            Toast.makeText(this, "Video file is no longer valid", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        try {
+            Uri shareUri = null;
+            
+            if (currentVideoPath.startsWith("content://")) {
+                shareUri = Uri.parse(currentVideoPath);
+            } else {
+                String filePath = currentVideoPath.startsWith("file://") ? 
+                    currentVideoPath.substring(7) : currentVideoPath;
+                File videoFile = new File(filePath);
+                
+                if (!videoFile.exists()) {
+                    Toast.makeText(this, "Video file not found", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                
+                // Use FileProvider for Android 7.0+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    try {
+                        shareUri = FileProvider.getUriForFile(
+                            this,
+                            getPackageName() + ".provider",
+                            videoFile
+                        );
+                    } catch (IllegalArgumentException e) {
+                        Log.e(TAG, "FileProvider error: " + e.getMessage(), e);
+                        Toast.makeText(this, "Cannot share this video file", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                } else {
+                    shareUri = Uri.fromFile(videoFile);
+                }
+            }
+
+            if (shareUri != null) {
                 Intent shareIntent = new Intent(Intent.ACTION_SEND);
                 shareIntent.setType("video/*");
-                
-                Uri videoUri;
-                if (currentVideoPath.startsWith("content://")) {
-                    videoUri = Uri.parse(currentVideoPath);
-                } else {
-                    String filePath = currentVideoPath.startsWith("file://") ? 
-                        currentVideoPath.substring(7) : currentVideoPath;
-                    videoUri = Uri.fromFile(new File(filePath));
-                }
-
-                shareIntent.putExtra(Intent.EXTRA_STREAM, videoUri);
+                shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                startActivity(Intent.createChooser(shareIntent, "Share Video"));
-                Log.d(TAG, "Sharing video: " + currentVideoPath);
-            } catch (Exception e) {
-                Log.e(TAG, "Error sharing video: " + e.getMessage(), e);
-                Toast.makeText(this, "Error sharing video: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Shared Video");
+                shareIntent.putExtra(Intent.EXTRA_TEXT, "Check out this video!");
+                
+                startActivity(Intent.createChooser(shareIntent, "Share Video via"));
+                Log.d(TAG, "✅ Sharing video: " + currentVideoPath);
+            } else {
+                Toast.makeText(this, "Cannot create share URI", Toast.LENGTH_SHORT).show();
             }
-        } else {
-            Toast.makeText(this, "No valid video to share", Toast.LENGTH_SHORT).show();
+            
+        } catch (Exception e) {
+            Log.e(TAG, "Error sharing video: " + e.getMessage(), e);
+            Toast.makeText(this, "Error sharing video: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1187,7 +1288,6 @@ public class MainActivity extends AppCompatActivity {
         super.onBackPressed();
     }
 
-    // 🔧 LIFECYCLE: Optimized lifecycle management
     @Override
     protected void onPause() {
         Log.d(TAG, "MainActivity onPause() - currentVideoPath: " + currentVideoPath);
@@ -1209,7 +1309,6 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         try {
             if (videoView != null && isVideoLoaded && currentVideoPath != null && !isDestroyed) {
-                // Background validation before resume
                 backgroundExecutor.execute(() -> {
                     boolean isValid = validateVideoPathFast(currentVideoPath);
                     runOnUiThread(() -> {
@@ -1268,26 +1367,20 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 CRITICAL: Ultra-safe cleanup to prevent all memory leaks
     @Override
     protected void onDestroy() {
         isDestroyed = true;
         Log.d(TAG, "MainActivity onDestroy() - starting cleanup");
         
         try {
-            // Stop all background tasks first
             stopTimeUpdates();
-            
-            // Clean up thumbnails and memory
             cleanupThumbnails();
             
-            // Clean up handlers
             if (uiHandler != null) {
                 uiHandler.removeCallbacksAndMessages(null);
                 uiHandler = null;
             }
 
-            // Stop video playback safely
             synchronized (videoLock) {
                 if (videoView != null) {
                     try {
@@ -1303,14 +1396,11 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
 
-            // Shutdown all executors with proper timeout
             shutdownExecutor(backgroundExecutor, "background", 3);
             shutdownExecutor(thumbnailExecutor, "thumbnail", 3);
 
-            // Clean up temporary files
             cleanupTempFiles();
             
-            // Reset state variables
             isVideoLoaded = false;
             isPlaying = false;
             currentVideoPath = null;
@@ -1341,7 +1431,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 UTILITY: Safe executor shutdown
     private void shutdownExecutor(ExecutorService executor, String name, int timeoutSeconds) {
         if (executor != null && !executor.isShutdown()) {
             try {
@@ -1362,7 +1451,6 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 UTILITY: Cleanup temporary files
     private void cleanupTempFiles() {
         try {
             File externalDir = getExternalFilesDir(null);
