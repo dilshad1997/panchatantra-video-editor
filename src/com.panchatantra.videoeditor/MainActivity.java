@@ -2,7 +2,7 @@ package com.panchatantra.videoeditor;
 
 
 
-import com.panchatantra.videoeditor.autoremove.AutoRemoveActivity;
+
 
 import androidx.core.content.FileProvider;
 import android.widget.VideoView;
@@ -50,7 +50,7 @@ import com.panchatantra.videoeditor.fragments.FlipActivity;
 import com.panchatantra.videoeditor.fragments.CropActivity;
 import com.panchatantra.videoeditor.fragments.MergerActivity;
 import com.panchatantra.videoeditor.fragments.BGActivity;
-
+import com.panchatantra.videoeditor.fragments.AutoRemoveActivity;
 
 
 
