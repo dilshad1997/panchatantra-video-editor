@@ -1,9 +1,12 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.app.AlertDialog;
 import android.app.ProgressDialog;
+import android.content.DialogInterface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.method.ScrollingMovementMethod;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -195,14 +198,14 @@ public class AutoRemoveActivity extends BaseEditActivity {
             }
             retriever.release();
             
-            Log.d(TAG, "Video duration: " + totalDurationMs + "ms (" + formatDuration(totalDurationMs) + ")");
+            Log.d(TAG, "Video duration: " + totalDurationMs + "ms");
             
             calculateSegments();
             updateUI();
             
         } catch (Exception e) {
             Log.e(TAG, "Error analyzing video: " + e.getMessage(), e);
-            showToast("Error analyzing video");
+            showErrorDialog("Video Analysis Error", "Failed to read video information:\n" + e.getMessage());
         }
     }
 
@@ -229,8 +232,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
             currentTimeSeconds += cycleLength;
         }
         
-        Log.d(TAG, String.format("Calculated %d segments to keep (each %ds), final duration: %s", 
-            totalSegments, keepDurationSeconds, formatDuration(finalDurationMs)));
+        Log.d(TAG, String.format("Segments: %d, Final duration: %dms", totalSegments, finalDurationMs));
     }
 
     private void recalculateSegments() {
@@ -241,32 +243,31 @@ public class AutoRemoveActivity extends BaseEditActivity {
     private void updateUI() {
         if (tvVideoInfo != null) {
             tvVideoInfo.setText(String.format(Locale.getDefault(), 
-                "📹 Original Duration: %s", formatDuration(totalDurationMs)));
+                "📹 Original: %s", formatDuration(totalDurationMs)));
         }
         
         if (tvSegmentInfo != null) {
             tvSegmentInfo.setText(String.format(Locale.getDefault(), 
-                "📊 Total Segments: %d (Each %ds kept)", totalSegments, keepDurationSeconds));
+                "📊 Segments: %d (Each %ds)", totalSegments, keepDurationSeconds));
         }
         
         if (tvDurationInfo != null) {
             tvDurationInfo.setText(String.format(Locale.getDefault(), 
-                "✅ Final Duration: %s", formatDuration(finalDurationMs)));
+                "✅ Final: %s", formatDuration(finalDurationMs)));
         }
         
         if (tvRemovalInfo != null) {
             long removedMs = totalDurationMs - finalDurationMs;
             float removalPercent = totalDurationMs > 0 ? (removedMs * 100.0f) / totalDurationMs : 0;
             tvRemovalInfo.setText(String.format(Locale.getDefault(), 
-                "🗑️ Removed: %s (%.1f%%) - %ds per cycle", 
-                formatDuration(removedMs), removalPercent, removeDurationSeconds));
+                "🗑️ Removed: %s (%.1f%%)", formatDuration(removedMs), removalPercent));
         }
     }
 
     @Override
     protected void applyRealTimePreview() {
         if (isProcessing || !isVideoReady) {
-            showToast("Video not ready for preview");
+            showToast("Video not ready");
             return;
         }
         
@@ -287,7 +288,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
         if (videoPath.startsWith("content://")) {
             inputPath = copyVideoToInternalStorage(videoPath);
             if (inputPath == null) {
-                showToast("Failed to prepare video for preview");
+                showErrorDialog("Preview Error", "Failed to prepare video file for preview");
                 return;
             }
         }
@@ -298,7 +299,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
         setButtonsEnabled(false);
         
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Generating preview (first 5 segments)...");
+        progressDialog.setMessage("Generating preview...\n(First 5 segments)");
         progressDialog.setCancelable(false);
         progressDialog.show();
 
@@ -307,51 +308,99 @@ public class AutoRemoveActivity extends BaseEditActivity {
                 int previewSegments = Math.min(5, keepSegments.size());
                 List<TimeSegment> previewSegs = keepSegments.subList(0, previewSegments);
                 
-                String ffmpegCmd = buildFFmpegCommand(finalInputPath, previewPath, previewSegs);
-                Log.d(TAG, "Preview FFmpeg command: " + ffmpegCmd);
-
-                FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                    uiHandler.post(() -> {
-                        progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-                        
-                        if (ReturnCode.isSuccess(session.getReturnCode())) {
-                            File previewFile = new File(previewPath);
-                            if (previewFile.exists() && previewFile.length() > 0) {
-                                Log.d(TAG, "✅ Preview generated successfully: " + previewFile.length() + " bytes");
-                                videoView.stopPlayback();
-                                videoView.setVideoPath(previewPath);
-                                videoView.start();
-                                isPlaying = true;
-                                btnPlayPause.setImageResource(R.drawable.ic_pause);
-                                showToast(String.format("Preview: First %d cycles", previewSegments));
-                            } else {
-                                Log.e(TAG, "Preview file not created or empty");
-                                showToast("Preview file creation failed");
-                            }
-                        } else {
-                            String output = session.getOutput();
-                            String failStack = session.getFailStackTrace();
-                            Log.e(TAG, "❌ FFmpeg Preview failed");
-                            Log.e(TAG, "Output: " + output);
-                            Log.e(TAG, "Error: " + failStack);
-                            showToast("Preview generation failed - Check logs");
-                        }
-                        
-                        if (!finalInputPath.equals(videoPath)) {
-                            new File(finalInputPath).delete();
-                        }
-                    });
-                });
+                // Build list of input files for concat
+                List<String> tempFiles = new ArrayList<>();
                 
-            } catch (Exception e) {
+                for (int i = 0; i < previewSegs.size(); i++) {
+                    TimeSegment seg = previewSegs.get(i);
+                    String tempOutput = generateOutputPath("temp_seg_" + i);
+                    
+                    // Extract each segment
+                    String extractCmd = String.format(Locale.US,
+                        "-ss %.3f -i %s -t %.3f -c copy -avoid_negative_ts 1 -y %s",
+                        seg.startSeconds, finalInputPath, 
+                        seg.endSeconds - seg.startSeconds, tempOutput);
+                    
+                    Log.d(TAG, "Extract command " + i + ": " + extractCmd);
+                    
+                    FFmpegSession extractSession = FFmpegKit.execute(extractCmd);
+                    
+                    if (!ReturnCode.isSuccess(extractSession.getReturnCode())) {
+                        throw new Exception("Failed to extract segment " + i + "\n" + extractSession.getOutput());
+                    }
+                    
+                    tempFiles.add(tempOutput);
+                }
+                
+                // Concat all segments
+                if (tempFiles.size() == 1) {
+                    // Only one segment, just copy
+                    new File(tempFiles.get(0)).renameTo(new File(previewPath));
+                } else {
+                    // Create concat list file
+                    String concatListPath = generateOutputPath("concat_list.txt");
+                    File concatFile = new File(concatListPath);
+                    java.io.FileWriter writer = new java.io.FileWriter(concatFile);
+                    for (String tempFile : tempFiles) {
+                        writer.write("file '" + tempFile + "'\n");
+                    }
+                    writer.close();
+                    
+                    // Concat command
+                    String concatCmd = String.format("-f concat -safe 0 -i %s -c copy -y %s",
+                        concatListPath, previewPath);
+                    
+                    Log.d(TAG, "Concat command: " + concatCmd);
+                    
+                    FFmpegSession concatSession = FFmpegKit.execute(concatCmd);
+                    
+                    if (!ReturnCode.isSuccess(concatSession.getReturnCode())) {
+                        throw new Exception("Failed to concat segments\n" + concatSession.getOutput());
+                    }
+                    
+                    // Cleanup
+                    concatFile.delete();
+                }
+                
+                // Cleanup temp files
+                for (String tempFile : tempFiles) {
+                    new File(tempFile).delete();
+                }
+
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
-                    showToast("Error: " + e.getMessage());
-                    Log.e(TAG, "Preview error: " + e.getMessage(), e);
+                    
+                    File previewFile = new File(previewPath);
+                    if (previewFile.exists() && previewFile.length() > 0) {
+                        Log.d(TAG, "✅ Preview OK: " + previewFile.length() + " bytes");
+                        videoView.stopPlayback();
+                        videoView.setVideoPath(previewPath);
+                        videoView.start();
+                        isPlaying = true;
+                        btnPlayPause.setImageResource(R.drawable.ic_pause);
+                        showToast("Preview ready!");
+                    } else {
+                        showErrorDialog("Preview Error", "Preview file not created");
+                    }
+                    
+                    if (!finalInputPath.equals(videoPath)) {
+                        new File(finalInputPath).delete();
+                    }
+                });
+                
+            } catch (Exception e) {
+                final String errorMsg = e.getMessage();
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    showErrorDialog("Preview Failed", errorMsg);
+                    
+                    if (!finalInputPath.equals(videoPath)) {
+                        new File(finalInputPath).delete();
+                    }
                 });
             }
         });
@@ -360,7 +409,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
     @Override
     protected void applyChanges() {
         if (isProcessing) {
-            showToast("Please wait, processing in progress...");
+            showToast("Processing in progress...");
             return;
         }
         
@@ -372,10 +421,11 @@ public class AutoRemoveActivity extends BaseEditActivity {
         isProcessing = true;
         setButtonsEnabled(false);
         
+        List<TimeSegment> segmentsToProcess = isPreviewMode ? 
+            keepSegments.subList(0, Math.min(5, keepSegments.size())) : keepSegments;
+        
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage(String.format("Processing %d segments...\nKeep: %ds, Remove: %ds per cycle\nThis may take several minutes", 
-            isPreviewMode ? Math.min(5, keepSegments.size()) : keepSegments.size(), 
-            keepDurationSeconds, removeDurationSeconds));
+        progressDialog.setMessage(String.format("Processing %d segments...\nThis will take time", segmentsToProcess.size()));
         progressDialog.setCancelable(false);
         progressDialog.show();
 
@@ -390,91 +440,127 @@ public class AutoRemoveActivity extends BaseEditActivity {
                 }
 
                 final String finalTempInputPath = tempInputPath;
-                final String finalOutputPath = outputPath;
                 
-                List<TimeSegment> segmentsToProcess = isPreviewMode ? 
-                    keepSegments.subList(0, Math.min(5, keepSegments.size())) : keepSegments;
+                // Build list of temp segment files
+                List<String> tempFiles = new ArrayList<>();
                 
-                String ffmpegCmd = buildFFmpegCommand(finalTempInputPath, finalOutputPath, segmentsToProcess);
-                Log.d(TAG, "Final FFmpeg command: " + ffmpegCmd);
-
-                FFmpegKit.executeAsync(ffmpegCmd, session -> {
+                for (int i = 0; i < segmentsToProcess.size(); i++) {
+                    TimeSegment seg = segmentsToProcess.get(i);
+                    String tempOutput = generateOutputPath("segment_" + i);
+                    
+                    // Extract segment
+                    String extractCmd = String.format(Locale.US,
+                        "-ss %.3f -i %s -t %.3f -c copy -avoid_negative_ts 1 -y %s",
+                        seg.startSeconds, finalTempInputPath, 
+                        seg.endSeconds - seg.startSeconds, tempOutput);
+                    
+                    Log.d(TAG, "Extracting segment " + (i+1) + "/" + segmentsToProcess.size());
+                    
+                    FFmpegSession extractSession = FFmpegKit.execute(extractCmd);
+                    
+                    if (!ReturnCode.isSuccess(extractSession.getReturnCode())) {
+                        throw new Exception("Failed at segment " + (i+1) + "\n" + extractSession.getOutput());
+                    }
+                    
+                    tempFiles.add(tempOutput);
+                    
+                    // Update progress
+                    final int progress = i + 1;
                     uiHandler.post(() -> {
-                        progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-
-                        if (ReturnCode.isSuccess(session.getReturnCode())) {
-                            File outputFile = new File(finalOutputPath);
-                            if (outputFile.exists() && outputFile.length() > 0) {
-                                Log.d(TAG, "✅ Processing completed: " + outputFile.length() + " bytes");
-                                showToast(String.format("Processed %d segments successfully!", segmentsToProcess.size()));
-                                returnResult(finalOutputPath);
-                            } else {
-                                Log.e(TAG, "Output file not created or empty");
-                                showToast("Processing failed - output file issue");
-                                returnResult(videoPath);
-                            }
-                        } else {
-                            String output = session.getOutput();
-                            String failStack = session.getFailStackTrace();
-                            Log.e(TAG, "❌ FFmpeg processing failed");
-                            Log.e(TAG, "Output: " + output);
-                            Log.e(TAG, "Error: " + failStack);
-                            showToast("Failed to process video - Check logs");
-                            returnResult(videoPath);
-                        }
-
-                        if (!finalTempInputPath.equals(videoPath)) {
-                            new File(finalTempInputPath).delete();
-                        }
-                        
-                        if (previewPath != null) {
-                            new File(previewPath).delete();
-                        }
+                        progressDialog.setMessage(String.format("Processing segment %d/%d...", 
+                            progress, segmentsToProcess.size()));
                     });
-                });
+                }
+                
+                // Concat all segments
+                if (tempFiles.size() == 1) {
+                    new File(tempFiles.get(0)).renameTo(new File(outputPath));
+                } else {
+                    uiHandler.post(() -> progressDialog.setMessage("Merging segments..."));
+                    
+                    String concatListPath = generateOutputPath("concat_list.txt");
+                    File concatFile = new File(concatListPath);
+                    java.io.FileWriter writer = new java.io.FileWriter(concatFile);
+                    for (String tempFile : tempFiles) {
+                        writer.write("file '" + tempFile + "'\n");
+                    }
+                    writer.close();
+                    
+                    String concatCmd = String.format("-f concat -safe 0 -i %s -c copy -y %s",
+                        concatListPath, outputPath);
+                    
+                    FFmpegSession concatSession = FFmpegKit.execute(concatCmd);
+                    
+                    if (!ReturnCode.isSuccess(concatSession.getReturnCode())) {
+                        throw new Exception("Failed to merge segments\n" + concatSession.getOutput());
+                    }
+                    
+                    concatFile.delete();
+                }
+                
+                // Cleanup temp files
+                for (String tempFile : tempFiles) {
+                    new File(tempFile).delete();
+                }
 
-            } catch (Exception e) {
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
-                    showToast("Error: " + e.getMessage());
-                    Log.e(TAG, "Exception in applyChanges: " + e.getMessage(), e);
+
+                    File outputFile = new File(outputPath);
+                    if (outputFile.exists() && outputFile.length() > 0) {
+                        Log.d(TAG, "✅ Success: " + outputFile.length() + " bytes");
+                        showToast("Processing complete!");
+                        returnResult(outputPath);
+                    } else {
+                        showErrorDialog("Processing Error", "Output file not created");
+                        returnResult(videoPath);
+                    }
+
+                    if (!finalTempInputPath.equals(videoPath)) {
+                        new File(finalTempInputPath).delete();
+                    }
+                    
+                    if (previewPath != null) {
+                        new File(previewPath).delete();
+                    }
+                });
+
+            } catch (Exception e) {
+                final String errorMsg = e.getMessage();
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    showErrorDialog("Processing Failed", errorMsg);
                 });
             }
         });
     }
 
-    // 🔧 FIXED: Proper FFmpeg command with correct syntax
-    private String buildFFmpegCommand(String inputPath, String outputPath, List<TimeSegment> segments) {
-        if (segments.isEmpty()) {
-            Log.e(TAG, "No segments to process!");
-            return "";
-        }
-
-        // Build select filter for keeping specific segments
-        StringBuilder selectFilter = new StringBuilder();
-        for (int i = 0; i < segments.size(); i++) {
-            TimeSegment seg = segments.get(i);
-            if (i > 0) selectFilter.append("+");
-            selectFilter.append(String.format(Locale.US, "between(t,%.3f,%.3f)", seg.startSeconds, seg.endSeconds));
-        }
-
-        // Simple and reliable FFmpeg command using select and concat
-        String command = String.format(Locale.US,
-            "-i %s -vf \"select='%s',setpts=N/FRAME_RATE/TB\" -af \"aselect='%s',asetpts=N/SR/TB\" -c:v libx264 -preset ultrafast -crf 23 -c:a aac -b:a 128k -y %s",
-            inputPath,
-            selectFilter.toString(),
-            selectFilter.toString(),
-            outputPath
-        );
-
-        Log.d(TAG, "Built FFmpeg command with " + segments.size() + " segments");
-        Log.d(TAG, "Select filter: " + selectFilter.toString());
+    // Show detailed error dialog
+    private void showErrorDialog(String title, String message) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("❌ " + title);
         
-        return command;
+        TextView textView = new TextView(this);
+        textView.setText(message);
+        textView.setPadding(50, 30, 50, 30);
+        textView.setTextSize(14);
+        textView.setTextIsSelectable(true);
+        textView.setMovementMethod(new ScrollingMovementMethod());
+        textView.setMaxLines(15);
+        
+        builder.setView(textView);
+        builder.setPositiveButton("OK", null);
+        builder.setNegativeButton("Copy Error", (dialog, which) -> {
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            android.content.ClipData clip = android.content.ClipData.newPlainText("Error", message);
+            clipboard.setPrimaryClip(clip);
+            showToast("Error copied to clipboard");
+        });
+        builder.show();
     }
 
     private void resetToDefaults() {
@@ -494,7 +580,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
         isPlaying = true;
         btnPlayPause.setImageResource(R.drawable.ic_pause);
         
-        showToast("Reset to default: Keep 3s, Remove 10s");
+        showToast("Reset to default");
     }
 
     private void setButtonsEnabled(boolean enabled) {
@@ -525,15 +611,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
 
     @Override
     protected void showToast(String message) {
-        if (message.contains("successfully") || message.contains("completed") || message.contains("Processed")) {
-            Toast.makeText(this, "✅ " + message, Toast.LENGTH_LONG).show();
-        } else if (message.contains("Error") || message.contains("Failed")) {
-            Toast.makeText(this, "❌ " + message, Toast.LENGTH_LONG).show();
-        } else if (message.contains("Preview")) {
-            Toast.makeText(this, "👁️ " + message, Toast.LENGTH_SHORT).show();
-        } else {
-            Toast.makeText(this, "ℹ️ " + message, Toast.LENGTH_SHORT).show();
-        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -545,17 +623,12 @@ public class AutoRemoveActivity extends BaseEditActivity {
         }
         
         if (previewPath != null) {
-            File previewFile = new File(previewPath);
-            if (previewFile.exists() && previewFile.delete()) {
-                Log.d(TAG, "Cleaned up preview file: " + previewPath);
-            }
+            new File(previewPath).delete();
         }
         
         executor.shutdownNow();
-        Log.d(TAG, "AutoRemoveActivity destroyed");
     }
 
-    // Helper class for time segments
     private static class TimeSegment {
         double startSeconds;
         double endSeconds;
