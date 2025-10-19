@@ -136,7 +136,14 @@
             android:name=".fragments.BGActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:theme="@style/AppTheme.NoActionBar" />     
+            android:theme="@style/AppTheme.NoActionBar" />
+            
+            
+        <activity
+            android:name=".fragments.AutoRemoveActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme.NoActionBar" />         
             
             
             
