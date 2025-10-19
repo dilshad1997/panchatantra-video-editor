@@ -4,7 +4,7 @@
     android:layout_height="match_parent"
     android:background="#1E1E1E">
 
-    <!-- Video Player Container (inherited from BaseEditActivity) -->
+    <!-- Video Player Container -->
     <RelativeLayout
         android:id="@+id/videoPlayerContainer"
         android:layout_width="match_parent"
@@ -30,10 +30,19 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Auto Remove Segments"
-                android:textSize="20sp"
+                android:text="⚡ Auto Remove Every 10s"
+                android:textSize="22sp"
                 android:textStyle="bold"
-                android:textColor="#FFFFFF"
+                android:textColor="#FF6B35"
+                android:gravity="center"
+                android:layout_marginBottom="8dp"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Keep 3s → Remove 10s → Repeat"
+                android:textSize="14sp"
+                android:textColor="#AAAAAA"
                 android:gravity="center"
                 android:layout_marginBottom="16dp"/>
 
@@ -54,7 +63,7 @@
                         android:id="@+id/tvVideoInfo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Original Duration: --:--"
+                        android:text="📹 Original Duration: --:--"
                         android:textColor="#FFFFFF"
                         android:textSize="14sp"/>
 
@@ -62,7 +71,7 @@
                         android:id="@+id/tvSegmentInfo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Total Segments: 0"
+                        android:text="📊 Total Segments: 0"
                         android:textColor="#FFD700"
                         android:textSize="14sp"
                         android:layout_marginTop="4dp"/>
@@ -71,7 +80,7 @@
                         android:id="@+id/tvDurationInfo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Final Duration: --:--"
+                        android:text="✅ Final Duration: --:--"
                         android:textColor="#4CAF50"
                         android:textSize="14sp"
                         android:layout_marginTop="4dp"/>
@@ -80,7 +89,7 @@
                         android:id="@+id/tvRemovalInfo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Removed: --:-- (0%)"
+                        android:text="🗑️ Removed: --:-- (0%)"
                         android:textColor="#FF6B6B"
                         android:textSize="14sp"
                         android:layout_marginTop="4dp"/>
@@ -91,7 +100,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Keep Duration (per cycle)"
+                android:text="⏱️ Keep Duration (1-30 seconds)"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold"
@@ -116,11 +125,12 @@
                     android:id="@+id/tvKeepDuration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="19 seconds"
+                    android:text="3 seconds"
                     android:textColor="#4CAF50"
-                    android:textSize="14sp"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
                     android:layout_marginStart="12dp"
-                    android:minWidth="90dp"
+                    android:minWidth="100dp"
                     android:gravity="end"/>
             </LinearLayout>
 
@@ -128,7 +138,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Remove Duration (per cycle)"
+                android:text="✂️ Remove Duration (1-60 seconds)"
                 android:textColor="#FFFFFF"
                 android:textSize="16sp"
                 android:textStyle="bold"
@@ -153,11 +163,12 @@
                     android:id="@+id/tvRemoveDuration"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="5 seconds"
+                    android:text="10 seconds"
                     android:textColor="#FF6B35"
-                    android:textSize="14sp"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
                     android:layout_marginStart="12dp"
-                    android:minWidth="90dp"
+                    android:minWidth="100dp"
                     android:gravity="end"/>
             </LinearLayout>
 
@@ -175,7 +186,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Preview Mode (First 3 segments only)"
+                    android:text="🚀 Quick Preview Mode (First 5 cycles)"
                     android:textColor="#FFFFFF"
                     android:textSize="14sp"/>
 
@@ -197,45 +208,181 @@
                 <Button
                     android:id="@+id/btnReset"
                     android:layout_width="0dp"
-                    android:layout_height="50dp"
+                    android:layout_height="55dp"
                     android:layout_weight="1"
-                    android:text="Reset"
+                    android:text="🔄 Reset"
                     android:textColor="#FFFFFF"
+                    android:textSize="15sp"
                     android:backgroundTint="#666666"
                     android:layout_marginEnd="8dp"/>
 
                 <Button
                     android:id="@+id/btnPreview"
                     android:layout_width="0dp"
-                    android:layout_height="50dp"
+                    android:layout_height="55dp"
                     android:layout_weight="1"
-                    android:text="Preview"
+                    android:text="👁️ Preview"
                     android:textColor="#FFFFFF"
+                    android:textSize="15sp"
                     android:backgroundTint="#2196F3"
                     android:layout_marginEnd="8dp"/>
 
                 <Button
                     android:id="@+id/btnApply"
                     android:layout_width="0dp"
-                    android:layout_height="50dp"
+                    android:layout_height="55dp"
                     android:layout_weight="1"
-                    android:text="Apply"
+                    android:text="✅ Apply"
                     android:textColor="#FFFFFF"
+                    android:textSize="15sp"
                     android:backgroundTint="#4CAF50"/>
-            </LinearLayout>
+                </LinearLayout>
 
-            <!-- Info Text -->
-            <TextView
+            <!-- Info Section -->
+            <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="ℹ️ This will automatically remove specified duration every cycle throughout the entire video."
-                android:textColor="#AAAAAA"
-                android:textSize="12sp"
-                android:gravity="center"
                 android:layout_marginTop="16dp"
-                android:padding="8dp"/>
+                android:backgroundTint="#1A1A1A">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="ℹ️ How it works:"
+                        android:textColor="#FFD700"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="8dp"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="1. Video plays for 'Keep Duration' (default 3s)"
+                        android:textColor="#CCCCCC"
+                        android:textSize="12sp"
+                        android:layout_marginStart="8dp"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="2. Next 'Remove Duration' (default 10s) gets deleted"
+                        android:textColor="#CCCCCC"
+                        android:textSize="12sp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginTop="2dp"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="3. This pattern repeats throughout entire video"
+                        android:textColor="#CCCCCC"
+                        android:textSize="12sp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginTop="2dp"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="4. Works with any video length (20min, 1hr, etc.)"
+                        android:textColor="#CCCCCC"
+                        android:textSize="12sp"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginTop="2dp"/>
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- Example Timeline -->
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:backgroundTint="#0D47A1">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="📊 Example Timeline (Default 3s/10s):"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="8dp"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="0:00-0:03 ✅ KEEP | 0:03-0:13 ❌ REMOVE"
+                        android:textColor="#90CAF9"
+                        android:textSize="11sp"
+                        android:fontFamily="monospace"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="0:13-0:16 ✅ KEEP | 0:16-0:26 ❌ REMOVE"
+                        android:textColor="#90CAF9"
+                        android:textSize="11sp"
+                        android:fontFamily="monospace"
+                        android:layout_marginTop="2dp"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="0:26-0:29 ✅ KEEP | 0:29-0:39 ❌ REMOVE"
+                        android:textColor="#90CAF9"
+                        android:textSize="11sp"
+                        android:fontFamily="monospace"
+                        android:layout_marginTop="2dp"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="... and so on until end of video"
+                        android:textColor="#64B5F6"
+                        android:textSize="11sp"
+                        android:textStyle="italic"
+                        android:layout_marginTop="4dp"/>
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- Warning Note -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="16dp"
+                android:padding="12dp"
+                android:background="@drawable/rounded_background"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="⚠️"
+                    android:textSize="24sp"
+                    android:layout_marginEnd="8dp"/>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Processing may take time for long videos. Use Preview mode to test settings first."
+                    android:textColor="#FFA726"
+                    android:textSize="12sp"/>
+            </LinearLayout>
 
         </LinearLayout>
     </ScrollView>
 
-</RelativeLayout>
+</RelativeLayout>    

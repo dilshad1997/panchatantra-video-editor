@@ -43,8 +43,8 @@ public class AutoRemoveActivity extends BaseEditActivity {
     
     // Video analysis data
     private long totalDurationMs = 0;
-    private int keepDurationSeconds = 19;
-    private int removeDurationSeconds = 5;
+    private int keepDurationSeconds = 3;  // 🔧 CHANGED: Default 3 seconds
+    private int removeDurationSeconds = 10;  // 🔧 CHANGED: Default 10 seconds
     private int totalSegments = 0;
     private long finalDurationMs = 0;
     private List<TimeSegment> keepSegments = new ArrayList<>();
@@ -93,19 +93,19 @@ public class AutoRemoveActivity extends BaseEditActivity {
     }
 
     private void setupSeekBars() {
-        // Keep duration: 5-60 seconds (default 19)
-        seekBarKeepDuration.setMax(55);
-        seekBarKeepDuration.setProgress(14); // 19 - 5 = 14
+        // 🔧 UPDATED: Keep duration: 1-30 seconds (default 3)
+        seekBarKeepDuration.setMax(29);  // 0-29 range
+        seekBarKeepDuration.setProgress(2);  // 3 - 1 = 2
         
-        // Remove duration: 1-15 seconds (default 5)
-        seekBarRemoveDuration.setMax(14);
-        seekBarRemoveDuration.setProgress(4); // 5 - 1 = 4
+        // 🔧 UPDATED: Remove duration: 1-60 seconds (default 10)
+        seekBarRemoveDuration.setMax(59);  // 0-59 range
+        seekBarRemoveDuration.setProgress(9);  // 10 - 1 = 9
         
         seekBarKeepDuration.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (fromUser && !isProcessing) {
-                    keepDurationSeconds = progress + 5;
+                    keepDurationSeconds = progress + 1;
                     tvKeepDuration.setText(String.format(Locale.getDefault(), "%d seconds", keepDurationSeconds));
                     recalculateSegments();
                 }
@@ -135,9 +135,9 @@ public class AutoRemoveActivity extends BaseEditActivity {
             public void onStopTrackingTouch(SeekBar seekBar) {}
         });
         
-        // Set initial values
-        tvKeepDuration.setText(String.format(Locale.getDefault(), "%d seconds", keepDurationSeconds));
-        tvRemoveDuration.setText(String.format(Locale.getDefault(), "%d seconds", removeDurationSeconds));
+        // 🔧 UPDATED: Set initial values
+        tvKeepDuration.setText("3 seconds");
+        tvRemoveDuration.setText("10 seconds");
     }
 
     @Override
@@ -166,7 +166,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
             switchPreviewMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 if (!isProcessing) {
                     isPreviewMode = isChecked;
-                    showToast(isChecked ? "Preview mode: First 3 segments only" : "Full video processing");
+                    showToast(isChecked ? "Preview mode: First 5 segments only" : "Full video processing");
                 }
             });
         }
@@ -231,8 +231,12 @@ public class AutoRemoveActivity extends BaseEditActivity {
             currentTimeSeconds += cycleLength;
         }
         
-        Log.d(TAG, String.format("Calculated %d segments to keep, final duration: %s", 
-            totalSegments, formatDuration(finalDurationMs)));
+        Log.d(TAG, String.format("Calculated %d segments to keep (each %ds), final duration: %s", 
+            totalSegments, keepDurationSeconds, formatDuration(finalDurationMs)));
+        
+        // 🔧 Log detailed segment info
+        Log.d(TAG, String.format("Pattern: Keep %ds → Remove %ds → Repeat", 
+            keepDurationSeconds, removeDurationSeconds));
     }
 
     private void recalculateSegments() {
@@ -248,7 +252,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
         
         if (tvSegmentInfo != null) {
             tvSegmentInfo.setText(String.format(Locale.getDefault(), 
-                "Total Segments: %d", totalSegments));
+                "Total Segments: %d (Each %ds kept)", totalSegments, keepDurationSeconds));
         }
         
         if (tvDurationInfo != null) {
@@ -258,9 +262,10 @@ public class AutoRemoveActivity extends BaseEditActivity {
         
         if (tvRemovalInfo != null) {
             long removedMs = totalDurationMs - finalDurationMs;
-            float removalPercent = (removedMs * 100.0f) / totalDurationMs;
+            float removalPercent = totalDurationMs > 0 ? (removedMs * 100.0f) / totalDurationMs : 0;
             tvRemovalInfo.setText(String.format(Locale.getDefault(), 
-                "Removed: %s (%.1f%%)", formatDuration(removedMs), removalPercent));
+                "Removed: %s (%.1f%%) - %ds per cycle", 
+                formatDuration(removedMs), removalPercent, removeDurationSeconds));
         }
     }
 
@@ -299,14 +304,14 @@ public class AutoRemoveActivity extends BaseEditActivity {
         setButtonsEnabled(false);
         
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Generating preview (first 3 segments)...");
+        progressDialog.setMessage("Generating preview (first 5 segments)...");
         progressDialog.setCancelable(false);
         progressDialog.show();
 
         executor.execute(() -> {
             try {
-                // Preview only first 3 segments
-                int previewSegments = Math.min(3, keepSegments.size());
+                // 🔧 Preview first 5 segments
+                int previewSegments = Math.min(5, keepSegments.size());
                 List<TimeSegment> previewSegs = keepSegments.subList(0, previewSegments);
                 
                 String ffmpegCmd = buildFFmpegCommand(finalInputPath, previewPath, previewSegs);
@@ -327,7 +332,8 @@ public class AutoRemoveActivity extends BaseEditActivity {
                                 videoView.start();
                                 isPlaying = true;
                                 btnPlayPause.setImageResource(R.drawable.ic_pause);
-                                showToast(String.format("Preview: First %d segments", previewSegments));
+                                showToast(String.format("Preview: First %d cycles (Keep %ds each)", 
+                                    previewSegments, keepDurationSeconds));
                             } else {
                                 showToast("Preview file creation failed");
                             }
@@ -370,7 +376,8 @@ public class AutoRemoveActivity extends BaseEditActivity {
         setButtonsEnabled(false);
         
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Processing video segments...\nThis may take several minutes");
+        progressDialog.setMessage(String.format("Processing %d segments...\nKeep: %ds, Remove: %ds per cycle\nThis may take several minutes", 
+            keepSegments.size(), keepDurationSeconds, removeDurationSeconds));
         progressDialog.setCancelable(false);
         progressDialog.show();
 
@@ -388,7 +395,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
                 final String finalOutputPath = outputPath;
                 
                 List<TimeSegment> segmentsToProcess = isPreviewMode ? 
-                    keepSegments.subList(0, Math.min(3, keepSegments.size())) : keepSegments;
+                    keepSegments.subList(0, Math.min(5, keepSegments.size())) : keepSegments;
                 
                 String ffmpegCmd = buildFFmpegCommand(finalTempInputPath, finalOutputPath, segmentsToProcess);
                 Log.d(TAG, "Final FFmpeg command: " + ffmpegCmd);
@@ -403,7 +410,8 @@ public class AutoRemoveActivity extends BaseEditActivity {
                             File outputFile = new File(finalOutputPath);
                             if (outputFile.exists() && outputFile.length() > 0) {
                                 Log.d(TAG, "✅ Auto-remove processing completed successfully");
-                                showToast("Video processed successfully!");
+                                showToast(String.format("Processed %d segments! Kept %ds each, removed %ds each", 
+                                    segmentsToProcess.size(), keepDurationSeconds, removeDurationSeconds));
                                 returnResult(finalOutputPath);
                             } else {
                                 Log.e(TAG, "Output file creation failed");
@@ -465,13 +473,14 @@ public class AutoRemoveActivity extends BaseEditActivity {
     }
 
     private void resetToDefaults() {
-        seekBarKeepDuration.setProgress(14); // 19 seconds
-        seekBarRemoveDuration.setProgress(4); // 5 seconds
-        keepDurationSeconds = 19;
-        removeDurationSeconds = 5;
+        // 🔧 UPDATED: Reset to 3 seconds keep, 10 seconds remove
+        seekBarKeepDuration.setProgress(2); // 3 seconds
+        seekBarRemoveDuration.setProgress(9); // 10 seconds
+        keepDurationSeconds = 3;
+        removeDurationSeconds = 10;
         
-        tvKeepDuration.setText("19 seconds");
-        tvRemoveDuration.setText("5 seconds");
+        tvKeepDuration.setText("3 seconds");
+        tvRemoveDuration.setText("10 seconds");
         
         recalculateSegments();
         
@@ -481,7 +490,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
         isPlaying = true;
         btnPlayPause.setImageResource(R.drawable.ic_pause);
         
-        showToast("Reset to default settings");
+        showToast("Reset to default: Keep 3s, Remove 10s");
     }
 
     private void setButtonsEnabled(boolean enabled) {
@@ -512,8 +521,8 @@ public class AutoRemoveActivity extends BaseEditActivity {
 
     @Override
     protected void showToast(String message) {
-        if (message.contains("successfully") || message.contains("completed")) {
-            Toast.makeText(this, "✅ " + message, Toast.LENGTH_SHORT).show();
+        if (message.contains("successfully") || message.contains("completed") || message.contains("Processed")) {
+            Toast.makeText(this, "✅ " + message, Toast.LENGTH_LONG).show();
         } else if (message.contains("Error") || message.contains("Failed")) {
             Toast.makeText(this, "❌ " + message, Toast.LENGTH_SHORT).show();
         } else if (message.contains("Preview")) {
