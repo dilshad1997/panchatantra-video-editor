@@ -319,7 +319,16 @@
                     android:id="@+id/btnBg"
                     style="@style/EditButtonStyle"
                     android:layout_weight="1"
-                    android:text="BGREMO" />        
+                    android:text="BGREMO" />
+                    
+                    
+                    
+            <Button
+                    android:id="@+id/btnRe"
+                    style="@style/EditButtonStyle"
+                    android:layout_weight="1"
+                    android:text="VIRESI" />                
+                    
                     
             
               </LinearLayout>
