@@ -2,6 +2,8 @@ package com.panchatantra.videoeditor;
 
 
 
+import com.panchatantra.videoeditor.autoremove.AutoRemoveActivity;
+
 import androidx.core.content.FileProvider;
 import android.widget.VideoView;
 import android.Manifest;
