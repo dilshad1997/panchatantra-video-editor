@@ -7,3 +7,5 @@ vide path sahi tha
 
 19/10/23:38 ko aapp build ho rha hai but auto resize failed ho 
 rha hai 
+
+20 oct 12:47 share working saving videto internally memo

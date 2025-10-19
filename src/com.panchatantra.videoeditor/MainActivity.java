@@ -3,17 +3,23 @@ package com.panchatantra.videoeditor;
 import androidx.core.content.FileProvider;
 import android.widget.VideoView;
 import android.Manifest;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.MediaMetadataRetriever;
+import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
@@ -52,6 +58,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.channels.FileChannel;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -521,16 +528,17 @@ public class MainActivity extends AppCompatActivity {
     // 🔧 FIXED: Check write permission before saving
     private void checkWritePermissionAndSave() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // Android 10+ doesn't need WRITE permission for app-specific directory
-            saveVideo();
+            // Android 10+ uses MediaStore - no permission needed
+            saveVideoToGallery();
         } else {
+            // Android 9 and below needs WRITE permission
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) 
                 != PackageManager.PERMISSION_GRANTED) {
                 ActivityCompat.requestPermissions(this, 
                     new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 
                     REQUEST_WRITE_PERMISSION);
             } else {
-                saveVideo();
+                saveVideoToGallery();
             }
         }
     }
@@ -538,7 +546,7 @@ public class MainActivity extends AppCompatActivity {
     // 🔧 FIXED: Check write permission before exporting
     private void checkWritePermissionAndExport() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            exportVideo();
+            exportVideoToGallery();
         } else {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) 
                 != PackageManager.PERMISSION_GRANTED) {
@@ -546,7 +554,7 @@ public class MainActivity extends AppCompatActivity {
                     new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 
                     REQUEST_WRITE_PERMISSION);
             } else {
-                exportVideo();
+                exportVideoToGallery();
             }
         }
     }
@@ -592,9 +600,9 @@ public class MainActivity extends AppCompatActivity {
             }
         } else if (requestCode == REQUEST_WRITE_PERMISSION) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Permission granted. Please try again.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Permission granted. Please try save/export again.", Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(this, "Write permission required to save video", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Write permission required to save video to gallery", Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -1034,8 +1042,8 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    // 🔧 FIXED: Complete save video implementation
-    private void saveVideo() {
+    // 🔧 NEW: Save video to gallery using MediaStore (Works on all Android versions)
+    private void saveVideoToGallery() {
         if (currentVideoPath == null) {
             Toast.makeText(this, "No video loaded", Toast.LENGTH_SHORT).show();
             return;
@@ -1047,34 +1055,23 @@ public class MainActivity extends AppCompatActivity {
         }
 
         progressBar.setVisibility(View.VISIBLE);
-        Toast.makeText(this, "Saving edited video...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Saving video to gallery...", Toast.LENGTH_SHORT).show();
 
         backgroundExecutor.execute(() -> {
             try {
-                // Create output directory
-                File outputDir = getExternalFilesDir("SavedVideos");
-                if (outputDir != null && !outputDir.exists()) {
-                    outputDir.mkdirs();
-                }
-
-                String outputPath = outputDir + "/saved_video_" + System.currentTimeMillis() + ".mp4";
-                File outputFile = new File(outputPath);
-                
-                Log.d(TAG, "Saving video from: " + currentVideoPath + " to: " + outputPath);
-
-                // Copy current video to saved location
-                boolean success = copyVideoFile(currentVideoPath, outputFile);
+                String savedPath = saveVideoToMediaStore(currentVideoPath, "VideoEditor_Saved");
                 
                 runOnUiThread(() -> {
                     if (!isDestroyed) {
                         progressBar.setVisibility(View.GONE);
-                        if (success) {
-                            Toast.makeText(this, "Video saved successfully!\nLocation: " + outputPath, 
+                        if (savedPath != null) {
+                            Toast.makeText(this, "✅ Video saved to gallery successfully!", 
                                 Toast.LENGTH_LONG).show();
-                            Log.d(TAG, "✅ Video saved successfully to: " + outputPath);
+                            Log.d(TAG, "✅ Video saved to gallery: " + savedPath);
                         } else {
-                            Toast.makeText(this, "Failed to save video", Toast.LENGTH_LONG).show();
-                            Log.e(TAG, "❌ Failed to save video");
+                            Toast.makeText(this, "❌ Failed to save video to gallery", 
+                                Toast.LENGTH_LONG).show();
+                            Log.e(TAG, "❌ Failed to save video to gallery");
                         }
                     }
                 });
@@ -1083,7 +1080,7 @@ public class MainActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     if (!isDestroyed) {
                         progressBar.setVisibility(View.GONE);
-                        Toast.makeText(this, "Failed to save video: " + e.getMessage(), 
+                        Toast.makeText(this, "Failed to save: " + e.getMessage(), 
                             Toast.LENGTH_LONG).show();
                     }
                 });
@@ -1091,39 +1088,30 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    // 🔧 FIXED: Complete export video implementation
-    private void exportVideo() {
+    // 🔧 NEW: Export video to gallery
+    private void exportVideoToGallery() {
         if (currentVideoPath == null) {
             Toast.makeText(this, "No video to export", Toast.LENGTH_SHORT).show();
             return;
         }
 
         progressBar.setVisibility(View.VISIBLE);
-        Toast.makeText(this, "Exporting video in high quality...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Exporting video to gallery...", Toast.LENGTH_SHORT).show();
 
         backgroundExecutor.execute(() -> {
             try {
-                File outputDir = getExternalFilesDir("ExportedVideos");
-                if (outputDir != null && !outputDir.exists()) {
-                    outputDir.mkdirs();
-                }
-
-                String outputPath = outputDir + "/exported_video_" + System.currentTimeMillis() + ".mp4";
-                File outputFile = new File(outputPath);
-                
-                Log.d(TAG, "Exporting video: " + currentVideoPath + " to: " + outputPath);
-
-                boolean success = copyVideoFile(currentVideoPath, outputFile);
+                String exportedPath = saveVideoToMediaStore(currentVideoPath, "VideoEditor_Export");
                 
                 runOnUiThread(() -> {
                     if (!isDestroyed) {
                         progressBar.setVisibility(View.GONE);
-                        if (success) {
-                            Toast.makeText(this, "Video exported successfully!\nLocation: " + outputPath, 
+                        if (exportedPath != null) {
+                            Toast.makeText(this, "✅ Video exported to gallery successfully!", 
                                 Toast.LENGTH_LONG).show();
-                            Log.d(TAG, "✅ Video exported successfully to: " + outputPath);
+                            Log.d(TAG, "✅ Video exported to gallery: " + exportedPath);
                         } else {
-                            Toast.makeText(this, "Failed to export video", Toast.LENGTH_LONG).show();
+                            Toast.makeText(this, "❌ Failed to export video", 
+                                Toast.LENGTH_LONG).show();
                             Log.e(TAG, "❌ Failed to export video");
                         }
                     }
@@ -1133,7 +1121,7 @@ public class MainActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     if (!isDestroyed) {
                         progressBar.setVisibility(View.GONE);
-                        Toast.makeText(this, "Failed to export video: " + e.getMessage(), 
+                        Toast.makeText(this, "Failed to export: " + e.getMessage(), 
                             Toast.LENGTH_LONG).show();
                     }
                 });
@@ -1141,72 +1129,148 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    // 🔧 NEW: Robust video file copying method
-    private boolean copyVideoFile(String sourcePath, File destFile) {
-        InputStream inStream = null;
-        FileOutputStream outStream = null;
+    // 🔧 CRITICAL: Save video using MediaStore API (Gallery visible on all Android versions)
+    private String saveVideoToMediaStore(String sourcePath, String prefix) {
+        if (sourcePath == null || isDestroyed) return null;
+        
+        InputStream inputStream = null;
+        OutputStream outputStream = null;
         
         try {
-            // Open input stream based on path type
+            // Open input stream
             if (sourcePath.startsWith("content://")) {
                 Uri sourceUri = Uri.parse(sourcePath);
-                inStream = getContentResolver().openInputStream(sourceUri);
+                inputStream = getContentResolver().openInputStream(sourceUri);
             } else {
                 String filePath = sourcePath.startsWith("file://") ? 
                     sourcePath.substring(7) : sourcePath;
                 File sourceFile = new File(filePath);
                 if (!sourceFile.exists()) {
                     Log.e(TAG, "Source file does not exist: " + filePath);
-                    return false;
+                    return null;
                 }
-                inStream = new FileInputStream(sourceFile);
+                inputStream = new FileInputStream(sourceFile);
             }
 
-            if (inStream == null) {
-                Log.e(TAG, "Cannot open input stream for: " + sourcePath);
-                return false;
+            if (inputStream == null) {
+                Log.e(TAG, "Cannot open input stream");
+                return null;
             }
 
-            // Ensure parent directory exists
-            if (destFile.getParentFile() != null && !destFile.getParentFile().exists()) {
-                destFile.getParentFile().mkdirs();
-            }
+            // Prepare content values
+            String displayName = prefix + "_" + System.currentTimeMillis() + ".mp4";
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Video.Media.DISPLAY_NAME, displayName);
+            values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            values.put(MediaStore.Video.Media.DATE_ADDED, System.currentTimeMillis() / 1000);
+            values.put(MediaStore.Video.Media.DATE_MODIFIED, System.currentTimeMillis() / 1000);
 
-            outStream = new FileOutputStream(destFile);
-            
-            // Copy in chunks
-            byte[] buffer = new byte[8192]; // 8KB buffer
-            int bytesRead;
-            long totalCopied = 0;
-            
-            while ((bytesRead = inStream.read(buffer)) != -1) {
-                outStream.write(buffer, 0, bytesRead);
-                totalCopied += bytesRead;
+            Uri collection;
+            String outputPath = null;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // Android 10+ - Use MediaStore with scoped storage
+                values.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/VideoEditor");
+                values.put(MediaStore.Video.Media.IS_PENDING, 1);
+                collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 
-                if (isDestroyed) {
-                    Log.w(TAG, "Copy cancelled - activity destroyed");
-                    return false;
+                Uri videoUri = getContentResolver().insert(collection, values);
+                if (videoUri == null) {
+                    Log.e(TAG, "Failed to create MediaStore entry");
+                    return null;
                 }
+
+                outputStream = getContentResolver().openOutputStream(videoUri);
+                if (outputStream == null) {
+                    Log.e(TAG, "Failed to open output stream");
+                    return null;
+                }
+
+                // Copy file
+                byte[] buffer = new byte[8192];
+                int bytesRead;
+                long totalCopied = 0;
+                
+                while ((bytesRead = inputStream.read(buffer)) != -1) {
+                    outputStream.write(buffer, 0, bytesRead);
+                    totalCopied += bytesRead;
+                    
+                    if (isDestroyed) {
+                        Log.w(TAG, "Save cancelled - activity destroyed");
+                        return null;
+                    }
+                }
+                
+                outputStream.flush();
+                
+                // Mark as completed
+                values.clear();
+                values.put(MediaStore.Video.Media.IS_PENDING, 0);
+                getContentResolver().update(videoUri, values, null, null);
+                
+                Log.d(TAG, "✅ Saved " + totalCopied + " bytes to MediaStore (Android 10+)");
+                outputPath = videoUri.toString();
+                
+            } else {
+                // Android 9 and below - Use traditional file system
+                File moviesDir = new File(Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_MOVIES), "VideoEditor");
+                if (!moviesDir.exists()) {
+                    moviesDir.mkdirs();
+                }
+                
+                File outputFile = new File(moviesDir, displayName);
+                outputStream = new FileOutputStream(outputFile);
+                
+                // Copy file
+                byte[] buffer = new byte[8192];
+                int bytesRead;
+                long totalCopied = 0;
+                
+                while ((bytesRead = inputStream.read(buffer)) != -1) {
+                    outputStream.write(buffer, 0, bytesRead);
+                    totalCopied += bytesRead;
+                    
+                    if (isDestroyed) {
+                        Log.w(TAG, "Save cancelled - activity destroyed");
+                        return null;
+                    }
+                }
+                
+                outputStream.flush();
+                
+                // Add to MediaStore
+                values.put(MediaStore.Video.Media.DATA, outputFile.getAbsolutePath());
+                Uri videoUri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
+                
+                // Trigger media scan
+                MediaScannerConnection.scanFile(
+                    this,
+                    new String[]{outputFile.getAbsolutePath()},
+                    new String[]{"video/mp4"},
+                    (path, uri) -> Log.d(TAG, "Media scan completed: " + path)
+                );
+                
+                Log.d(TAG, "✅ Saved " + totalCopied + " bytes to: " + outputFile.getAbsolutePath());
+                outputPath = outputFile.getAbsolutePath();
             }
             
-            outStream.flush();
-            Log.d(TAG, "✅ Copied " + totalCopied + " bytes successfully");
-            return true;
+            return outputPath;
             
         } catch (Exception e) {
-            Log.e(TAG, "Error copying video file: " + e.getMessage(), e);
-            return false;
+            Log.e(TAG, "Error saving to MediaStore: " + e.getMessage(), e);
+            return null;
         } finally {
             try {
-                if (inStream != null) inStream.close();
-                if (outStream != null) outStream.close();
+                if (inputStream != null) inputStream.close();
+                if (outputStream != null) outputStream.close();
             } catch (Exception e) {
                 Log.e(TAG, "Error closing streams: " + e.getMessage());
             }
         }
     }
 
-    // 🔧 FIXED: Complete share video implementation with FileProvider
+    // 🔧 FIXED: Share video with proper FileProvider support
     private void shareVideo() {
         if (currentVideoPath == null) {
             Toast.makeText(this, "No video to share", Toast.LENGTH_SHORT).show();
@@ -1257,7 +1321,7 @@ public class MainActivity extends AppCompatActivity {
                 shareIntent.putExtra(Intent.EXTRA_STREAM, shareUri);
                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Shared Video");
-                shareIntent.putExtra(Intent.EXTRA_TEXT, "Check out this video!");
+                shareIntent.putExtra(Intent.EXTRA_TEXT, "Check out this edited video!");
                 
                 startActivity(Intent.createChooser(shareIntent, "Share Video via"));
                 Log.d(TAG, "✅ Sharing video: " + currentVideoPath);
