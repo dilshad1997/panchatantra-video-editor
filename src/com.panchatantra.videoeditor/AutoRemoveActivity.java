@@ -305,7 +305,7 @@ private void generatePreview() {
     setButtonsEnabled(false);
     
     progressDialog = new ProgressDialog(this);
-    progressDialog.setMessage("Generating preview...\n(First 5 segments)");
+    progressDialog.setMessage("Preparing preview...\n0%");
     progressDialog.setCancelable(false);
     progressDialog.show();
 
@@ -313,6 +313,13 @@ private void generatePreview() {
         try {
             int previewSegments = Math.min(5, keepSegments.size());
             List<TimeSegment> previewSegs = keepSegments.subList(0, previewSegments);
+            
+            // Calculate expected duration for progress tracking
+            double expectedDuration = 0;
+            for (TimeSegment seg : previewSegs) {
+                expectedDuration += (seg.endSeconds - seg.startSeconds);
+            }
+            final double totalExpectedDuration = expectedDuration;
             
             // Build filter_complex string for select
             StringBuilder selectFilter = new StringBuilder();
@@ -326,13 +333,77 @@ private void generatePreview() {
             // Use filter to select segments and re-encode
             String filterCmd = String.format(Locale.US,
                 "-i %s -vf \"select='%s',setpts=N/FRAME_RATE/TB\" " +
-                "-af \"aselect='%s',asetpts=N/SR/TB\" -y %s",
+                "-af \"aselect='%s',asetpts=N/SR/TB\" -preset ultrafast -y %s",
                 finalInputPath, selectFilter.toString(), 
                 selectFilter.toString(), previewPath);
             
             Log.d(TAG, "Preview command: " + filterCmd);
             
-            FFmpegSession session = FFmpegKit.execute(filterCmd);
+            // Track progress
+            final long startTime = System.currentTimeMillis();
+            FFmpegSession session = FFmpegKit.executeAsync(filterCmd, 
+                executedSession -> {
+                    // Completion callback handled below
+                },
+                log -> {
+                    // Log callback
+                    String logMessage = log.getMessage();
+                    if (logMessage.contains("time=")) {
+                        try {
+                            // Extract time from log: time=00:00:05.23
+                            String timeStr = logMessage.substring(
+                                logMessage.indexOf("time=") + 5,
+                                logMessage.indexOf("time=") + 16
+                            ).trim();
+                            
+                            // Parse time to seconds
+                            String[] parts = timeStr.split(":");
+                            if (parts.length >= 3) {
+                                double currentSeconds = 
+                                    Double.parseDouble(parts[0]) * 3600 + 
+                                    Double.parseDouble(parts[1]) * 60 + 
+                                    Double.parseDouble(parts[2]);
+                                
+                                int percentage = (int) Math.min(100, 
+                                    (currentSeconds / totalExpectedDuration) * 100);
+                                
+                                uiHandler.post(() -> {
+                                    if (progressDialog != null && progressDialog.isShowing()) {
+                                        progressDialog.setMessage(String.format(Locale.getDefault(),
+                                            "Generating preview...\n%d%% (%.1f/%.1f sec)",
+                                            percentage, currentSeconds, totalExpectedDuration));
+                                    }
+                                });
+                            }
+                        } catch (Exception e) {
+                            // Ignore parsing errors
+                        }
+                    }
+                },
+                statistics -> {
+                    // Statistics callback - more reliable for progress
+                    int timeInMilliseconds = statistics.getTime();
+                    if (timeInMilliseconds > 0) {
+                        double currentSeconds = timeInMilliseconds / 1000.0;
+                        int percentage = (int) Math.min(100, 
+                            (currentSeconds / totalExpectedDuration) * 100);
+                        
+                        uiHandler.post(() -> {
+                            if (progressDialog != null && progressDialog.isShowing()) {
+                                progressDialog.setMessage(String.format(Locale.getDefault(),
+                                    "Generating preview...\n%d%% (%.1fs/%.1fs)",
+                                    percentage, currentSeconds, totalExpectedDuration));
+                            }
+                        });
+                    }
+                }
+            );
+            
+            // Wait for completion
+            while (!session.getState().equals(com.arthenica.ffmpegkit.SessionState.COMPLETED) &&
+                   !session.getState().equals(com.arthenica.ffmpegkit.SessionState.FAILED)) {
+                Thread.sleep(100);
+            }
             
             if (!ReturnCode.isSuccess(session.getReturnCode())) {
                 throw new Exception("Failed to create preview\n" + session.getOutput());
@@ -396,8 +467,7 @@ protected void applyChanges() {
         keepSegments.subList(0, Math.min(5, keepSegments.size())) : keepSegments;
     
     progressDialog = new ProgressDialog(this);
-    progressDialog.setMessage(String.format("Processing %d segments...\nThis will take time", 
-        segmentsToProcess.size()));
+    progressDialog.setMessage("Starting processing...\n0%");
     progressDialog.setCancelable(false);
     progressDialog.show();
 
@@ -413,7 +483,16 @@ protected void applyChanges() {
 
             final String finalTempInputPath = tempInputPath;
             
-            // Method 1: Using select filter (More accurate but re-encodes)
+            // Calculate expected output duration for accurate progress
+            double expectedDuration = 0;
+            for (TimeSegment seg : segmentsToProcess) {
+                expectedDuration += (seg.endSeconds - seg.startSeconds);
+            }
+            final double totalExpectedDuration = expectedDuration;
+            
+            Log.d(TAG, String.format("Processing %d segments, expected duration: %.2fs", 
+                segmentsToProcess.size(), totalExpectedDuration));
+            
             // Build filter_complex string
             StringBuilder selectFilter = new StringBuilder();
             for (int i = 0; i < segmentsToProcess.size(); i++) {
@@ -423,18 +502,67 @@ protected void applyChanges() {
                     "between(t,%.3f,%.3f)", seg.startSeconds, seg.endSeconds));
             }
             
-            uiHandler.post(() -> progressDialog.setMessage("Processing video...\n" +
-                "Using precise cutting (re-encoding)"));
+            uiHandler.post(() -> progressDialog.setMessage(
+                "Processing video with accurate cutting...\n0%"));
             
             String filterCmd = String.format(Locale.US,
                 "-i %s -vf \"select='%s',setpts=N/FRAME_RATE/TB\" " +
-                "-af \"aselect='%s',asetpts=N/SR/TB\" -y %s",
+                "-af \"aselect='%s',asetpts=N/SR/TB\" -preset ultrafast -y %s",
                 finalTempInputPath, selectFilter.toString(), 
                 selectFilter.toString(), outputPath);
             
             Log.d(TAG, "Processing command: " + filterCmd);
             
-            FFmpegSession session = FFmpegKit.execute(filterCmd);
+            // Execute with real-time progress tracking
+            final long startTime = System.currentTimeMillis();
+            FFmpegSession session = FFmpegKit.executeAsync(filterCmd,
+                executedSession -> {
+                    // Completion handled below
+                },
+                log -> {
+                    // Log callback for detailed progress
+                    String logMessage = log.getMessage();
+                    if (logMessage.contains("frame=") || logMessage.contains("time=")) {
+                        Log.v(TAG, "FFmpeg: " + logMessage);
+                    }
+                },
+                statistics -> {
+                    // Real-time statistics callback
+                    int timeInMilliseconds = statistics.getTime();
+                    if (timeInMilliseconds > 0) {
+                        double currentSeconds = timeInMilliseconds / 1000.0;
+                        int percentage = (int) Math.min(100, 
+                            (currentSeconds / totalExpectedDuration) * 100);
+                        
+                        // Calculate speed and ETA
+                        long elapsedTime = System.currentTimeMillis() - startTime;
+                        double speed = currentSeconds / (elapsedTime / 1000.0);
+                        double remainingSeconds = totalExpectedDuration - currentSeconds;
+                        int etaSeconds = speed > 0 ? (int)(remainingSeconds / speed) : 0;
+                        
+                        final String progressMsg = String.format(Locale.getDefault(),
+                            "Processing: %d%%\n" +
+                            "%.1fs / %.1fs (%.1fx speed)\n" +
+                            "ETA: %d seconds\n" +
+                            "%d segments • Keep: %ds, Remove: %ds",
+                            percentage, currentSeconds, totalExpectedDuration, speed,
+                            etaSeconds, segmentsToProcess.size(), 
+                            keepDurationSeconds, removeDurationSeconds);
+                        
+                        uiHandler.post(() -> {
+                            if (progressDialog != null && progressDialog.isShowing()) {
+                                progressDialog.setMessage(progressMsg);
+                            }
+                        });
+                    }
+                }
+            );
+            
+            // Wait for completion
+            while (!session.getState().equals(com.arthenica.ffmpegkit.SessionState.COMPLETED) &&
+                   !session.getState().equals(com.arthenica.ffmpegkit.SessionState.FAILED)) {
+                Thread.sleep(100);
+            }
             
             if (!ReturnCode.isSuccess(session.getReturnCode())) {
                 throw new Exception("Processing failed\n" + session.getOutput());
@@ -447,8 +575,45 @@ protected void applyChanges() {
 
                 File outputFile = new File(outputPath);
                 if (outputFile.exists() && outputFile.length() > 0) {
-                    Log.d(TAG, "✅ Success: " + outputFile.length() + " bytes");
-                    showToast("Processing complete!");
+                    // Verify output duration
+                    try {
+                        android.media.MediaMetadataRetriever retriever = 
+                            new android.media.MediaMetadataRetriever();
+                        retriever.setDataSource(outputPath);
+                        String durationStr = retriever.extractMetadata(
+                            android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+                        long actualDuration = Long.parseLong(durationStr);
+                        retriever.release();
+                        
+                        long expectedDurationMs = (long)(totalExpectedDuration * 1000);
+                        long diff = Math.abs(actualDuration - expectedDurationMs);
+                        
+                        Log.d(TAG, String.format("✅ Success: %d bytes\n" +
+                            "Expected: %s, Actual: %s, Diff: %dms",
+                            outputFile.length(), 
+                            formatDuration(expectedDurationMs),
+                            formatDuration(actualDuration),
+                            diff));
+                        
+                        // Show detailed success message
+                        String successMsg = String.format(Locale.getDefault(),
+                            "Processing Complete!\n\n" +
+                            "Original: %s\n" +
+                            "Output: %s\n" +
+                            "Removed: %s (%.1f%%)\n" +
+                            "Segments: %d",
+                            formatDuration(totalDurationMs),
+                            formatDuration(actualDuration),
+                            formatDuration(totalDurationMs - actualDuration),
+                            ((totalDurationMs - actualDuration) * 100.0f) / totalDurationMs,
+                            segmentsToProcess.size());
+                        
+                        showSuccessDialog("✅ Success!", successMsg);
+                        
+                    } catch (Exception e) {
+                        Log.w(TAG, "Could not verify output duration: " + e.getMessage());
+                    }
+                    
                     returnResult(outputPath);
                 } else {
                     showErrorDialog("Processing Error", "Output file not created");
@@ -466,6 +631,7 @@ protected void applyChanges() {
 
         } catch (Exception e) {
             final String errorMsg = e.getMessage();
+            Log.e(TAG, "Processing error: " + errorMsg, e);
             uiHandler.post(() -> {
                 progressDialog.dismiss();
                 isProcessing = false;
@@ -474,6 +640,22 @@ protected void applyChanges() {
             });
         }
     });
+}
+
+// Add this helper method for success dialog
+private void showSuccessDialog(String title, String message) {
+    AlertDialog.Builder builder = new AlertDialog.Builder(this);
+    builder.setTitle(title);
+    
+    TextView textView = new TextView(this);
+    textView.setText(message);
+    textView.setPadding(50, 30, 50, 30);
+    textView.setTextSize(16);
+    textView.setGravity(android.view.Gravity.CENTER);
+    
+    builder.setView(textView);
+    builder.setPositiveButton("OK", null);
+    builder.show();
 }
 
 
