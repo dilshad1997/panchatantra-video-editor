@@ -526,7 +526,7 @@ protected void applyChanges() {
                 },
                 statistics -> {
                     // Real-time statistics callback
-                    int timeInMilliseconds = statistics.getTime();
+                    int timeInMilliseconds = (int) statistics.getTime();
                     if (timeInMilliseconds > 0) {
                         double currentSeconds = timeInMilliseconds / 1000.0;
                         int percentage = (int) Math.min(100, 
