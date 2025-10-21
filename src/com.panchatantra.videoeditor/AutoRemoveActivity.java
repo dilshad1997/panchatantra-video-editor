@@ -281,9 +281,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
 
 
 
-
-
-    // Replace these methods in your AutoRemoveActivity class
+  // Replace these methods in your AutoRemoveActivity class
 
 private void generatePreview() {
     if (isProcessing) return;
@@ -382,7 +380,7 @@ private void generatePreview() {
                 },
                 statistics -> {
                     // Statistics callback - more reliable for progress
-                    int timeInMilliseconds = statistics.getTime();
+                    double timeInMilliseconds = statistics.getTime();
                     if (timeInMilliseconds > 0) {
                         double currentSeconds = timeInMilliseconds / 1000.0;
                         int percentage = (int) Math.min(100, 
@@ -657,6 +655,8 @@ private void showSuccessDialog(String title, String message) {
     builder.setPositiveButton("OK", null);
     builder.show();
 }
+
+   
 
 
     // Show detailed error dialog
