@@ -477,7 +477,6 @@ protected void applyChanges() {
 }
 
 
-
     // Show detailed error dialog
     private void showErrorDialog(String title, String message) {
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
