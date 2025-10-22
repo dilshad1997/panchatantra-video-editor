@@ -1,770 +1,617 @@
 package com.panchatantra.videoeditor.fragments;
 
+import android.app.AlertDialog;
 import android.app.ProgressDialog;
-import android.content.Intent;
-import android.graphics.PixelFormat;
-import android.net.Uri;
+import android.content.DialogInterface;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.method.ScrollingMovementMethod;
 import android.util.Log;
-import android.view.MotionEvent;
-import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.widget.Button;
-import android.widget.FrameLayout;
-import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.VideoView;
 
 import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.FFmpegSession;
 import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.R;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class BGActivity extends BaseEditActivity implements View.OnTouchListener {
-
-    // UI Components
-    private Button btnSelectGreenVideo, btnApply, btnReset, btnAdvanced, btnPreview;
-    private SeekBar seekBarSimilarity, seekBarBlend;
-    private TextView tvSimilarityValue, tvBlendValue, tvStatus;
-    private VideoView greenScreenVideoView;
-    private FrameLayout videoContainer;
-    private ImageButton btnBgColor1, btnBgColor2, btnBgColor3, btnBgNone;
-
-    // State Variables
-    private String greenScreenVideoPath;
-    private boolean isProcessing = false;
-    private float similarity = 0.3f;
-    private float blend = 0.1f;
-    private int selectedBackground = 0;
-
-    private static final String TAG = "BGActivity";
-    private ProgressDialog progressDialog;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private static final int REQUEST_GREEN_VIDEO = 200;
-
-    // Touch and Scale Variables
-    private ScaleGestureDetector scaleDetector;
-    private float scaleFactor = 1.0f;
-    private float lastTouchX = 0, lastTouchY = 0;
-    private boolean isScaling = false;
-    private boolean isDragging = false;
-    private float deltaX = 0, deltaY = 0;
+public class AutoRemoveActivity extends BaseEditActivity {
+    private static final String TAG = "AutoRemoveActivity";
     
-    // Preview path for cleanup
+    // UI Components
+    private TextView tvVideoInfo, tvSegmentInfo, tvDurationInfo, tvRemovalInfo;
+    private SeekBar seekBarKeepDuration, seekBarRemoveDuration;
+    private TextView tvKeepDuration, tvRemoveDuration;
+    private Button btnApply, btnReset, btnPreview;
+    private Switch switchPreviewMode;
+    private LinearLayout controlsContainer;
+    
+    // Processing variables
+    private boolean isProcessing = false;
+    private ProgressDialog progressDialog;
     private String previewPath;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    
+    // Video analysis data
+    private long totalDurationMs = 0;
+    private int keepDurationSeconds = 3;
+    private int removeDurationSeconds = 10;
+    private int totalSegments = 0;
+    private long finalDurationMs = 0;
+    private List<TimeSegment> keepSegments = new ArrayList<>();
+    
+    // Preview settings
+    private boolean isPreviewMode = false;
 
     @Override
     protected int getLayoutResId() {
-        return R.layout.activity_bg;
+        return R.layout.activity_auto_remove;
     }
 
     @Override
     protected void initSpecificViews() {
-        // Find all UI elements
-        btnSelectGreenVideo = findViewById(R.id.btnSelectGreenVideo);
+        Log.d(TAG, "Initializing AutoRemoveActivity with video: " + videoPath);
+        
+        initControls();
+        setupSeekBars();
+        analyzeVideoAndCalculateSegments();
+    }
+
+    private void initControls() {
+        tvVideoInfo = findViewById(R.id.tvVideoInfo);
+        tvSegmentInfo = findViewById(R.id.tvSegmentInfo);
+        tvDurationInfo = findViewById(R.id.tvDurationInfo);
+        tvRemovalInfo = findViewById(R.id.tvRemovalInfo);
+        
+        seekBarKeepDuration = findViewById(R.id.seekBarKeepDuration);
+        seekBarRemoveDuration = findViewById(R.id.seekBarRemoveDuration);
+        tvKeepDuration = findViewById(R.id.tvKeepDuration);
+        tvRemoveDuration = findViewById(R.id.tvRemoveDuration);
+        
         btnApply = findViewById(R.id.btnApply);
         btnReset = findViewById(R.id.btnReset);
-        btnAdvanced = findViewById(R.id.btnAdvanced);
         btnPreview = findViewById(R.id.btnPreview);
+        switchPreviewMode = findViewById(R.id.switchPreviewMode);
+        controlsContainer = findViewById(R.id.controlsContainer);
         
-        seekBarSimilarity = findViewById(R.id.seekBarSimilarity);
-        seekBarBlend = findViewById(R.id.seekBarBlend);
-        tvSimilarityValue = findViewById(R.id.tvSimilarityValue);
-        tvBlendValue = findViewById(R.id.tvBlendValue);
-        tvStatus = findViewById(R.id.tvStatus);
-        
-        greenScreenVideoView = findViewById(R.id.greenScreenVideoView);
-        videoContainer = findViewById(R.id.videoContainer);
-        
-        btnBgColor1 = findViewById(R.id.btnBgColor1);
-        btnBgColor2 = findViewById(R.id.btnBgColor2);
-        btnBgColor3 = findViewById(R.id.btnBgColor3);
-        btnBgNone = findViewById(R.id.btnBgNone);
-
-        // Check if all required views are found
-        if (btnSelectGreenVideo == null || btnApply == null || btnReset == null ||
-            seekBarSimilarity == null || seekBarBlend == null ||
-            tvSimilarityValue == null || tvBlendValue == null || tvStatus == null ||
-            greenScreenVideoView == null || videoContainer == null) {
+        // Validation
+        if (btnApply == null || btnReset == null || seekBarKeepDuration == null) {
             Log.e(TAG, "Required views not found in layout");
             showToast("Error: Invalid layout configuration");
             finish();
             return;
         }
+    }
 
-        // Enhanced green screen video overlay setup
-        if (greenScreenVideoView != null) {
-            greenScreenVideoView.setZOrderOnTop(true);
-            greenScreenVideoView.getHolder().setFormat(PixelFormat.TRANSLUCENT);
-            greenScreenVideoView.setVisibility(View.GONE);
-            Log.d(TAG, "✅ Green screen overlay configured");
-        }
-
-        // Initialize scale detector
-        scaleDetector = new ScaleGestureDetector(this, new ScaleListener());
-        greenScreenVideoView.setOnTouchListener(this);
-
-        setupSeekBars();
-        updateStatus();
-        setupBackgroundButtons();
+    private void setupSeekBars() {
+        seekBarKeepDuration.setMax(29);
+        seekBarKeepDuration.setProgress(2);
+        
+        seekBarRemoveDuration.setMax(59);
+        seekBarRemoveDuration.setProgress(9);
+        
+        seekBarKeepDuration.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && !isProcessing) {
+                    keepDurationSeconds = progress + 1;
+                    tvKeepDuration.setText(String.format(Locale.getDefault(), "%d seconds", keepDurationSeconds));
+                    recalculateSegments();
+                }
+            }
+            
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
+            
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        
+        seekBarRemoveDuration.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && !isProcessing) {
+                    removeDurationSeconds = progress + 1;
+                    tvRemoveDuration.setText(String.format(Locale.getDefault(), "%d seconds", removeDurationSeconds));
+                    recalculateSegments();
+                }
+            }
+            
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
+            
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        
+        tvKeepDuration.setText("3 seconds");
+        tvRemoveDuration.setText("10 seconds");
     }
 
     @Override
     protected void setupSpecificListeners() {
-        btnSelectGreenVideo.setOnClickListener(v -> selectGreenScreenVideo());
-        
-        // Main apply button
         btnApply.setOnClickListener(v -> {
             if (!isProcessing) {
                 applyChanges();
             }
         });
-
-        btnAdvanced.setOnClickListener(v -> {
-            if (!isProcessing) {
-                applyAdvancedChromaKey();
-            }
-        });
-
-        // Preview button
-        btnPreview.setOnClickListener(v -> {
-            if (!isProcessing) {
-                applyRealTimePreview();
-            }
-        });
-
+        
         btnReset.setOnClickListener(v -> {
             if (!isProcessing) {
-                resetSettings();
+                resetToDefaults();
             }
         });
-
-        // Real-time parameter adjustment
-        seekBarSimilarity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                similarity = progress / 100.0f;
-                tvSimilarityValue.setText(String.format("%.2f", similarity));
-                Log.d(TAG, "Similarity updated: " + similarity);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-
-        seekBarBlend.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                blend = progress / 100.0f;
-                tvBlendValue.setText(String.format("%.2f", blend));
-                Log.d(TAG, "Blend updated: " + blend);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
+        
+        if (btnPreview != null) {
+            btnPreview.setOnClickListener(v -> {
+                if (!isProcessing) {
+                    applyRealTimePreview();
+                }
+            });
+        }
+        
+        if (switchPreviewMode != null) {
+            switchPreviewMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (!isProcessing) {
+                    isPreviewMode = isChecked;
+                    showToast(isChecked ? "Preview mode: First 5 segments only" : "Full video processing");
+                }
+            });
+        }
     }
 
-    // 🔧 COMPLETELY FIXED: Real-time preview function
+    private void analyzeVideoAndCalculateSegments() {
+        if (!isVideoReady) {
+            uiHandler.postDelayed(this::analyzeVideoAndCalculateSegments, 500);
+            return;
+        }
+        
+        try {
+            android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+            String filePath = videoPath;
+            
+            if (videoPath.startsWith("content://")) {
+                retriever.setDataSource(this, android.net.Uri.parse(videoPath));
+            } else {
+                if (videoPath.startsWith("file://")) {
+                    filePath = videoPath.substring(7);
+                }
+                retriever.setDataSource(filePath);
+            }
+            
+            String durationStr = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+            if (durationStr != null) {
+                totalDurationMs = Long.parseLong(durationStr);
+            }
+            retriever.release();
+            
+            Log.d(TAG, "Video duration: " + totalDurationMs + "ms");
+            
+            calculateSegments();
+            updateUI();
+            
+        } catch (Exception e) {
+            Log.e(TAG, "Error analyzing video: " + e.getMessage(), e);
+            showErrorDialog("Video Analysis Error", "Failed to read video information:\n" + e.getMessage());
+        }
+    }
+
+    private void calculateSegments() {
+        keepSegments.clear();
+        
+        long totalDurationSeconds = totalDurationMs / 1000;
+        int cycleLength = keepDurationSeconds + removeDurationSeconds;
+        
+        long currentTimeSeconds = 0;
+        totalSegments = 0;
+        finalDurationMs = 0;
+        
+        while (currentTimeSeconds < totalDurationSeconds) {
+            long keepStart = currentTimeSeconds;
+            long keepEnd = Math.min(currentTimeSeconds + keepDurationSeconds, totalDurationSeconds);
+            
+            if (keepEnd > keepStart) {
+                keepSegments.add(new TimeSegment(keepStart, keepEnd));
+                finalDurationMs += (keepEnd - keepStart) * 1000;
+                totalSegments++;
+            }
+            
+            currentTimeSeconds += cycleLength;
+        }
+        
+        Log.d(TAG, String.format("Segments: %d, Final duration: %dms", totalSegments, finalDurationMs));
+    }
+
+    private void recalculateSegments() {
+        calculateSegments();
+        updateUI();
+    }
+
+    private void updateUI() {
+        if (tvVideoInfo != null) {
+            tvVideoInfo.setText(String.format(Locale.getDefault(), 
+                "📹 Original: %s", formatDuration(totalDurationMs)));
+        }
+        
+        if (tvSegmentInfo != null) {
+            tvSegmentInfo.setText(String.format(Locale.getDefault(), 
+                "📊 Segments: %d (Each %ds)", totalSegments, keepDurationSeconds));
+        }
+        
+        if (tvDurationInfo != null) {
+            tvDurationInfo.setText(String.format(Locale.getDefault(), 
+                "✅ Final: %s", formatDuration(finalDurationMs)));
+        }
+        
+        if (tvRemovalInfo != null) {
+            long removedMs = totalDurationMs - finalDurationMs;
+            float removalPercent = totalDurationMs > 0 ? (removedMs * 100.0f) / totalDurationMs : 0;
+            tvRemovalInfo.setText(String.format(Locale.getDefault(), 
+                "🗑️ Removed: %s (%.1f%%)", formatDuration(removedMs), removalPercent));
+        }
+    }
+
     @Override
     protected void applyRealTimePreview() {
-        if (!isVideoReady) {
-            showToast("Video not ready for preview");
+        if (isProcessing || !isVideoReady) {
+            showToast("Video not ready");
             return;
         }
-
-        if (greenScreenVideoPath == null) {
-            showToast("Please select green screen video first");
+        
+        if (keepSegments.isEmpty()) {
+            showToast("No segments to preview");
             return;
         }
+        
+        generatePreview();
+    }
 
-        // Show immediate feedback
-        showToast("Generating chroma key preview...");
-
-        // Generate preview path
-        previewPath = generateOutputPath("chroma_preview");
-        String inputMainPath = videoPath;
-        String inputGreenPath = greenScreenVideoPath;
-
-        // Handle content URIs
+    private void generatePreview() {
+        if (isProcessing) return;
+        
+        previewPath = generateOutputPath("auto_remove_preview");
+        String inputPath = videoPath;
+        
         if (videoPath.startsWith("content://")) {
-            inputMainPath = copyVideoToInternalStorage(videoPath);
-            if (inputMainPath == null) {
-                showToast("Failed to prepare main video for preview");
+            inputPath = copyVideoToInternalStorage(videoPath);
+            if (inputPath == null) {
+                showErrorDialog("Preview Error", "Failed to prepare video file for preview");
                 return;
             }
         }
 
-        if (greenScreenVideoPath.startsWith("content://")) {
-            inputGreenPath = copyVideoToInternalStorage(greenScreenVideoPath);
-            if (inputGreenPath == null) {
-                showToast("Failed to prepare green screen video for preview");
-                return;
-            }
-        }
-
-        final String finalMainPath = inputMainPath;
-        final String finalGreenPath = inputGreenPath;
-        final String finalPreviewPath = previewPath;
-
-        // Validate files first
-        File mainFile = new File(finalMainPath);
-        File greenFile = new File(finalGreenPath);
+        final String finalInputPath = inputPath;
         
-        if (!mainFile.exists() || mainFile.length() == 0) {
-            Log.e(TAG, "❌ Main video file not found or empty: " + finalMainPath);
-            showToast("❌ Main video file error");
-            return;
-        }
-        
-        if (!greenFile.exists() || greenFile.length() == 0) {
-            Log.e(TAG, "❌ Green screen video file not found or empty: " + finalGreenPath);
-            showToast("❌ Green screen video file error");
-            return;
-        }
-
-        Log.d(TAG, "✅ Files validated - Main: " + mainFile.length() + " bytes, Green: " + greenFile.length() + " bytes");
-
-        // FIXED: Working FFmpeg command
-        float chromaSimilarity = Math.max(0.01f, similarity);
-        float chromaBlend = Math.max(0.01f, blend);
-
-        String ffmpegCmd = String.format("-y -i %s -i %s -filter_complex [1:v]colorkey=0x00ff00:%.3f:%.3f[ckout];[0:v][ckout]overlay[out] -map [out] -t 5 -c:v libx264 -preset ultrafast -crf 28 -an %s",
-                finalMainPath, finalGreenPath, chromaSimilarity, chromaBlend, finalPreviewPath);
-
-        Log.d(TAG, "🎬 Preview FFmpeg command: " + ffmpegCmd);
-
         isProcessing = true;
         setButtonsEnabled(false);
         
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Generating preview...");
+        progressDialog.setMessage("Generating preview...\n(First 5 segments)");
         progressDialog.setCancelable(false);
         progressDialog.show();
 
-        // Execute FFmpeg
-        FFmpegKit.executeAsync(ffmpegCmd, session -> {
-            uiHandler.post(() -> {
-                if (progressDialog != null) progressDialog.dismiss();
-                isProcessing = false;
-                setButtonsEnabled(true);
-
-                if (ReturnCode.isSuccess(session.getReturnCode())) {
-                    File previewFile = new File(finalPreviewPath);
-                    if (previewFile.exists() && previewFile.length() > 0) {
-                        Log.d(TAG, "✅ Preview generated successfully: " + previewFile.length() + " bytes");
-                        
-                        // Load preview in main video view
-                        try {
-                            videoView.stopPlayback();
-                            videoView.setVideoPath(finalPreviewPath);
-                            videoView.start();
-                            isPlaying = true;
-                            btnPlayPause.setImageResource(R.drawable.ic_pause);
-                            
-                            showToast("✅ Preview ready!");
-                        } catch (Exception e) {
-                            Log.e(TAG, "❌ Error loading preview: " + e.getMessage(), e);
-                            showToast("❌ Error loading preview");
-                        }
-                    } else {
-                        Log.e(TAG, "❌ Preview file not created or empty");
-                        showToast("❌ Preview generation failed - file not created");
+        executor.execute(() -> {
+            try {
+                int previewSegments = Math.min(5, keepSegments.size());
+                List<TimeSegment> previewSegs = keepSegments.subList(0, previewSegments);
+                
+                // Build list of input files for concat
+                List<String> tempFiles = new ArrayList<>();
+                
+                for (int i = 0; i < previewSegs.size(); i++) {
+                    TimeSegment seg = previewSegs.get(i);
+                    String tempOutput = generateOutputPath("temp_seg_" + i);
+                    
+                    // Extract each segment
+                    String extractCmd = String.format(Locale.US,
+                        "-ss %.3f -i %s -t %.3f -c copy -avoid_negative_ts 1 -y %s",
+                        seg.startSeconds, finalInputPath, 
+                        seg.endSeconds - seg.startSeconds, tempOutput);
+                    
+                    Log.d(TAG, "Extract command " + i + ": " + extractCmd);
+                    
+                    FFmpegSession extractSession = FFmpegKit.execute(extractCmd);
+                    
+                    if (!ReturnCode.isSuccess(extractSession.getReturnCode())) {
+                        throw new Exception("Failed to extract segment " + i + "\n" + extractSession.getOutput());
                     }
+                    
+                    tempFiles.add(tempOutput);
+                }
+                
+                // Concat all segments
+                if (tempFiles.size() == 1) {
+                    // Only one segment, just copy
+                    new File(tempFiles.get(0)).renameTo(new File(previewPath));
                 } else {
-                    String failLog = session.getFailStackTrace();
-                    String output = session.getOutput();
-                    int returnCode = session.getReturnCode().getValue();
+                    // Create concat list file
+                    String concatListPath = generateOutputPath("concat_list.txt");
+                    File concatFile = new File(concatListPath);
+                    java.io.FileWriter writer = new java.io.FileWriter(concatFile);
+                    for (String tempFile : tempFiles) {
+                        writer.write("file '" + tempFile + "'\n");
+                    }
+                    writer.close();
                     
-                    Log.e(TAG, "❌ FFmpeg preview failed:");
-                    Log.e(TAG, "Return code: " + returnCode);
-                    Log.e(TAG, "Output: " + output);
-                    Log.e(TAG, "Error: " + failLog);
+                    // Concat command
+                    String concatCmd = String.format("-f concat -safe 0 -i %s -c copy -y %s",
+                        concatListPath, previewPath);
                     
-                    showToast("❌ Preview failed: Error " + returnCode);
+                    Log.d(TAG, "Concat command: " + concatCmd);
+                    
+                    FFmpegSession concatSession = FFmpegKit.execute(concatCmd);
+                    
+                    if (!ReturnCode.isSuccess(concatSession.getReturnCode())) {
+                        throw new Exception("Failed to concat segments\n" + concatSession.getOutput());
+                    }
+                    
+                    // Cleanup
+                    concatFile.delete();
+                }
+                
+                // Cleanup temp files
+                for (String tempFile : tempFiles) {
+                    new File(tempFile).delete();
                 }
 
-                // Cleanup temp files
-                cleanupTempFiles(finalMainPath, finalGreenPath);
-            });
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    
+                    File previewFile = new File(previewPath);
+                    if (previewFile.exists() && previewFile.length() > 0) {
+                        Log.d(TAG, "✅ Preview OK: " + previewFile.length() + " bytes");
+                        videoView.stopPlayback();
+                        videoView.setVideoPath(previewPath);
+                        videoView.start();
+                        isPlaying = true;
+                        btnPlayPause.setImageResource(R.drawable.ic_pause);
+                        showToast("Preview ready!");
+                    } else {
+                        showErrorDialog("Preview Error", "Preview file not created");
+                    }
+                    
+                    if (!finalInputPath.equals(videoPath)) {
+                        new File(finalInputPath).delete();
+                    }
+                });
+                
+            } catch (Exception e) {
+                final String errorMsg = e.getMessage();
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    showErrorDialog("Preview Failed", errorMsg);
+                    
+                    if (!finalInputPath.equals(videoPath)) {
+                        new File(finalInputPath).delete();
+                    }
+                });
+            }
         });
     }
 
-    // Main apply function
     @Override
     protected void applyChanges() {
         if (isProcessing) {
-            showToast("Please wait, processing in progress...");
+            showToast("Processing in progress...");
             return;
         }
-
-        if (greenScreenVideoPath == null) {
-            Log.d(TAG, "No green screen video selected, returning current video");
-            returnResult(videoPath);
+        
+        if (keepSegments.isEmpty()) {
+            showToast("No segments to process");
             return;
         }
-
+        
         isProcessing = true;
         setButtonsEnabled(false);
         
+        List<TimeSegment> segmentsToProcess = isPreviewMode ? 
+            keepSegments.subList(0, Math.min(5, keepSegments.size())) : keepSegments;
+        
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Applying chroma key effect...");
+        progressDialog.setMessage(String.format("Processing %d segments...\nThis will take time", segmentsToProcess.size()));
         progressDialog.setCancelable(false);
         progressDialog.show();
 
         executor.execute(() -> {
             try {
-                String outputPath = generateOutputPath("chroma_keyed");
-                String tempMainPath = videoPath;
-                String tempGreenPath = greenScreenVideoPath;
-
-                // Handle content URIs
+                String outputPath = generateOutputPath("auto_removed");
+                String tempInputPath = videoPath;
+                
                 if (videoPath.startsWith("content://")) {
-                    tempMainPath = copyVideoToInternalStorage(videoPath);
-                    if (tempMainPath == null) {
-                        throw new Exception("Failed to prepare main video");
-                    }
+                    tempInputPath = copyVideoToInternalStorage(videoPath);
+                    if (tempInputPath == null) throw new Exception("Failed to prepare video");
                 }
 
-                if (greenScreenVideoPath.startsWith("content://")) {
-                    tempGreenPath = copyVideoToInternalStorage(greenScreenVideoPath);
-                    if (tempGreenPath == null) {
-                        throw new Exception("Failed to prepare green screen video");
-                    }
-                }
-
-                final String finalMainPath = tempMainPath;
-                final String finalGreenPath = tempGreenPath;
-                final String finalOutputPath = outputPath;
-
-                // Final quality command
-                float chromaSimilarity = Math.max(0.01f, similarity);
-                float chromaBlend = Math.max(0.01f, blend);
-
-                String ffmpegCmd = String.format("-y -i %s -i %s -filter_complex [1:v]colorkey=0x00ff00:%.3f:%.3f[ckout];[0:v][ckout]overlay[out] -map [out] -c:v libx264 -preset medium -crf 20 -c:a copy %s",
-                        finalMainPath, finalGreenPath, chromaSimilarity, chromaBlend, finalOutputPath);
-
-                Log.d(TAG, "🎬 Final chroma key command: " + ffmpegCmd);
-
-                FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                    uiHandler.post(() -> {
-                        if (progressDialog != null) progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-
-                        if (ReturnCode.isSuccess(session.getReturnCode())) {
-                            File outputFile = new File(finalOutputPath);
-                            if (outputFile.exists() && outputFile.length() > 0) {
-                                Log.d(TAG, "✅ Chroma key applied successfully!");
-                                showToast("✅ Green screen effect applied successfully!");
-                                returnResult(finalOutputPath);
-                            } else {
-                                Log.e(TAG, "❌ Output file creation failed");
-                                showToast("❌ Processing failed");
-                                returnResult(videoPath);
-                            }
-                        } else {
-                            String failLog = session.getFailStackTrace();
-                            Log.e(TAG, "❌ FFmpeg failed: " + failLog);
-                            showToast("❌ Failed to apply chroma key");
-                            returnResult(videoPath);
-                        }
-
-                        cleanupTempFiles(finalMainPath, finalGreenPath);
-                    });
-                });
-
-            } catch (Exception e) {
-                uiHandler.post(() -> {
-                    if (progressDialog != null) progressDialog.dismiss();
-                    isProcessing = false;
-                    setButtonsEnabled(true);
-                    showToast("❌ Error: " + e.getMessage());
-                    Log.e(TAG, "❌ Error in applyChanges: " + e.getMessage(), e);
-                });
-            }
-        });
-    }
-
-    // Advanced chroma key method
-    private void applyAdvancedChromaKey() {
-        if (isProcessing) {
-            showToast("Please wait, processing in progress...");
-            return;
-        }
-
-        if (greenScreenVideoPath == null) {
-            showToast("Please select a green screen video first");
-            return;
-        }
-
-        isProcessing = true;
-        setButtonsEnabled(false);
-        
-        progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Applying advanced chroma key...");
-        progressDialog.setCancelable(false);
-        progressDialog.show();
-
-        executor.execute(() -> {
-            try {
-                String outputPath = generateOutputPath("advanced_chroma");
-                String tempMainPath = videoPath;
-                String tempGreenPath = greenScreenVideoPath;
-
-                if (videoPath.startsWith("content://")) {
-                    tempMainPath = copyVideoToInternalStorage(videoPath);
-                    if (tempMainPath == null) {
-                        throw new Exception("Failed to prepare main video");
-                    }
-                }
-
-                if (greenScreenVideoPath.startsWith("content://")) {
-                    tempGreenPath = copyVideoToInternalStorage(greenScreenVideoPath);
-                    if (tempGreenPath == null) {
-                        throw new Exception("Failed to prepare green screen video");
-                    }
-                }
-
-                final String finalMainPath = tempMainPath;
-                final String finalGreenPath = tempGreenPath;
-                final String finalOutputPath = outputPath;
-
-                // Advanced multi-color green detection
-                float chromaSimilarity1 = Math.max(0.01f, similarity);
-                float chromaBlend1 = Math.max(0.01f, blend);
-                float chromaSimilarity2 = Math.max(0.01f, similarity * 0.8f);
-                float chromaBlend2 = Math.max(0.01f, blend * 0.9f);
-
-                String ffmpegCmd = String.format("-y -i %s -i %s -filter_complex [1:v]colorkey=0x00ff00:%.3f:%.3f,colorkey=0x00ff40:%.3f:%.3f[ckout];[0:v][ckout]overlay[out] -map [out] -c:v libx264 -preset medium -crf 18 -c:a copy %s",
-                        finalMainPath, finalGreenPath, 
-                        chromaSimilarity1, chromaBlend1,
-                        chromaSimilarity2, chromaBlend2,
-                        finalOutputPath);
-
-                Log.d(TAG, "🚀 Advanced chroma key command: " + ffmpegCmd);
-
-                FFmpegKit.executeAsync(ffmpegCmd, session -> {
-                    uiHandler.post(() -> {
-                        if (progressDialog != null) progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-
-                        if (ReturnCode.isSuccess(session.getReturnCode())) {
-                            File outputFile = new File(finalOutputPath);
-                            if (outputFile.exists() && outputFile.length() > 0) {
-                                Log.d(TAG, "✅ Advanced chroma key applied!");
-                                showToast("✅ Advanced green screen effect applied!");
-                                returnResult(finalOutputPath);
-                            } else {
-                                Log.e(TAG, "❌ Advanced output failed");
-                                showToast("❌ Advanced processing failed");
-                                returnResult(videoPath);
-                            }
-                        } else {
-                            String failLog = session.getFailStackTrace();
-                            Log.e(TAG, "❌ Advanced FFmpeg failed: " + failLog);
-                            showToast("❌ Advanced chroma key failed");
-                            returnResult(videoPath);
-                        }
-
-                        cleanupTempFiles(finalMainPath, finalGreenPath);
-                    });
-                });
-
-            } catch (Exception e) {
-                uiHandler.post(() -> {
-                    if (progressDialog != null) progressDialog.dismiss();
-                    isProcessing = false;
-                    setButtonsEnabled(true);
-                    showToast("❌ Advanced Error: " + e.getMessage());
-                    Log.e(TAG, "❌ Error in applyAdvancedChromaKey: " + e.getMessage(), e);
-                });
-            }
-        });
-    }
-
-    // Touch and scale handling
-    @Override
-    public boolean onTouch(View view, MotionEvent event) {
-        if (view != greenScreenVideoView) return false;
-
-        scaleDetector.onTouchEvent(event);
-        if (!scaleDetector.isInProgress()) {
-            switch (event.getAction()) {
-                case MotionEvent.ACTION_DOWN:
-                    lastTouchX = event.getX();
-                    lastTouchY = event.getY();
-                    isDragging = false;
-                    break;
-
-                case MotionEvent.ACTION_MOVE:
-                    if (!isScaling) {
-                        float dx = event.getX() - lastTouchX;
-                        float dy = event.getY() - lastTouchY;
-                        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
-                            isDragging = true;
-                            deltaX += dx;
-                            deltaY += dy;
-                            greenScreenVideoView.setTranslationX(deltaX);
-                            greenScreenVideoView.setTranslationY(deltaY);
-                        }
-                        lastTouchX = event.getX();
-                        lastTouchY = event.getY();
-                    }
-                    break;
-
-                case MotionEvent.ACTION_UP:
-                    isDragging = false;
-                    isScaling = false;
-                    break;
-            }
-        }
-
-        if (event.getAction() == MotionEvent.ACTION_UP) {
-            if (System.currentTimeMillis() - lastTouchX < 300) {
-                resetGreenVideoPosition();
-            }
-        }
-        return true;
-    }
-
-    private class ScaleListener extends ScaleGestureDetector.SimpleOnScaleGestureListener {
-        @Override
-        public boolean onScale(ScaleGestureDetector detector) {
-            scaleFactor *= detector.getScaleFactor();
-            scaleFactor = Math.max(0.3f, Math.min(scaleFactor, 3.0f));
-            greenScreenVideoView.setScaleX(scaleFactor);
-            greenScreenVideoView.setScaleY(scaleFactor);
-            isScaling = true;
-            return true;
-        }
-    }
-
-    private void resetGreenVideoPosition() {
-        scaleFactor = 1.0f;
-        deltaX = 0;
-        deltaY = 0;
-        greenScreenVideoView.setScaleX(scaleFactor);
-        greenScreenVideoView.setScaleY(scaleFactor);
-        greenScreenVideoView.setTranslationX(deltaX);
-        greenScreenVideoView.setTranslationY(deltaY);
-        showToast("Position and scale reset!");
-    }
-
-    private void setupSeekBars() {
-        seekBarSimilarity.setMax(100);
-        seekBarSimilarity.setProgress((int)(similarity * 100));
-        tvSimilarityValue.setText(String.format("%.2f", similarity));
-        
-        seekBarBlend.setMax(100);
-        seekBarBlend.setProgress((int)(blend * 100));
-        tvBlendValue.setText(String.format("%.2f", blend));
-    }
-
-    private void setupBackgroundButtons() {
-        if (btnBgNone != null) {
-            btnBgNone.setOnClickListener(v -> {
-                selectedBackground = 0;
-                updateBackgroundSelection();
-                videoContainer.setBackgroundColor(0x00000000);
-            });
-        }
-
-        if (btnBgColor1 != null) {
-            btnBgColor1.setOnClickListener(v -> {
-                selectedBackground = 1;
-                updateBackgroundSelection();
-                videoContainer.setBackgroundColor(0xFFFF5722);
-            });
-        }
-
-        if (btnBgColor2 != null) {
-            btnBgColor2.setOnClickListener(v -> {
-                selectedBackground = 2;
-                updateBackgroundSelection();
-                videoContainer.setBackgroundColor(0xFF2196F3);
-            });
-        }
-
-        if (btnBgColor3 != null) {
-            btnBgColor3.setOnClickListener(v -> {
-                selectedBackground = 3;
-                updateBackgroundSelection();
-                videoContainer.setBackgroundColor(0xFF4CAF50);
-            });
-        }
-    }
-
-    private void updateBackgroundSelection() {
-        if (btnBgNone != null) btnBgNone.setAlpha(selectedBackground == 0 ? 1.0f : 0.7f);
-        if (btnBgColor1 != null) btnBgColor1.setAlpha(selectedBackground == 1 ? 1.0f : 0.7f);
-        if (btnBgColor2 != null) btnBgColor2.setAlpha(selectedBackground == 2 ? 1.0f : 0.7f);
-        if (btnBgColor3 != null) btnBgColor3.setAlpha(selectedBackground == 3 ? 1.0f : 0.7f);
-    }
-
-    private void selectGreenScreenVideo() {
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.setType("video/*");
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        startActivityForResult(intent, REQUEST_GREEN_VIDEO);
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        
-        if (requestCode == REQUEST_GREEN_VIDEO && resultCode == RESULT_OK && data != null) {
-            Uri greenVideoUri = data.getData();
-            if (greenVideoUri != null) {
-                try {
-                    getContentResolver().takePersistableUriPermission(greenVideoUri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    greenScreenVideoPath = greenVideoUri.toString();
-                    Log.d(TAG, "✅ Green screen video selected: " + greenScreenVideoPath);
-                    loadGreenScreenVideo();
-                    showToast("✅ Green screen video loaded!");
-                    updateStatus();
-                } catch (Exception e) {
-                    Log.e(TAG, "❌ Error selecting green screen video: " + e.getMessage(), e);
-                    showToast("❌ Failed to select green screen video");
-                }
-            }
-        }
-    }
-
-    private void loadGreenScreenVideo() {
-        if (greenScreenVideoPath == null || greenScreenVideoView == null) {
-            Log.w(TAG, "Cannot load green screen video - path or view is null");
-            return;
-        }
-
-        try {
-            Uri videoUri = Uri.parse(greenScreenVideoPath);
-            greenScreenVideoView.setVideoURI(videoUri);
-            greenScreenVideoView.setVisibility(View.VISIBLE);
-            
-            greenScreenVideoView.setZOrderOnTop(true);
-            greenScreenVideoView.getHolder().setFormat(PixelFormat.TRANSLUCENT);
-            
-            greenScreenVideoView.setOnPreparedListener(mp -> {
-                try {
-                    mp.setLooping(true);
-                    greenScreenVideoView.start();
-                    showToast("✅ Green screen overlay ready!");
-                    Log.d(TAG, "✅ Green screen video loaded and playing");
+                final String finalTempInputPath = tempInputPath;
+                
+                // Build list of temp segment files
+                List<String> tempFiles = new ArrayList<>();
+                
+                for (int i = 0; i < segmentsToProcess.size(); i++) {
+                    TimeSegment seg = segmentsToProcess.get(i);
+                    String tempOutput = generateOutputPath("segment_" + i);
                     
-                    // Sync with main video
-                    if (videoView != null && videoView.isPlaying()) {
-                        try {
-                            int currentPos = videoView.getCurrentPosition();
-                            greenScreenVideoView.seekTo(currentPos);
-                        } catch (Exception e) {
-                            Log.w(TAG, "Could not sync positions: " + e.getMessage());
-                        }
+                    // Extract segment
+                    String extractCmd = String.format(Locale.US,
+                        "-ss %.3f -i %s -t %.3f -c copy -avoid_negative_ts 1 -y %s",
+                        seg.startSeconds, finalTempInputPath, 
+                        seg.endSeconds - seg.startSeconds, tempOutput);
+                    
+                    Log.d(TAG, "Extracting segment " + (i+1) + "/" + segmentsToProcess.size());
+                    
+                    FFmpegSession extractSession = FFmpegKit.execute(extractCmd);
+                    
+                    if (!ReturnCode.isSuccess(extractSession.getReturnCode())) {
+                        throw new Exception("Failed at segment " + (i+1) + "\n" + extractSession.getOutput());
                     }
-                } catch (Exception e) {
-                    Log.e(TAG, "Error in prepared listener: " + e.getMessage(), e);
+                    
+                    tempFiles.add(tempOutput);
+                    
+                    // Update progress
+                    final int progress = i + 1;
+                    uiHandler.post(() -> {
+                        progressDialog.setMessage(String.format("Processing segment %d/%d...", 
+                            progress, segmentsToProcess.size()));
+                    });
                 }
-            });
+                
+                // Concat all segments
+                if (tempFiles.size() == 1) {
+                    new File(tempFiles.get(0)).renameTo(new File(outputPath));
+                } else {
+                    uiHandler.post(() -> progressDialog.setMessage("Merging segments..."));
+                    
+                    String concatListPath = generateOutputPath("concat_list.txt");
+                    File concatFile = new File(concatListPath);
+                    java.io.FileWriter writer = new java.io.FileWriter(concatFile);
+                    for (String tempFile : tempFiles) {
+                        writer.write("file '" + tempFile + "'\n");
+                    }
+                    writer.close();
+                    
+                    String concatCmd = String.format("-f concat -safe 0 -i %s -c copy -y %s",
+                        concatListPath, outputPath);
+                    
+                    FFmpegSession concatSession = FFmpegKit.execute(concatCmd);
+                    
+                    if (!ReturnCode.isSuccess(concatSession.getReturnCode())) {
+                        throw new Exception("Failed to merge segments\n" + concatSession.getOutput());
+                    }
+                    
+                    concatFile.delete();
+                }
+                
+                // Cleanup temp files
+                for (String tempFile : tempFiles) {
+                    new File(tempFile).delete();
+                }
 
-            greenScreenVideoView.setOnErrorListener((mp, what, extra) -> {
-                Log.e(TAG, "❌ Error loading green screen video: " + what + ", " + extra);
-                showToast("❌ Error loading green screen video");
-                return true;
-            });
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
 
-        } catch (Exception e) {
-            Log.e(TAG, "❌ Exception loading green screen video: " + e.getMessage(), e);
-            showToast("❌ Error loading green screen video");
-        }
+                    File outputFile = new File(outputPath);
+                    if (outputFile.exists() && outputFile.length() > 0) {
+                        Log.d(TAG, "✅ Success: " + outputFile.length() + " bytes");
+                        showToast("Processing complete!");
+                        returnResult(outputPath);
+                    } else {
+                        showErrorDialog("Processing Error", "Output file not created");
+                        returnResult(videoPath);
+                    }
+
+                    if (!finalTempInputPath.equals(videoPath)) {
+                        new File(finalTempInputPath).delete();
+                    }
+                    
+                    if (previewPath != null) {
+                        new File(previewPath).delete();
+                    }
+                });
+
+            } catch (Exception e) {
+                final String errorMsg = e.getMessage();
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    showErrorDialog("Processing Failed", errorMsg);
+                });
+            }
+        });
     }
 
-    private void updateStatus() {
-        if (greenScreenVideoPath != null) {
-            tvStatus.setText("✅ Green screen overlay loaded • Ready to apply chroma key!");
-        } else {
-            tvStatus.setText("Select green screen video to continue");
-        }
+    // Show detailed error dialog
+    private void showErrorDialog(String title, String message) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("❌ " + title);
+        
+        TextView textView = new TextView(this);
+        textView.setText(message);
+        textView.setPadding(50, 30, 50, 30);
+        textView.setTextSize(14);
+        textView.setTextIsSelectable(true);
+        textView.setMovementMethod(new ScrollingMovementMethod());
+        textView.setMaxLines(15);
+        
+        builder.setView(textView);
+        builder.setPositiveButton("OK", null);
+        builder.setNegativeButton("Copy Error", (dialog, which) -> {
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            android.content.ClipData clip = android.content.ClipData.newPlainText("Error", message);
+            clipboard.setPrimaryClip(clip);
+            showToast("Error copied to clipboard");
+        });
+        builder.show();
     }
 
-    private void resetSettings() {
-        similarity = 0.3f;
-        blend = 0.1f;
-        greenScreenVideoPath = null;
-        selectedBackground = 0;
+    private void resetToDefaults() {
+        seekBarKeepDuration.setProgress(2);
+        seekBarRemoveDuration.setProgress(9);
+        keepDurationSeconds = 3;
+        removeDurationSeconds = 10;
         
-        setupSeekBars();
-        updateStatus();
-        updateBackgroundSelection();
+        tvKeepDuration.setText("3 seconds");
+        tvRemoveDuration.setText("10 seconds");
         
-        if (greenScreenVideoView != null) {
-            greenScreenVideoView.setVisibility(View.GONE);
-            try {
-                greenScreenVideoView.stopPlayback();
-            } catch (Exception e) {
-                Log.w(TAG, "Error stopping green screen video: " + e.getMessage());
-            }
-        }
+        recalculateSegments();
         
-        resetGreenVideoPosition();
+        videoView.stopPlayback();
+        videoView.setVideoPath(videoPath);
+        videoView.start();
+        isPlaying = true;
+        btnPlayPause.setImageResource(R.drawable.ic_pause);
         
-        // Reset main video to original
-        if (videoView != null && videoPath != null) {
-            try {
-                videoView.stopPlayback();
-                videoView.setVideoPath(videoPath);
-                videoView.start();
-                isPlaying = true;
-                btnPlayPause.setImageResource(R.drawable.ic_pause);
-            } catch (Exception e) {
-                Log.e(TAG, "Error resetting video: " + e.getMessage(), e);
-            }
-        }
-        
-        showToast("✅ Settings reset successfully!");
+        showToast("Reset to default");
     }
 
     private void setButtonsEnabled(boolean enabled) {
-        btnSelectGreenVideo.setEnabled(enabled);
         btnApply.setEnabled(enabled);
-        btnAdvanced.setEnabled(enabled);
-        btnPreview.setEnabled(enabled);
         btnReset.setEnabled(enabled);
         btnBack.setEnabled(enabled);
-        seekBarSimilarity.setEnabled(enabled);
-        seekBarBlend.setEnabled(enabled);
+        
+        if (btnPreview != null) btnPreview.setEnabled(enabled);
+        
+        seekBarKeepDuration.setEnabled(enabled);
+        seekBarRemoveDuration.setEnabled(enabled);
+        
+        if (switchPreviewMode != null) switchPreviewMode.setEnabled(enabled);
     }
 
-    private void cleanupTempFiles(String mainPath, String greenPath) {
-        try {
-            if (mainPath != null && !mainPath.equals(videoPath)) {
-                File tempFile = new File(mainPath);
-                if (tempFile.exists() && tempFile.delete()) {
-                    Log.d(TAG, "✅ Cleaned up temp main video: " + mainPath);
-                }
-            }
-            
-            if (greenPath != null && !greenPath.equals(greenScreenVideoPath)) {
-                File tempFile = new File(greenPath);
-                if (tempFile.exists() && tempFile.delete()) {
-                    Log.d(TAG, "✅ Cleaned up temp green video: " + greenPath);
-                }
-            }
-        } catch (Exception e) {
-            Log.w(TAG, "⚠️ Error cleaning up temp files: " + e.getMessage());
+    private String formatDuration(long durationMs) {
+        long seconds = durationMs / 1000;
+        long hours = seconds / 3600;
+        long minutes = (seconds % 3600) / 60;
+        long secs = seconds % 60;
+        
+        if (hours > 0) {
+            return String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, secs);
+        } else {
+            return String.format(Locale.getDefault(), "%d:%02d", minutes, secs);
         }
+    }
+
+    @Override
+    protected void showToast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -774,24 +621,21 @@ public class BGActivity extends BaseEditActivity implements View.OnTouchListener
         if (progressDialog != null && progressDialog.isShowing()) {
             progressDialog.dismiss();
         }
-
-        if (greenScreenVideoView != null) {
-            try {
-                greenScreenVideoView.stopPlayback();
-            } catch (Exception e) {
-                Log.w(TAG, "Error stopping green screen video: " + e.getMessage());
-            }
-        }
-
-        // Clean up preview file
+        
         if (previewPath != null) {
-            File previewFile = new File(previewPath);
-            if (previewFile.exists() && previewFile.delete()) {
-                Log.d(TAG, "✅ Cleaned up preview file: " + previewPath);
-            }
+            new File(previewPath).delete();
         }
-
+        
         executor.shutdownNow();
-        Log.d(TAG, "✅ BGActivity destroyed successfully");
+    }
+
+    private static class TimeSegment {
+        double startSeconds;
+        double endSeconds;
+        
+        TimeSegment(long startSeconds, long endSeconds) {
+            this.startSeconds = startSeconds;
+            this.endSeconds = endSeconds;
+        }
     }
 }
