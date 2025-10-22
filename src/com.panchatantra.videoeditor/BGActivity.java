@@ -28,8 +28,8 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class AutoRemoveActivity extends BaseEditActivity {
-    private static final String TAG = "AutoRemoveActivity";
+public class  BGActivity  extends BaseEditActivity {
+    private static final String TAG = "BGActivity";
     
     // UI Components
     private TextView tvVideoInfo, tvSegmentInfo, tvDurationInfo, tvRemovalInfo;
@@ -63,7 +63,7 @@ public class AutoRemoveActivity extends BaseEditActivity {
 
     @Override
     protected void initSpecificViews() {
-        Log.d(TAG, "Initializing AutoRemoveActivity with video: " + videoPath);
+        Log.d(TAG, "Initializing BGActivity with video: " + videoPath);
         
         initControls();
         setupSeekBars();
