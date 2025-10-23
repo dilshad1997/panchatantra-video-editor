@@ -503,7 +503,10 @@ public class TextActivity extends BaseEditActivity {
                     isProcessing = false;
                     setButtonsEnabled(true);
                     
-                    showErrorDialog("Error", "Exception: " + error + "\n\n" + details);
+                    showErrorDialog("Processing Failed", errorMsg + "\n\n" + finalErrorDetails);
+
+// ❌ DO NOT immediately return to main
+// returnResult(videoPath);
                     
                     if (finalTempInputPath2 != null && !finalTempInputPath2.equals(videoPath)) {
                         new File(finalTempInputPath2).delete();
@@ -520,63 +523,9 @@ public class TextActivity extends BaseEditActivity {
     
     private void showErrorDialog(String title, String message) {
     runOnUiThread(() -> {
-        try {
-            android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this,
-                    android.R.style.Theme_DeviceDefault_Light_Dialog_NoActionBar_MinWidth);
-            builder.setTitle("❌ " + title);
-            builder.setCancelable(false); // Can't dismiss by tapping outside
-
-            // Create scrollable text area
-            android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
-            TextView textView = new TextView(this);
-            textView.setText(message);
-            textView.setPadding(50, 40, 50, 40);
-            textView.setTextSize(16);
-            textView.setTextColor(Color.BLACK);
-            textView.setTextIsSelectable(true);
-            textView.setFocusable(true);
-            textView.setFocusableInTouchMode(true);
-            scrollView.addView(textView);
-
-            // Expand height for long logs (full screen height)
-            scrollView.setLayoutParams(new ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-            ));
-
-            builder.setView(scrollView);
-
-            builder.setPositiveButton("CLOSE", (dialog, which) -> dialog.dismiss());
-            builder.setNegativeButton("COPY ERROR", (dialog, which) -> {
-                android.content.ClipboardManager clipboard =
-                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                android.content.ClipData clip = android.content.ClipData.newPlainText("FFmpeg Error", message);
-                clipboard.setPrimaryClip(clip);
-                showToast("✅ Error copied to clipboard!");
-            });
-            builder.setNeutralButton("SHARE", (dialog, which) -> {
-                android.content.Intent shareIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
-                shareIntent.setType("text/plain");
-                shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, message);
-                shareIntent.putExtra(android.content.Intent.EXTRA_SUBJECT, "TextActivity Error Log");
-                startActivity(android.content.Intent.createChooser(shareIntent, "Share Error via"));
-            });
-
-            android.app.AlertDialog dialog = builder.create();
-            dialog.show();
-
-            // Make dialog fill most of screen width/height
-            if (dialog.getWindow() != null) {
-                dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT);
-            }
-
-            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextSize(16);
-            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextSize(16);
-            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setTextSize(16);
-        } catch (Exception e) {
-            Log.e(TAG, "Error showing dialog: " + e.getMessage());
-        }
+        Intent intent = new Intent(TextActivity.this, ErrorLogActivity.class);
+        intent.putExtra("error_text", "❌ " + title + "\n\n" + message);
+        startActivity(intent);
     });
 }
 
