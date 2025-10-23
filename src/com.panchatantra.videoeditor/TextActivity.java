@@ -518,30 +518,62 @@ public class TextActivity extends BaseEditActivity {
         });
     }
     
-    // Show error dialog with details
+    // Show error dialog with details - PERMANENT, LARGE TEXT
     private void showErrorDialog(String title, String message) {
-        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
-        builder.setTitle("❌ " + title);
-        
-        // Create scrollable text view
-        android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
-        TextView textView = new TextView(this);
-        textView.setText(message);
-        textView.setPadding(40, 30, 40, 30);
-        textView.setTextSize(12);
-        textView.setTextIsSelectable(true);
-        scrollView.addView(textView);
-        
-        builder.setView(scrollView);
-        builder.setPositiveButton("OK", null);
-        builder.setNegativeButton("Copy Error", (dialog, which) -> {
-            android.content.ClipboardManager clipboard = 
-                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            android.content.ClipData clip = android.content.ClipData.newPlainText("Error", message);
-            clipboard.setPrimaryClip(clip);
-            showToast("Error copied!");
+        runOnUiThread(() -> {
+            android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+            builder.setTitle("❌ " + title);
+            builder.setCancelable(false); // Can't dismiss by touching outside
+            
+            // Create scrollable text view with LARGE TEXT
+            android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
+            TextView textView = new TextView(this);
+            textView.setText(message);
+            textView.setPadding(50, 40, 50, 40);
+            textView.setTextSize(16); // Larger text - 16sp
+            textView.setTextColor(android.graphics.Color.BLACK);
+            textView.setTextIsSelectable(true);
+            textView.setLineSpacing(8, 1.0f); // More line spacing
+            scrollView.addView(textView);
+            
+            // Set fixed height
+            scrollView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 
+                800 // Fixed height in pixels
+            ));
+            
+            builder.setView(scrollView);
+            
+            // Big buttons
+            builder.setPositiveButton("CLOSE", (dialog, which) -> {
+                dialog.dismiss();
+            });
+            
+            builder.setNegativeButton("COPY ERROR", (dialog, which) -> {
+                android.content.ClipboardManager clipboard = 
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                android.content.ClipData clip = android.content.ClipData.newPlainText("FFmpeg Error", message);
+                clipboard.setPrimaryClip(clip);
+                showToast("✅ Error copied to clipboard!");
+                dialog.dismiss();
+            });
+            
+            builder.setNeutralButton("SHARE", (dialog, which) -> {
+                android.content.Intent shareIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                shareIntent.setType("text/plain");
+                shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, message);
+                shareIntent.putExtra(android.content.Intent.EXTRA_SUBJECT, "TextActivity Error Log");
+                startActivity(android.content.Intent.createChooser(shareIntent, "Share Error via"));
+            });
+            
+            android.app.AlertDialog dialog = builder.create();
+            dialog.show();
+            
+            // Make buttons bigger
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextSize(16);
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextSize(16);
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setTextSize(16);
         });
-        builder.show();
     }
 
     private String buildFFmpegCommand(String input, String output) {
