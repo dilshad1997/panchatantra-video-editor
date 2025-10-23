@@ -60,6 +60,7 @@ public class TextActivity extends BaseEditActivity {
     // Processing
     private boolean isProcessing = false;
     private ProgressDialog progressDialog;
+    private String previewPath; // For preview file cleanup
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     // Color Palettes
