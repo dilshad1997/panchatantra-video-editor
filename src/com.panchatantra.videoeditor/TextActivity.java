@@ -495,6 +495,8 @@ public class TextActivity extends BaseEditActivity {
             } catch (Exception e) {
                 final String error = e.getMessage();
                 final String details = errorDetails;
+                final String finalTempInputPath2 = tempInputPath;
+                final String finalOutputPath2 = finalOutputPath;
                 
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
@@ -503,11 +505,11 @@ public class TextActivity extends BaseEditActivity {
                     
                     showErrorDialog("Error", "Exception: " + error + "\n\n" + details);
                     
-                    if (tempInputPath != null && !tempInputPath.equals(videoPath)) {
-                        new File(tempInputPath).delete();
+                    if (finalTempInputPath2 != null && !finalTempInputPath2.equals(videoPath)) {
+                        new File(finalTempInputPath2).delete();
                     }
-                    if (finalOutputPath != null) {
-                        new File(finalOutputPath).delete();
+                    if (finalOutputPath2 != null) {
+                        new File(finalOutputPath2).delete();
                     }
                     
                     returnResult(videoPath);
