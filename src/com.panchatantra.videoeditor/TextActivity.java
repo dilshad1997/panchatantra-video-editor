@@ -421,10 +421,12 @@ public class TextActivity extends BaseEditActivity {
 
         executor.execute(() -> {
             String tempInputPath = null;
+            String finalOutputPath = null;
+            
             try {
                 // Generate output path
-                String outputPath = generateOutputPath("text_video");
-                Log.d(TAG, "Output path: " + outputPath);
+                finalOutputPath = generateOutputPath("text_video");
+                Log.d(TAG, "Output path: " + finalOutputPath);
                 
                 // Handle content URI - copy to internal storage
                 tempInputPath = videoPath;
@@ -438,40 +440,60 @@ public class TextActivity extends BaseEditActivity {
                 }
 
                 final String finalTempInputPath = tempInputPath;
-                final String finalOutputPath = outputPath;
+                final String outputPath = finalOutputPath;
                 
                 // Build FFmpeg command
-                String command = buildFFmpegCommand(finalTempInputPath, finalOutputPath);
+                String command = buildFFmpegCommand(finalTempInputPath, outputPath);
                 Log.d(TAG, "🔧 FFmpeg Command: " + command);
 
-                // Execute FFmpeg synchronously (not async)
-                uiHandler.post(() -> progressDialog.setMessage("Processing video...\nApplying text overlay..."));
+                // Update progress message
+                uiHandler.post(() -> {
+                    progressDialog.setMessage("Processing video...\nApplying text overlay...");
+                });
                 
-                FFmpegKit.execute(command);
+                // Execute FFmpeg command synchronously
+                com.arthenica.ffmpegkit.FFmpegSession session = FFmpegKit.execute(command);
                 
-                // Check if command succeeded by verifying output file
-                File outputFile = new File(finalOutputPath);
+                // Get return code
+                com.arthenica.ffmpegkit.ReturnCode returnCode = session.getReturnCode();
+                
+                // Log FFmpeg output for debugging
+                String output = session.getOutput();
+                Log.d(TAG, "FFmpeg output: " + output);
+                
+                // Check if successful
+                final boolean isSuccess = ReturnCode.isSuccess(returnCode);
+                final File outputFile = new File(outputPath);
+                
+                Log.d(TAG, "FFmpeg return code: " + returnCode);
+                Log.d(TAG, "Output file exists: " + outputFile.exists());
+                if (outputFile.exists()) {
+                    Log.d(TAG, "Output file size: " + outputFile.length() + " bytes");
+                }
                 
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
                     
-                    if (outputFile.exists() && outputFile.length() > 0) {
+                    if (isSuccess && outputFile.exists() && outputFile.length() > 0) {
                         Log.d(TAG, "✅ Text overlay applied successfully!");
-                        Log.d(TAG, "Output file size: " + outputFile.length() + " bytes");
                         showToast("Text added successfully! 🎉");
                         
                         // Return result to MainActivity
-                        returnResult(finalOutputPath);
+                        returnResult(outputPath);
                     } else {
-                        Log.e(TAG, "❌ Output file not created or empty");
-                        showToast("Failed to create output video");
+                        Log.e(TAG, "❌ Failed to create output video");
+                        if (!isSuccess) {
+                            Log.e(TAG, "FFmpeg failed with code: " + returnCode);
+                            Log.e(TAG, "Error: " + session.getFailStackTrace());
+                        }
+                        showToast("Failed to add text. Check logs.");
                         returnResult(videoPath); // Return original on failure
                     }
                     
                     // Cleanup temp file
-                    if (!finalTempInputPath.equals(videoPath)) {
+                    if (finalTempInputPath != null && !finalTempInputPath.equals(videoPath)) {
                         File tempFile = new File(finalTempInputPath);
                         if (tempFile.exists() && tempFile.delete()) {
                             Log.d(TAG, "🗑️ Cleaned up temp file");
@@ -491,6 +513,8 @@ public class TextActivity extends BaseEditActivity {
                 Log.e(TAG, "❌ Exception in applyTextToVideo: " + e.getMessage(), e);
                 
                 final String finalTempPath = tempInputPath;
+                final String finalOutput = finalOutputPath;
+                
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
@@ -501,6 +525,10 @@ public class TextActivity extends BaseEditActivity {
                     // Cleanup on error
                     if (finalTempPath != null && !finalTempPath.equals(videoPath)) {
                         new File(finalTempPath).delete();
+                    }
+                    
+                    if (finalOutput != null) {
+                        new File(finalOutput).delete();
                     }
                     
                     // Return original video on error
