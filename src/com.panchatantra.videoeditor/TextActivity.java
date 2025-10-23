@@ -25,6 +25,7 @@ import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.R;
 
 import java.io.File;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -406,97 +407,128 @@ public class TextActivity extends BaseEditActivity {
             return;
         }
 
-        Log.d(TAG, "Applying text overlay to video");
+        Log.d(TAG, "🎬 Starting text overlay processing...");
+        Log.d(TAG, "Input video: " + videoPath);
         
         isProcessing = true;
         setButtonsEnabled(false);
         
         progressDialog = new ProgressDialog(this);
-        progressDialog.setMessage("Adding text to video... ⚡");
+        progressDialog.setMessage("Adding text to video... ⚡\nPlease wait...");
         progressDialog.setCancelable(false);
         progressDialog.show();
 
         executor.execute(() -> {
+            String tempInputPath = null;
             try {
+                // Generate output path
                 String outputPath = generateOutputPath("text_video");
-                String inputPath = videoPath;
+                Log.d(TAG, "Output path: " + outputPath);
                 
-                // Handle content URI
+                // Handle content URI - copy to internal storage
+                tempInputPath = videoPath;
                 if (videoPath.startsWith("content://")) {
-                    inputPath = copyVideoToInternalStorage(videoPath);
-                    if (inputPath == null) {
-                        throw new Exception("Failed to prepare video");
+                    Log.d(TAG, "Converting content URI to file path...");
+                    tempInputPath = copyVideoToInternalStorage(videoPath);
+                    if (tempInputPath == null) {
+                        throw new Exception("Failed to prepare video file");
                     }
+                    Log.d(TAG, "Temp input path: " + tempInputPath);
                 }
 
-                final String finalInputPath = inputPath;
+                final String finalTempInputPath = tempInputPath;
                 final String finalOutputPath = outputPath;
                 
                 // Build FFmpeg command
-                String command = buildFFmpegCommand(finalInputPath, finalOutputPath);
-                Log.d(TAG, "FFmpeg Command: " + command);
+                String command = buildFFmpegCommand(finalTempInputPath, finalOutputPath);
+                Log.d(TAG, "🔧 FFmpeg Command: " + command);
 
-                FFmpegKit.executeAsync(command, session -> {
-                    uiHandler.post(() -> {
-                        progressDialog.dismiss();
-                        isProcessing = false;
-                        setButtonsEnabled(true);
-                        
-                        if (ReturnCode.isSuccess(session.getReturnCode())) {
-                            File output = new File(finalOutputPath);
-                            if (output.exists() && output.length() > 0) {
-                                Log.d(TAG, "✅ Text applied successfully!");
-                                showToast("Text added successfully! 🎉");
-                                returnResult(finalOutputPath);
-                            } else {
-                                Log.e(TAG, "Output file not created");
-                                showToast("Failed to create output");
-                                returnResult(videoPath);
-                            }
-                        } else {
-                            Log.e(TAG, "FFmpeg failed: " + session.getFailStackTrace());
-                            showToast("Failed to add text");
-                            returnResult(videoPath);
-                        }
-                        
-                        // Cleanup temp file
-                        if (!finalInputPath.equals(videoPath)) {
-                            new File(finalInputPath).delete();
-                        }
-                    });
-                });
+                // Execute FFmpeg synchronously (not async)
+                uiHandler.post(() -> progressDialog.setMessage("Processing video...\nApplying text overlay..."));
                 
-            } catch (Exception e) {
+                FFmpegKit.execute(command);
+                
+                // Check if command succeeded by verifying output file
+                File outputFile = new File(finalOutputPath);
+                
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
+                    
+                    if (outputFile.exists() && outputFile.length() > 0) {
+                        Log.d(TAG, "✅ Text overlay applied successfully!");
+                        Log.d(TAG, "Output file size: " + outputFile.length() + " bytes");
+                        showToast("Text added successfully! 🎉");
+                        
+                        // Return result to MainActivity
+                        returnResult(finalOutputPath);
+                    } else {
+                        Log.e(TAG, "❌ Output file not created or empty");
+                        showToast("Failed to create output video");
+                        returnResult(videoPath); // Return original on failure
+                    }
+                    
+                    // Cleanup temp file
+                    if (!finalTempInputPath.equals(videoPath)) {
+                        File tempFile = new File(finalTempInputPath);
+                        if (tempFile.exists() && tempFile.delete()) {
+                            Log.d(TAG, "🗑️ Cleaned up temp file");
+                        }
+                    }
+                    
+                    // Cleanup preview file if exists
+                    if (previewPath != null) {
+                        File previewFile = new File(previewPath);
+                        if (previewFile.exists() && previewFile.delete()) {
+                            Log.d(TAG, "🗑️ Cleaned up preview file");
+                        }
+                    }
+                });
+                
+            } catch (Exception e) {
+                Log.e(TAG, "❌ Exception in applyTextToVideo: " + e.getMessage(), e);
+                
+                final String finalTempPath = tempInputPath;
+                uiHandler.post(() -> {
+                    progressDialog.dismiss();
+                    isProcessing = false;
+                    setButtonsEnabled(true);
+                    
                     showToast("Error: " + e.getMessage());
-                    Log.e(TAG, "Error in applyTextToVideo", e);
+                    
+                    // Cleanup on error
+                    if (finalTempPath != null && !finalTempPath.equals(videoPath)) {
+                        new File(finalTempPath).delete();
+                    }
+                    
+                    // Return original video on error
+                    returnResult(videoPath);
                 });
             }
         });
     }
 
     private String buildFFmpegCommand(String input, String output) {
-        // Escape text for FFmpeg
+        // Escape text for FFmpeg (very important!)
         String escapedText = textContent
             .replace("\\", "\\\\")
             .replace("'", "'\\''")
-            .replace(":", "\\:");
+            .replace(":", "\\:")
+            .replace("%", "\\%");
         
         // Calculate position in pixels (relative to video dimensions)
-        String xPos = String.format("(w*%.2f)-(text_w/2)", textX);
-        String yPos = String.format("(h*%.2f)-(text_h/2)", textY);
+        String xPos = String.format(Locale.US, "(w*%.2f)-(text_w/2)", textX);
+        String yPos = String.format(Locale.US, "(h*%.2f)-(text_h/2)", textY);
         
-        // Text color in hex
-        String hexColor = String.format("0x%02X%02X%02X",
+        // Text color in hex (without alpha)
+        String hexColor = String.format("%02X%02X%02X",
             Color.red(textColor),
             Color.green(textColor),
             Color.blue(textColor)
         );
         
-        // Background color
+        // Background color with alpha
         String bgHex = "0x00000000"; // transparent default
         if (bgColor != Color.TRANSPARENT) {
             bgHex = String.format("0x%02X%02X%02X%02X",
@@ -507,29 +539,41 @@ public class TextActivity extends BaseEditActivity {
             );
         }
         
-        // Font file path
+        // Font file path - Android system fonts
         String fontFile = "/system/fonts/Roboto-Regular.ttf";
         if (selectedFont.equals("bold")) {
             fontFile = "/system/fonts/Roboto-Bold.ttf";
         } else if (selectedFont.equals("italic")) {
             fontFile = "/system/fonts/Roboto-Italic.ttf";
+        } else if (selectedFont.equals("serif")) {
+            fontFile = "/system/fonts/NotoSerif-Regular.ttf";
+        } else if (selectedFont.equals("monospace")) {
+            fontFile = "/system/fonts/DroidSansMono.ttf";
         }
         
         // Build drawtext filter
         StringBuilder filter = new StringBuilder();
         filter.append("drawtext=");
-        filter.append("fontfile='").append(fontFile).append("':");
+        filter.append("fontfile=").append(fontFile).append(":");
         filter.append("text='").append(escapedText).append("':");
-        filter.append("fontcolor=").append(hexColor).append("@").append(textOpacity).append(":");
+        filter.append("fontcolor=0x").append(hexColor).append("@").append(String.format(Locale.US, "%.2f", textOpacity)).append(":");
         filter.append("fontsize=").append(textSize).append(":");
         filter.append("x=").append(xPos).append(":");
-        filter.append("y=").append(yPos).append(":");
-        filter.append("box=1:");
-        filter.append("boxcolor=").append(bgHex).append(":");
-        filter.append("boxborderw=10");
+        filter.append("y=").append(yPos);
         
-        // Final command
-        return String.format("-i %s -vf \"%s\" -c:a copy -y %s",
+        // Add box (background) if not transparent
+        if (bgColor != Color.TRANSPARENT) {
+            filter.append(":box=1");
+            filter.append(":boxcolor=").append(bgHex);
+            filter.append(":boxborderw=10");
+        }
+        
+        Log.d(TAG, "📝 Filter: " + filter.toString());
+        
+        // Final FFmpeg command with proper escaping
+        // Using -y to overwrite, -codec:a copy to keep audio, proper video encoding
+        return String.format(Locale.US, 
+            "-i \"%s\" -vf \"%s\" -c:v libx264 -preset ultrafast -c:a copy -y \"%s\"",
             input, filter.toString(), output);
     }
 
