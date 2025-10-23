@@ -518,12 +518,61 @@ public class TextActivity extends BaseEditActivity {
         });
     }
     
-    // Show error dialog with details - PERMANENT, LARGE TEXT
-    private void showErrorDialog(String title, String message) {
-        runOnUiThread(() -> {
-            android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
-            builder.setTitle("❌ " + title);
-            builder.setCancelable(false); // Can't dismiss by touching outside
+// Show error dialog with details - stays on screen, copy/share supported
+private void showErrorDialog(String title, String message) {
+    runOnUiThread(() -> {
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        builder.setTitle("❌ " + title);
+        builder.setCancelable(false); // Dialog खुद से बंद नहीं होगा
+
+        // Copy Button
+        builder.setPositiveButton("Copy", (dialog, which) -> {
+            try {
+                android.content.ClipboardManager clipboard =
+                        (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                android.content.ClipData clip = android.content.ClipData.newPlainText("FFmpeg Log", message);
+                clipboard.setPrimaryClip(clip);
+                Toast.makeText(this, "Copied to clipboard!", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(this, "Copy failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        // Share Button
+        builder.setNegativeButton("Share", (dialog, which) -> {
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            shareIntent.setType("text/plain");
+            shareIntent.putExtra(Intent.EXTRA_TEXT, message);
+            startActivity(Intent.createChooser(shareIntent, "Share FFmpeg Log via"));
+        });
+
+        // Close Button
+        builder.setNeutralButton("Close", (dialog, which) -> dialog.dismiss());
+
+        android.app.AlertDialog dialog = builder.create();
+        dialog.show();
+
+        // Customize text area for readability
+        TextView textView = dialog.findViewById(android.R.id.message);
+        if (textView != null) {
+            textView.setTextIsSelectable(true); // Select + Copy manually
+            textView.setTextColor(Color.WHITE);
+            textView.setBackgroundColor(Color.BLACK);
+            textView.setPadding(25, 25, 25, 25);
+            textView.setTextSize(14f);
+            textView.setTypeface(Typeface.MONOSPACE);
+            textView.setGravity(Gravity.START);
+        }
+
+        // Optional: Make dialog scrollable for long logs
+        ScrollView scrollView = new ScrollView(this);
+        if (textView != null) {
+            ((ViewGroup) textView.getParent()).removeView(textView);
+            scrollView.addView(textView);
+            dialog.setView(scrollView);
+        }
+    });
+}
             
             // Create scrollable text view with LARGE TEXT
             android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
