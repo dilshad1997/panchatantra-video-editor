@@ -517,16 +517,37 @@ public class TextActivity extends BaseEditActivity {
             }
         });
     }
-    
-// Show error dialog with details - stays on screen, copy/share supported
+    // Show error dialog with details - stays on screen, copy/share supported
 private void showErrorDialog(String title, String message) {
     runOnUiThread(() -> {
         android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
         builder.setTitle("❌ " + title);
         builder.setCancelable(false); // Dialog खुद से बंद नहीं होगा
 
+        // Create TextView for displaying message
+        TextView textView = new TextView(this);
+        textView.setText(message);
+        textView.setPadding(50, 40, 50, 40);
+        textView.setTextSize(16);
+        textView.setTextColor(android.graphics.Color.WHITE);
+        textView.setBackgroundColor(android.graphics.Color.BLACK);
+        textView.setTextIsSelectable(true);
+        textView.setLineSpacing(8, 1.0f);
+
+        // Add TextView in ScrollView for long logs
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(textView);
+        scrollView.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        builder.setView(scrollView);
+
+        // Close Button
+        builder.setPositiveButton("CLOSE", (dialog, which) -> dialog.dismiss());
+
         // Copy Button
-        builder.setPositiveButton("Copy", (dialog, which) -> {
+        builder.setNegativeButton("COPY ERROR", (dialog, which) -> {
             try {
                 android.content.ClipboardManager clipboard =
                         (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
@@ -539,39 +560,24 @@ private void showErrorDialog(String title, String message) {
         });
 
         // Share Button
-        builder.setNegativeButton("Share", (dialog, which) -> {
+        builder.setNeutralButton("SHARE", (dialog, which) -> {
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType("text/plain");
             shareIntent.putExtra(Intent.EXTRA_TEXT, message);
             startActivity(Intent.createChooser(shareIntent, "Share FFmpeg Log via"));
         });
 
-        // Close Button
-        builder.setNeutralButton("Close", (dialog, which) -> dialog.dismiss());
-
+        // Create and show dialog
         android.app.AlertDialog dialog = builder.create();
         dialog.show();
 
-        // Customize text area for readability
-        TextView textView = dialog.findViewById(android.R.id.message);
-        if (textView != null) {
-            textView.setTextIsSelectable(true); // Select + Copy manually
-            textView.setTextColor(Color.WHITE);
-            textView.setBackgroundColor(Color.BLACK);
-            textView.setPadding(25, 25, 25, 25);
-            textView.setTextSize(14f);
-            textView.setTypeface(Typeface.MONOSPACE);
-            textView.setGravity(Gravity.START);
-        }
-
-        // Optional: Make dialog scrollable for long logs
-        ScrollView scrollView = new ScrollView(this);
-        if (textView != null) {
-            ((ViewGroup) textView.getParent()).removeView(textView);
-            scrollView.addView(textView);
-            dialog.setView(scrollView);
-        }
+        // Make buttons readable
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextSize(16);
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextSize(16);
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setTextSize(16);
     });
+}
+
 }
             
             // Create scrollable text view with LARGE TEXT
