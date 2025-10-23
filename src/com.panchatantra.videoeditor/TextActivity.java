@@ -24,6 +24,10 @@ import com.arthenica.ffmpegkit.FFmpegKit;
 import com.arthenica.ffmpegkit.ReturnCode;
 import com.panchatantra.videoeditor.R;
 
+
+import java.io.FileWriter;
+
+
 import java.io.File;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -518,46 +522,60 @@ public class TextActivity extends BaseEditActivity {
         });
     }
     
-    // Show error dialog with details - PERMANENT, LARGE TEXT
-    private void showErrorDialog(String title, String message) {
-        runOnUiThread(() -> {
+    // Show error dialog with details - PERMANENT, LARGE TEXT + Log file save
+private void showErrorDialog(String title, String message) {
+    runOnUiThread(() -> {
+        try {
+            // 1️⃣ Write error log file to app's internal folder
+            try {
+                File logDir = new File(getExternalFilesDir(null), "logs");
+                if (!logDir.exists()) logDir.mkdirs();
+
+                File logFile = new File(logDir, "error_log.txt");
+                FileWriter writer = new FileWriter(logFile, false);
+                writer.write("==== " + title + " ====\n\n" + message);
+                writer.close();
+
+                Log.d(TAG, "Error log saved to: " + logFile.getAbsolutePath());
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to write log file: " + e.getMessage());
+            }
+
+            // 2️⃣ Build dialog
             android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
             builder.setTitle("❌ " + title);
-            builder.setCancelable(false); // Can't dismiss by touching outside
-            
-            // Create scrollable text view with LARGE TEXT
+            builder.setCancelable(false); // disable outside dismiss
+
             android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
             TextView textView = new TextView(this);
             textView.setText(message);
             textView.setPadding(50, 40, 50, 40);
-            textView.setTextSize(16); // Larger text - 16sp
+            textView.setTextSize(16);
             textView.setTextColor(android.graphics.Color.BLACK);
             textView.setTextIsSelectable(true);
-            textView.setLineSpacing(8, 1.0f); // More line spacing
+            textView.setLineSpacing(8, 1.0f);
             scrollView.addView(textView);
-            
-            // Set fixed height
+
+            // Set dialog height (80% of screen)
             scrollView.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 
-                800 // Fixed height in pixels
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    (int) (getResources().getDisplayMetrics().heightPixels * 0.8)
             ));
-            
+
             builder.setView(scrollView);
-            
-            // Big buttons
+
             builder.setPositiveButton("CLOSE", (dialog, which) -> {
                 dialog.dismiss();
             });
-            
+
             builder.setNegativeButton("COPY ERROR", (dialog, which) -> {
-                android.content.ClipboardManager clipboard = 
-                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                android.content.ClipboardManager clipboard =
+                        (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 android.content.ClipData clip = android.content.ClipData.newPlainText("FFmpeg Error", message);
                 clipboard.setPrimaryClip(clip);
                 showToast("✅ Error copied to clipboard!");
-                dialog.dismiss();
             });
-            
+
             builder.setNeutralButton("SHARE", (dialog, which) -> {
                 android.content.Intent shareIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
                 shareIntent.setType("text/plain");
@@ -565,16 +583,30 @@ public class TextActivity extends BaseEditActivity {
                 shareIntent.putExtra(android.content.Intent.EXTRA_SUBJECT, "TextActivity Error Log");
                 startActivity(android.content.Intent.createChooser(shareIntent, "Share Error via"));
             });
-            
+
             android.app.AlertDialog dialog = builder.create();
             dialog.show();
-            
-            // Make buttons bigger
+
+            // Full width + fixed height (to prevent auto disappear)
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setLayout(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        (int) (getResources().getDisplayMetrics().heightPixels * 0.9)
+                );
+            }
+
+            // Enlarge buttons
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setTextSize(16);
             dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).setTextSize(16);
             dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setTextSize(16);
-        });
-    }
+
+        } catch (Exception e) {
+            Log.e(TAG, "Error showing dialog: " + e.getMessage());
+        }
+    });
+}
+
+
 
     private String buildFFmpegCommand(String input, String output) {
         // Escape text for FFmpeg (very important!)
