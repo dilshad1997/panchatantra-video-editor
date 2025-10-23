@@ -409,7 +409,6 @@ public class TextActivity extends BaseEditActivity {
         }
 
         Log.d(TAG, "🎬 Starting text overlay processing...");
-        Log.d(TAG, "Input video: " + videoPath);
         
         isProcessing = true;
         setButtonsEnabled(false);
@@ -422,54 +421,44 @@ public class TextActivity extends BaseEditActivity {
         executor.execute(() -> {
             String tempInputPath = null;
             String finalOutputPath = null;
+            String errorDetails = "";
             
             try {
                 // Generate output path
                 finalOutputPath = generateOutputPath("text_video");
-                Log.d(TAG, "Output path: " + finalOutputPath);
+                errorDetails += "Output: " + finalOutputPath + "\n";
                 
-                // Handle content URI - copy to internal storage
+                // Handle content URI
                 tempInputPath = videoPath;
                 if (videoPath.startsWith("content://")) {
-                    Log.d(TAG, "Converting content URI to file path...");
                     tempInputPath = copyVideoToInternalStorage(videoPath);
                     if (tempInputPath == null) {
-                        throw new Exception("Failed to prepare video file");
+                        throw new Exception("Failed to copy video to storage");
                     }
-                    Log.d(TAG, "Temp input path: " + tempInputPath);
                 }
+                errorDetails += "Input: " + tempInputPath + "\n";
 
                 final String finalTempInputPath = tempInputPath;
                 final String outputPath = finalOutputPath;
                 
                 // Build FFmpeg command
                 String command = buildFFmpegCommand(finalTempInputPath, outputPath);
-                Log.d(TAG, "🔧 FFmpeg Command: " + command);
-
-                // Update progress message
-                uiHandler.post(() -> {
-                    progressDialog.setMessage("Processing video...\nApplying text overlay...");
-                });
+                errorDetails += "\nCommand: " + command + "\n\n";
                 
-                // Execute FFmpeg command synchronously
+                // Execute FFmpeg
+                uiHandler.post(() -> progressDialog.setMessage("Processing...\nApplying text overlay..."));
+                
                 com.arthenica.ffmpegkit.FFmpegSession session = FFmpegKit.execute(command);
-                
-                // Get return code
                 com.arthenica.ffmpegkit.ReturnCode returnCode = session.getReturnCode();
                 
-                // Log FFmpeg output for debugging
-                String output = session.getOutput();
-                Log.d(TAG, "FFmpeg output: " + output);
+                // Get output
+                String ffmpegOutput = session.getOutput();
+                errorDetails += "FFmpeg Output:\n" + (ffmpegOutput != null ? ffmpegOutput : "No output");
                 
-                // Check if successful
-                final boolean isSuccess = ReturnCode.isSuccess(returnCode);
+                // Check result
                 final File outputFile = new File(outputPath);
-                
-                Log.d(TAG, "FFmpeg return code: " + returnCode);
-                Log.d(TAG, "Output file exists: " + outputFile.exists());
-                if (outputFile.exists()) {
-                    Log.d(TAG, "Output file size: " + outputFile.length() + " bytes");
-                }
+                final boolean isSuccess = ReturnCode.isSuccess(returnCode);
+                final String finalErrorDetails = errorDetails;
                 
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
@@ -477,65 +466,80 @@ public class TextActivity extends BaseEditActivity {
                     setButtonsEnabled(true);
                     
                     if (isSuccess && outputFile.exists() && outputFile.length() > 0) {
-                        Log.d(TAG, "✅ Text overlay applied successfully!");
                         showToast("Text added successfully! 🎉");
-                        
-                        // Return result to MainActivity
                         returnResult(outputPath);
                     } else {
-                        Log.e(TAG, "❌ Failed to create output video");
+                        // Show detailed error dialog
+                        String errorMsg = "Processing failed!\n\n";
+                        errorMsg += "Return Code: " + (isSuccess ? "Success" : "Failed") + "\n";
+                        errorMsg += "File Exists: " + outputFile.exists() + "\n";
+                        errorMsg += "File Size: " + (outputFile.exists() ? outputFile.length() : 0) + " bytes\n\n";
+                        
                         if (!isSuccess) {
-                            Log.e(TAG, "FFmpeg failed with code: " + returnCode);
-                            Log.e(TAG, "Error: " + session.getFailStackTrace());
+                            errorMsg += "FFmpeg Error:\n" + session.getFailStackTrace();
                         }
-                        showToast("Failed to add text. Check logs.");
-                        returnResult(videoPath); // Return original on failure
+                        
+                        showErrorDialog("Processing Failed", errorMsg + "\n\n" + finalErrorDetails);
+                        returnResult(videoPath);
                     }
                     
-                    // Cleanup temp file
+                    // Cleanup
                     if (finalTempInputPath != null && !finalTempInputPath.equals(videoPath)) {
-                        File tempFile = new File(finalTempInputPath);
-                        if (tempFile.exists() && tempFile.delete()) {
-                            Log.d(TAG, "🗑️ Cleaned up temp file");
-                        }
+                        new File(finalTempInputPath).delete();
                     }
-                    
-                    // Cleanup preview file if exists
                     if (previewPath != null) {
-                        File previewFile = new File(previewPath);
-                        if (previewFile.exists() && previewFile.delete()) {
-                            Log.d(TAG, "🗑️ Cleaned up preview file");
-                        }
+                        new File(previewPath).delete();
                     }
                 });
                 
             } catch (Exception e) {
-                Log.e(TAG, "❌ Exception in applyTextToVideo: " + e.getMessage(), e);
-                
-                final String finalTempPath = tempInputPath;
-                final String finalOutput = finalOutputPath;
+                final String error = e.getMessage();
+                final String details = errorDetails;
                 
                 uiHandler.post(() -> {
                     progressDialog.dismiss();
                     isProcessing = false;
                     setButtonsEnabled(true);
                     
-                    showToast("Error: " + e.getMessage());
+                    showErrorDialog("Error", "Exception: " + error + "\n\n" + details);
                     
-                    // Cleanup on error
-                    if (finalTempPath != null && !finalTempPath.equals(videoPath)) {
-                        new File(finalTempPath).delete();
+                    if (tempInputPath != null && !tempInputPath.equals(videoPath)) {
+                        new File(tempInputPath).delete();
+                    }
+                    if (finalOutputPath != null) {
+                        new File(finalOutputPath).delete();
                     }
                     
-                    if (finalOutput != null) {
-                        new File(finalOutput).delete();
-                    }
-                    
-                    // Return original video on error
                     returnResult(videoPath);
                 });
             }
         });
+    }
+    
+    // Show error dialog with details
+    private void showErrorDialog(String title, String message) {
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this);
+        builder.setTitle("❌ " + title);
+        
+        // Create scrollable text view
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
+        TextView textView = new TextView(this);
+        textView.setText(message);
+        textView.setPadding(40, 30, 40, 30);
+        textView.setTextSize(12);
+        textView.setTextIsSelectable(true);
+        scrollView.addView(textView);
+        
+        builder.setView(scrollView);
+        builder.setPositiveButton("OK", null);
+        builder.setNegativeButton("Copy Error", (dialog, which) -> {
+            android.content.ClipboardManager clipboard = 
+                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            android.content.ClipData clip = android.content.ClipData.newPlainText("Error", message);
+            clipboard.setPrimaryClip(clip);
+            showToast("Error copied!");
+        });
+        builder.show();
     }
 
     private String buildFFmpegCommand(String input, String output) {
